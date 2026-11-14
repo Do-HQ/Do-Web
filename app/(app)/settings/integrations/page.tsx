@@ -1,12 +1,6 @@
-import { Suspense } from "react";
-import { IntegrationSettings } from "@/components/settings/sections";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Integrations · Settings" };
-
+/** Integrations is now Connections. */
 export default function Page() {
-  return (
-    <Suspense>
-      <IntegrationSettings />
-    </Suspense>
-  );
+  redirect("/settings/connections");
 }

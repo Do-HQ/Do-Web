@@ -8,16 +8,25 @@ import { activeWorkspace, sessionToken } from "@/lib/server/session";
  * can finish a connection they didn't start) and trades the code for tokens,
  * which never come back to the web app.
  */
-const PROVIDERS = new Set(["google", "slack"]);
+const PROVIDERS = new Set(["google", "slack", "gmail"]);
+
+/** Where to go back to: onboarding sets this before leaving, so it can carry on. Only our own pages. */
+const BACK_COOKIE = "sq_connect_back";
+const BACK_PATHS = ["/onboarding", "/settings/connections"];
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const q = req.nextUrl.searchParams;
+  const wanted = req.cookies.get(BACK_COOKIE)?.value ?? "";
+  const path = BACK_PATHS.find((p) => wanted === p) ?? "/settings/connections";
   const back = (key: "connected" | "error", value: string) => {
-    const url = new URL("/settings/integrations", req.url);
+    const url = new URL(path, req.url);
     url.searchParams.set(key, value);
     if (key === "error") url.searchParams.set("tool", provider);
-    return NextResponse.redirect(url, { status: 303, headers: { "Cache-Control": "no-store" } });
+    if (path === "/onboarding") url.searchParams.set("step", "tools");
+    const res = NextResponse.redirect(url, { status: 303, headers: { "Cache-Control": "no-store" } });
+    res.cookies.delete(BACK_COOKIE);
+    return res;
   };
   if (!PROVIDERS.has(provider)) return back("error", "unavailable");
   if (q.get("error")) return back("error", q.get("error") === "access_denied" ? "cancelled" : "failed");

@@ -20,7 +20,7 @@ export const SECTIONS: { slug: string; label: string; group: "You" | "Workspace"
   { slug: "members", label: "Members", group: "Workspace", icon: UsersThree },
   { slug: "knowledge", label: "Knowledge", group: "Workspace", icon: BookOpen },
   { slug: "agents", label: "Agents and approvals", group: "Workspace", icon: AgentGlyph },
-  { slug: "integrations", label: "Integrations", group: "Workspace", icon: Plugs },
+  { slug: "connections", label: "Connections", group: "Workspace", icon: Plugs },
   { slug: "plan", label: "Plan and usage", group: "Workspace", icon: CreditCard },
 ];
 const GROUPS = ["You", "Workspace"] as const;

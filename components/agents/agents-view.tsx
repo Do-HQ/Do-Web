@@ -12,6 +12,7 @@ import { rise, springLayout, springSoft } from "@/lib/motion";
 import { Button } from "@/components/ui/button";
 import { AgentMark, LiveDot } from "@/components/ui/identity";
 import { AgentLookPicker } from "./agent-look-picker";
+import { AgentTools } from "./agent-tools";
 import { StatusIcon, type TaskStatus } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 import { type } from "@/components/ui/page";
@@ -374,6 +375,11 @@ function AgentDetail({
           It follows these on every task. They never override the ask-first
           rules below.
         </span>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-[12px] text-faint">Can use</span>
+        <AgentTools agentId={a.id} admin={admin} />
       </div>
 
       <div className="flex flex-col gap-2">

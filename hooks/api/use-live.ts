@@ -141,6 +141,7 @@ export function useLiveUpdates(projectId?: string) {
           soon(qk.knowledge);
           break;
         case "agent.updated":
+          qc.invalidateQueries({ queryKey: ["agents"] }); // the list, activity and permissions
           qc.invalidateQueries({ queryKey: qk.agents });
           qc.invalidateQueries({ queryKey: qk.agentActivity });
           break;

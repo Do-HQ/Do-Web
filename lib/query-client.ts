@@ -15,6 +15,7 @@ export const qk = {
   chat: (projectId: string) => ["chat", projectId] as const,
   decisions: ["decisions"] as const,
   inbox: ["inbox"] as const,
+  agentPermissions: (id: string) => ["agents", id, "permissions"] as const,
   projectGuests: (id: string) => ["projects", id, "guests"] as const,
   blockRuns: (blockId: string) => ["block-runs", blockId] as const,
   files: (blockId: string) => ["files", blockId] as const,

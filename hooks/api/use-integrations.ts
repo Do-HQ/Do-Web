@@ -10,16 +10,22 @@ export function useIntegrations() {
   return useQuery({ queryKey: qk.integrations, queryFn: integrationService.list, staleTime: 60_000 });
 }
 
-/** True once the workspace has connected the tool. */
+/** True once the tool is connected (for a personal tool like Gmail: by you). */
 export function useConnected(p: ToolProvider) {
   const { data } = useIntegrations();
   return !!data?.integrations.some((i) => i.provider === p);
 }
 
-/** Sends the browser to Slack or Google to allow access; it comes back to Settings. */
-export function useConnect() {
+/**
+ * Sends the browser to the tool to allow access. It comes back to Settings →
+ * Connections, or to onboarding when started there (back: "/onboarding").
+ */
+export function useConnect(back?: "/onboarding") {
   return useMutation({
-    mutationFn: (p: ToolProvider) => integrationService.start(p),
+    mutationFn: (p: ToolProvider) => {
+      document.cookie = `sq_connect_back=${back ?? "/settings/connections"}; path=/; max-age=900; samesite=lax`;
+      return integrationService.start(p);
+    },
     onSuccess: ({ url }) => window.location.assign(url),
     onError: (err) => toast.error(err.message),
   });

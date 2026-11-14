@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { agentService } from "@/services";
+import { agentService, type AgentPermission } from "@/services";
 import { qk } from "@/lib/query-client";
 import { useIsGuest } from "@/hooks/api/use-workspace";
 import type { AgentPatch, ApiAgent, ApiAgentActivity } from "@/lib/api/types";
@@ -98,4 +98,34 @@ export function useSetAgentRules() {
     },
     onSettled: () => qc.invalidateQueries({ queryKey: qk.agentActivity }),
   });
+}
+
+/** What an agent may do in each connected tool. */
+export function useAgentPermissions(id: string | undefined) {
+  return useQuery({ queryKey: qk.agentPermissions(id ?? ""), queryFn: () => agentService.permissions(id!), enabled: !!id });
+}
+
+/** Change one action's level. Shown at once; put back if the server says no. */
+export function useSetAgentPermission(id: string) {
+  const qc = useQueryClient();
+  const key = qk.agentPermissions(id);
+  return useMutation({
+    mutationFn: ({ action, level }: { action: string; level: AgentPermission["level"] }) => agentService.setPermission(id, action, level),
+    onMutate: async ({ action, level }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<AgentPermission[]>(key);
+      qc.setQueryData<AgentPermission[]>(key, (old) => old?.map((a) => (a.id === action ? { ...a, level } : a)));
+      return { before };
+    },
+    onError: (e: Error, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(key, ctx.before);
+      toast.error(e.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+export function useDeleteAgent() {
+  const refresh = useRefresh();
+  return useMutation({ mutationFn: agentService.remove, onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
 }

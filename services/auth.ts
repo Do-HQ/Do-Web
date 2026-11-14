@@ -22,6 +22,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export type Workspace = { id: string; name: string; role: string };
+export type WorkKind = "agency" | "startup" | "marketing" | "nonprofit" | "other";
 
 export const authService = {
   /** Email a 6-digit code. In development the API also returns it as devCode. */
@@ -37,7 +38,9 @@ export const authService = {
   deleteAccount: () => post<void>("delete-account", { confirm: "DELETE" }),
   renameWorkspace: (name: string) => request<{ name: string }>("workspace", { method: "PATCH", body: { name } }),
   deleteWorkspace: (confirm: string) => request<void>("workspace", { method: "DELETE", body: { confirm } }),
-  createWorkspace: (name: string) => request<Workspace>("workspaces", { method: "POST", body: { name } }),
+  /** kind: what the team does (agency, startup...); picks the starter agents. */
+  createWorkspace: (args: string | { name: string; kind?: WorkKind }) =>
+    request<Workspace>("workspaces", { method: "POST", body: typeof args === "string" ? { name: args } : args }),
   /** Join a workspace from an invite link (opens it, too). */
   acceptInvite: (token: string) => post<Workspace>("invite", { token }),
   /** Open another of your workspaces. */

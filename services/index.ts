@@ -61,6 +61,10 @@ export const agentService = {
   update: (id: string, patch: AgentPatch) =>
     request<ApiAgent>(`agents/${e(id)}`, { method: "PATCH", body: patch }),
   create: (agent: { name: string; job: string; color?: string; icon?: string }) => request<ApiAgent>("agents", { method: "POST", body: agent }),
+  remove: (id: string) => request<void>(`agents/${e(id)}`, { method: "DELETE" }),
+  permissions: (id: string) => request<{ actions: AgentPermission[] }>(`agents/${e(id)}/permissions`).then((r) => r.actions),
+  setPermission: (id: string, action: string, level: AgentPermission["level"]) =>
+    request<void>(`agents/${e(id)}/permissions`, { method: "PUT", body: { action, level } }),
   pauseAll: (paused: boolean) => request<void>("agents/pause", { method: "POST", body: { paused } }),
   setRules: (rules: string[]) => request<{ rules: string[] }>("agents/rules", { method: "PUT", body: { rules } }),
 };
@@ -204,13 +208,26 @@ export type Usage = {
 };
 
 /** This month's agent runs and what the workspace stores. */
-export type ToolProvider = "google" | "slack";
-export type ApiIntegration = { provider: ToolProvider; account: string; connectedBy: ApiOwner; connectedAt: string };
+export type ToolProvider = "google" | "slack" | "gmail";
+/** personal: someone's own account (their Gmail), visible only to them. */
+export type ApiIntegration = { provider: ToolProvider; personal: boolean; account: string; connectedBy: ApiOwner; connectedAt: string };
+/** One thing an agent can do in a tool, and how freely it may. */
+export type AgentPermission = {
+  id: string;
+  tool: ToolProvider;
+  label: string;
+  sub: string;
+  level: "never" | "ask" | "auto";
+  /** A workspace rule keeps it at "ask" at most. */
+  locked: boolean;
+  connected: boolean;
+  personal: boolean;
+};
 export type DriveFile = { id: string; name: string; mimeType: string; modifiedTime: string; size?: string; webViewLink: string; iconLink: string };
 export type SlackChannel = { id: string; name: string; private: boolean; member: boolean };
 
 export const integrationService = {
-  list: () => request<{ integrations: ApiIntegration[]; available: ToolProvider[] }>("integrations"),
+  list: () => request<{ integrations: ApiIntegration[]; available: ToolProvider[]; personal: ToolProvider[] }>("integrations"),
   start: (p: ToolProvider) => request<{ url: string }>(`integrations/${p}/start`, { method: "POST", body: {} }),
   disconnect: (p: ToolProvider) => request<void>(`integrations/${p}`, { method: "DELETE" }),
   channels: () => request<{ channels: SlackChannel[] }>("integrations/slack/channels").then((r) => r.channels),
