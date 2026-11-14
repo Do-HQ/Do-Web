@@ -8,9 +8,9 @@ import type { ApiNotification, InboxPatch } from "@/lib/api/types";
 
 type Inbox = { items: ApiNotification[]; unread: number };
 
-/** Your inbox. Live events refresh it; a slow poll covers missed ones. */
+/** Your inbox. Refetched when a live event says it changed, not on a timer. */
 export function useInbox() {
-  return useQuery({ queryKey: qk.inbox, queryFn: inboxService.list, refetchInterval: 60_000 });
+  return useQuery({ queryKey: qk.inbox, queryFn: inboxService.list, staleTime: 5 * 60_000 });
 }
 
 export function useUnreadCount() {

@@ -18,6 +18,17 @@ type LiveEvent = { type: string; data: Record<string, unknown> };
 export function useLiveUpdates(projectId?: string) {
   const qc = useQueryClient();
   useEffect(() => {
+    // Several events often arrive together (an agent finishing a step sends a
+    // few): refetch once after they settle instead of once per event.
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const soon = (key: readonly unknown[]) => {
+      const id = JSON.stringify(key);
+      clearTimeout(timers.get(id));
+      timers.set(id, setTimeout(() => {
+        timers.delete(id);
+        qc.invalidateQueries({ queryKey: key });
+      }, 400));
+    };
     const src = new EventSource(`/api/live${projectId ? `?project=${encodeURIComponent(projectId)}` : ""}`);
     let wasOpen = false;
 
@@ -26,6 +37,10 @@ export function useLiveUpdates(projectId?: string) {
       if (wasOpen) {
         qc.invalidateQueries({ queryKey: qk.decisions });
         qc.invalidateQueries({ queryKey: qk.inbox });
+        qc.invalidateQueries({ queryKey: qk.agentActivity });
+        qc.invalidateQueries({ queryKey: qk.usage });
+        qc.invalidateQueries({ queryKey: qk.knowledge });
+        qc.invalidateQueries({ queryKey: qk.members });
         if (projectId) qc.invalidateQueries({ queryKey: qk.project(projectId) });
       }
       wasOpen = true;
@@ -117,14 +132,25 @@ export function useLiveUpdates(projectId?: string) {
             qc.invalidateQueries({ queryKey: qk.inbox });
           }
           break;
+        case "agents.activity":
+          // An agent started, moved on or finished: what it's doing and the plan's usage changed.
+          soon(qk.agentActivity);
+          soon(qk.usage);
+          break;
+        case "knowledge.updated":
+          soon(qk.knowledge);
+          break;
         case "agent.updated":
           qc.invalidateQueries({ queryKey: qk.agents });
           qc.invalidateQueries({ queryKey: qk.agentActivity });
           break;
       }
-      // What agents are doing follows their tasks and decisions.
-      if (ev.type.startsWith("task.") || ev.type.startsWith("decision.")) qc.invalidateQueries({ queryKey: qk.agentActivity });
+      // Decisions change how many things agents are waiting on.
+      if (ev.type.startsWith("decision.")) soon(qk.agentActivity);
     };
-    return () => src.close();
+    return () => {
+      src.close();
+      timers.forEach(clearTimeout);
+    };
   }, [projectId, qc]);
 }

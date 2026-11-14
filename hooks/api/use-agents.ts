@@ -9,11 +9,11 @@ import type { AgentPatch, ApiAgent, ApiAgentActivity } from "@/lib/api/types";
 
 type Activity = { agents: ApiAgentActivity[]; rules: string[] };
 
-/** Agents with what they're doing now. Live events refresh it; a slow poll covers the rest. */
+/** Agents with what they're doing now. The worker announces every change, so it refetches only then. */
 export function useAgentActivity() {
   const guest = useIsGuest();
   return useQuery({
-    enabled: !guest, queryKey: qk.agentActivity, queryFn: agentService.activity, refetchInterval: 20_000 });
+    enabled: !guest, queryKey: qk.agentActivity, queryFn: agentService.activity, staleTime: 5 * 60_000 });
 }
 
 /** How many agents are working right now (the sidebar's count). */

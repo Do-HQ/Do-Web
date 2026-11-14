@@ -5,13 +5,9 @@ import { toast } from "sonner";
 import { knowledgeService } from "@/services";
 import { qk } from "@/lib/query-client";
 
-/** The workspace's knowledge. Checks back every few seconds while a link is being read. */
+/** The workspace's knowledge. When a link finishes reading, the server says so (a live event). */
 export function useKnowledge() {
-  return useQuery({
-    queryKey: qk.knowledge,
-    queryFn: knowledgeService.get,
-    refetchInterval: (q) => (q.state.data?.items.some((i) => i.status === "reading") ? 2500 : false),
-  });
+  return useQuery({ queryKey: qk.knowledge, queryFn: knowledgeService.get });
 }
 
 function useRefresh() {
