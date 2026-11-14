@@ -1,39 +1,30 @@
-"use client";
-
-import Logo from "@/components/shared/logo";
-import { Toaster } from "@/components/ui/sonner";
 import Link from "next/link";
-import { ROUTES } from "@/utils/constants";
+import { BrandLogo } from "@/components/marketing/logo";
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+/**
+ * Sign-in screens: one calm centered column on the app's plain background,
+ * with the logo on top and the terms line at the foot.
+ */
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <main className="min-h-screen flex flex-col items-center justify-center px-4">
-        <div className="w-full max-w-sm flex flex-col flex-1 justify-center space-y-2 ">
-          <div className="flex justify-center mb-4">
-            <Logo isFull />
-          </div>
-
-          {children}
+    <div className="flex min-h-svh flex-col items-center bg-bg px-4">
+      <main className="flex w-full max-w-[360px] flex-1 flex-col justify-center py-12">
+        <div className="mb-7 flex justify-center">
+          <BrandLogo size="lg" />
         </div>
-
-        <p className="text-xs text-muted-foreground text-center mb-6">
-          By continuing, you agree to the{" "}
-          <Link href={ROUTES.TERMS} className="underline hover:text-foreground">
-            Terms of Service
-          </Link>{" "}
-          and{" "}
-          <Link href={ROUTES.PRIVACY} className="underline hover:text-foreground">
-            Privacy Policy
-          </Link>
-          .
-        </p>
-        <Toaster position="top-right" />
+        {children}
       </main>
-    </>
+      <p className="mb-6 max-w-[360px] text-pretty text-center text-[12px] leading-relaxed text-faint">
+        By continuing, you agree to Squircle&apos;s{" "}
+        <Link href="/terms" className="underline decoration-ghost underline-offset-2 transition-colors hover:text-ink-2 hover:decoration-current">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline decoration-ghost underline-offset-2 transition-colors hover:text-ink-2 hover:decoration-current">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+    </div>
   );
 }

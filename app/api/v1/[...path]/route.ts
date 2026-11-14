@@ -1,0 +1,162 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { backendFetch } from "@/lib/server/backend";
+import { activeWorkspace, SESSION_COOKIE, sessionToken } from "@/lib/server/session";
+
+/**
+ * The browser's only door to the API. It forwards an allowlisted set of
+ * routes to the Go backend with the service token and the signed-in user,
+ * so the backend stays private and the token never reaches the browser.
+ */
+
+const ID = "[0-9a-fA-F-]{36}";
+const ROUTES: [method: string, pattern: RegExp][] = [
+  ["GET", /^me$/],
+  ["PATCH", /^me$/],
+  ["GET", /^auth\/me$/],
+  ["POST", /^workspaces$/],
+  ["GET", /^inbox$/],
+  ["PATCH", /^inbox$/],
+  ["GET", new RegExp(`^projects/${ID}/guests$`)],
+  ["POST", new RegExp(`^projects/${ID}/guests$`)],
+  ["DELETE", new RegExp(`^projects/${ID}/guests/${ID}$`)],
+  ["GET", /^agents$/],
+  ["POST", /^agents$/],
+  ["GET", /^agents\/activity$/],
+  ["PATCH", new RegExp(`^agents/${ID}$`)],
+  ["POST", /^agents\/pause$/],
+  ["PUT", /^agents\/rules$/],
+  ["GET", /^members$/],
+  ["PATCH", /^workspace$/],
+  ["DELETE", /^workspace$/],
+  ["PATCH", new RegExp(`^members/${ID}$`)],
+  ["DELETE", new RegExp(`^members/${ID}$`)],
+  ["GET", /^knowledge$/],
+  ["PATCH", /^knowledge$/],
+  ["POST", /^knowledge$/],
+  ["POST", new RegExp(`^knowledge/${ID}/refresh$`)],
+  ["DELETE", new RegExp(`^knowledge/${ID}$`)],
+  ["GET", /^invites$/],
+  ["POST", /^invites$/],
+  ["PATCH", new RegExp(`^invites/${ID}$`)],
+  ["DELETE", new RegExp(`^invites/${ID}$`)],
+  ["POST", new RegExp(`^invites/${ID}/resend$`)],
+  ["GET", /^projects$/],
+  ["POST", /^projects$/],
+  ["POST", /^projects\/draft$/],
+  ["GET", new RegExp(`^projects/${ID}$`)],
+  ["PATCH", new RegExp(`^projects/${ID}$`)],
+  ["POST", new RegExp(`^projects/${ID}/tasks$`)],
+  ["POST", new RegExp(`^projects/${ID}/blocks$`)],
+  ["PUT", new RegExp(`^projects/${ID}/blocks/order$`)],
+  ["PATCH", new RegExp(`^blocks/${ID}$`)],
+  ["DELETE", new RegExp(`^blocks/${ID}$`)],
+  ["GET", new RegExp(`^projects/${ID}/messages$`)],
+  ["POST", new RegExp(`^projects/${ID}/messages$`)],
+  ["GET", new RegExp(`^tasks/${ID}$`)],
+  ["PATCH", new RegExp(`^tasks/${ID}$`)],
+  ["DELETE", new RegExp(`^tasks/${ID}$`)],
+  ["PUT", new RegExp(`^tasks/${ID}/steps$`)],
+  ["GET", /^calendar$/],
+  ["GET", /^usage$/],
+  ["POST", /^events$/],
+  ["PATCH", new RegExp(`^events/${ID}$`)],
+  ["DELETE", new RegExp(`^events/${ID}$`)],
+  ["POST", new RegExp(`^blocks/${ID}/run$`)],
+  ["GET", new RegExp(`^blocks/${ID}/runs$`)],
+  ["GET", new RegExp(`^blocks/${ID}/files$`)],
+  ["DELETE", new RegExp(`^files/${ID}$`)],
+  ["POST", new RegExp(`^files/${ID}/restore$`)],
+  ["POST", new RegExp(`^tasks/${ID}/comments$`)],
+  ["POST", new RegExp(`^tasks/${ID}/outputs$`)],
+  ["POST", new RegExp(`^tasks/${ID}/run$`)],
+  ["GET", /^integrations$/],
+  ["POST", /^integrations\/(google|slack)\/start$/],
+  ["DELETE", /^integrations\/(google|slack)$/],
+  ["GET", /^integrations\/slack\/channels$/],
+  ["GET", /^integrations\/google\/files$/],
+  ["POST", new RegExp(`^blocks/${ID}/files/drive$`)],
+  ["POST", new RegExp(`^tasks/${ID}/share/(google-docs|slack)$`)],
+  ["GET", /^billing$/],
+  ["POST", /^billing\/(checkout|sync|portal)$/],
+  ["GET", /^decisions$/],
+  ["POST", new RegExp(`^decisions/${ID}/resolve$`)],
+];
+
+const MAX_BODY = 1 << 20;
+
+const noStore = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+
+function error(status: number, code: string, message: string) {
+  return NextResponse.json({ error: { code, message } }, { status, headers: noStore });
+}
+
+/**
+ * Writes must come from our own pages. Browsers send Sec-Fetch-Site on every
+ * request; a form or script on another site can't fake "same-origin". Older
+ * browsers fall back to comparing Origin with our host.
+ */
+function sameOrigin(req: NextRequest): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  const origin = req.headers.get("origin");
+  return !!origin && new URL(origin).host === req.headers.get("host");
+}
+
+async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  const path = (await ctx.params).path.join("/");
+  if (!ROUTES.some(([m, re]) => m === req.method && re.test(path))) {
+    return error(404, "not_found", "That doesn't exist.");
+  }
+
+  let body: string | undefined;
+  if (req.method !== "GET") {
+    if (!sameOrigin(req)) return error(403, "cross_site", "Requests must come from Squircle itself.");
+    // DELETE may carry a JSON body (a confirmation); everything else that writes must.
+    const json = req.headers.get("content-type")?.startsWith("application/json");
+    if (req.method !== "DELETE" && !json) return error(415, "json_only", "Send JSON.");
+    if (json) body = await req.text();
+    if (body && body.length > MAX_BODY) return error(413, "too_large", "That's too much data for one request.");
+  }
+
+  const session = await sessionToken();
+  if (!session && process.env.NODE_ENV === "production") return error(401, "signed_out", "Sign in to continue.");
+
+  // Only the query string we know about is forwarded.
+  const sp = req.nextUrl.searchParams;
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const query =
+    path === "calendar" && date.test(sp.get("from") ?? "") && date.test(sp.get("to") ?? "")
+      ? `?from=${sp.get("from")}&to=${sp.get("to")}`
+      : path === "integrations/google/files" && sp.get("q")
+        ? `?q=${encodeURIComponent((sp.get("q") ?? "").slice(0, 200))}`
+        : sp.get("all")
+          ? "?all=1"
+          : "";
+  try {
+    const res = await backendFetch(`/v1/${path}${query}`, {
+      method: req.method as "GET",
+      body,
+      session,
+      workspace: await activeWorkspace(),
+      signal: req.signal,
+      // Drafting a plan waits on the model, which can be slow on a local machine.
+      timeoutMs: path === "projects/draft" ? 180_000 : path.endsWith("/files/drive") ? 150_000 : path.includes("/share/") ? 60_000 : undefined,
+    });
+    const out = new NextResponse(res.body, {
+      status: res.status,
+      headers: { ...noStore, "Content-Type": "application/json", ...(res.headers.get("retry-after") ? { "Retry-After": res.headers.get("retry-after")! } : {}) },
+    });
+    // An expired or revoked session: drop the cookie so the next page load goes to sign-in.
+    if (res.status === 401 && session) out.cookies.delete(SESSION_COOKIE);
+    return out;
+  } catch {
+    return error(502, "api_unreachable", "Squircle can't reach its server right now. Try again in a moment.");
+  }
+}
+
+export const GET = handle;
+export const POST = handle;
+export const PATCH = handle;
+export const PUT = handle;
+export const DELETE = handle;
+export const dynamic = "force-dynamic";

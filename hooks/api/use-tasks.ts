@@ -1,0 +1,191 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { taskService, decisionService, type TaskChange, type UiTask } from "@/services";
+import { qk } from "@/lib/query-client";
+import { guessAgent, useProject } from "@/lib/project-store";
+import type { Owner } from "@/lib/types";
+import type { PickChoice } from "@/components/ui/people-picker";
+import { NEXT_STATUS, type Priority, type TaskStatus } from "@/components/ui/status";
+import { formatDue } from "@/components/ui/calendar";
+import { useProjectData } from "./use-projects";
+import { useAgents, useMe, useMembers } from "./use-workspace";
+import { useDecisions } from "./use-decisions";
+
+const NO_TASKS: UiTask[] = [];
+
+type ProjectCache = Awaited<ReturnType<typeof import("@/services").projectService.get>>;
+
+/** The current project's tasks (the project comes from the page's store context). */
+export function useProjectTasks(): UiTask[] {
+  const projectId = useProject((s) => s.projectId);
+  return useProjectData(projectId).data?.tasks ?? NO_TASKS;
+}
+
+export function useProjectTask(id: string | null): UiTask | undefined {
+  const tasks = useProjectTasks();
+  return id ? tasks.find((t) => t.id === id) : undefined;
+}
+
+/**
+ * Everything you can do to a task. Each change shows on screen at once
+ * (optimistic), is saved through the service, and is rolled back with a
+ * message if the save fails.
+ */
+export function useTaskActions() {
+  const projectId = useProject((s) => s.projectId);
+  const autoAssign = useProject((s) => s.autoAssign);
+  const qc = useQueryClient();
+  const key = qk.project(projectId);
+  const agents = useAgents().data;
+  const me = useMe().data;
+  const members = useMembers().data;
+  const decisions = useDecisions().data;
+
+  const patchCache = (id: string, fn: (t: UiTask) => UiTask) =>
+    qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: old.tasks.map((t) => (t.id === id ? fn(t) : t)) });
+
+  const update = useMutation({
+    mutationFn: ({ id, change }: { id: string; change: TaskChange; optimistic: Partial<UiTask> }) => taskService.update(id, change),
+    onMutate: async ({ id, optimistic }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<ProjectCache>(key);
+      patchCache(id, (t) => ({ ...t, ...optimistic }));
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      qc.setQueryData(key, ctx?.prev);
+      toast.error(err.message);
+    },
+    onSuccess: (task) => {
+      patchCache(task.id, () => task);
+      qc.invalidateQueries({ queryKey: qk.task(task.id) });
+    },
+  });
+
+  const create = useMutation({
+    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: TaskStatus; tempId: string }) =>
+      taskService.create(projectId, title, agentId),
+    onMutate: async ({ title, tempId, status, agentId }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const agent = agents?.find((a) => a.id === agentId);
+      const temp: UiTask = {
+        id: tempId,
+        key: "…",
+        projectId,
+        title,
+        status: status ?? "todo",
+        priority: 0,
+        owner: agent ? { kind: "agent", id: agent.id, name: `${agent.name} agent` } : { kind: "person", id: "", name: "Unassigned" },
+      };
+      qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: [...old.tasks, temp] });
+    },
+    onError: (err, { tempId }) => {
+      qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: old.tasks.filter((t) => t.id !== tempId) });
+      toast.error(err.message);
+    },
+    onSuccess: (task, { tempId, status }) => {
+      qc.setQueryData<ProjectCache>(key, (old) => {
+        if (!old) return old;
+        // The live update may already have added it.
+        const rest = old.tasks.filter((t) => t.id !== tempId && t.id !== task.id);
+        return { ...old, tasks: [...rest, task] };
+      });
+      if (status && status !== "todo") update.mutate({ id: task.id, change: { status }, optimistic: { status } });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => taskService.remove(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<ProjectCache>(key);
+      qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: old.tasks.filter((t) => t.id !== id) });
+      return { prev };
+    },
+    onError: (err, _id, ctx) => {
+      qc.setQueryData(key, ctx?.prev);
+      toast.error(err.message);
+    },
+  });
+
+  const run = useMutation({
+    mutationFn: (id: string) => taskService.run(id),
+    onSuccess: (r, id) => {
+      toast.info(r.status === "queued" ? "Agent started" : "The agent is already on it");
+      qc.invalidateQueries({ queryKey: qk.task(id) });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const resolve = useMutation({
+    mutationFn: ({ decisionId, answer, note }: { decisionId: string; answer: "approved" | "changes" | "declined"; note?: string }) =>
+      decisionService.resolve(decisionId, answer, note),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.decisions });
+      qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const tasks = qc.getQueryData<ProjectCache>(key)?.tasks ?? NO_TASKS;
+  const openDecisionFor = (taskId: string) => decisions?.decisions.find((d) => d.taskId === taskId && !decisions.resolved[d.id]);
+
+  const agentId = (name: string) => agents?.find((a) => `${a.name} agent` === name || a.name === name)?.id;
+
+  return {
+    setStatus: (id: string, status: TaskStatus) => update.mutate({ id, change: { status }, optimistic: { status } }),
+    cycleStatus: (id: string) => {
+      const t = tasks.find((x) => x.id === id);
+      if (t) update.mutate({ id, change: { status: NEXT_STATUS[t.status] }, optimistic: { status: NEXT_STATUS[t.status] } });
+    },
+    setPriority: (id: string, priority: Priority) => update.mutate({ id, change: { priority }, optimistic: { priority } }),
+    setDue: (id: string, date: Date | null) =>
+      update.mutate({ id, change: { due: date }, optimistic: { due: date ? formatDue(date) : undefined } }),
+    rename: (id: string, title: string) => update.mutate({ id, change: { title }, optimistic: { title } }),
+
+    /** Assign to an agent, a workspace member, or nobody. People not in the workspace yet can't be assigned. */
+    setOwner: (id: string, pick: PickChoice) => {
+      if (pick.kind === "unassign") {
+        return update.mutate({ id, change: { owner: { kind: "none" } }, optimistic: { owner: { kind: "person", id: "", name: "Unassigned" }, live: undefined } });
+      }
+      if (pick.kind === "agent") {
+        const aid = agentId(pick.name);
+        if (!aid) return toast.info(`${pick.name} isn't set up in this workspace`);
+        const owner: Owner = { kind: "agent", id: aid, name: pick.name };
+        return update.mutate({ id, change: { owner: { kind: "agent", id: aid } }, optimistic: { owner } });
+      }
+      const user =
+        pick.name === "You" ? me?.user : members?.find((m) => m.name === pick.name || m.name.split(" ")[0] === pick.name || m.email === pick.person?.email);
+      if (!user) return toast.info(`${pick.name} isn't in this workspace yet. Invite them from Settings, then assign.`);
+      update.mutate({
+        id,
+        change: { owner: { kind: "person", id: user.id } },
+        optimistic: { owner: { kind: "person", id: user.id, name: user.name.split(" ")[0]! }, live: undefined },
+      });
+    },
+
+    /** Add a task. With auto-assign on, the best-fit agent picks it up. */
+    add: (title: string, status?: TaskStatus) => {
+      const aid = autoAssign ? agentId(guessAgent(title)) : undefined;
+      create.mutate({ title, status, agentId: aid, tempId: `temp-${Date.now()}` });
+    },
+    remove: (id: string) => remove.mutate(id),
+    run: (id: string) => run.mutate(id),
+
+    openDecisionFor,
+    /** Approve the agent's work on this task (answers its open "Needs you" item). */
+    approve: (taskId: string) => {
+      const d = openDecisionFor(taskId);
+      if (!d) return toast.info("Nothing is waiting for approval on this task");
+      resolve.mutate({ decisionId: d.id, answer: "approved" }, { onSuccess: () => toast.success("Approved") });
+    },
+    /** Send the work back with notes. */
+    requestChanges: (taskId: string, note: string) => {
+      const d = openDecisionFor(taskId);
+      if (!d) return toast.info("Nothing is waiting for review on this task");
+      resolve.mutate({ decisionId: d.id, answer: "changes", note }, { onSuccess: () => toast.success("Sent back with your notes") });
+    },
+  };
+}

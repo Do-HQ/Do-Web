@@ -1,437 +1,207 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@blocknote/core/fonts/inter.css";
-@import "@blocknote/shadcn/style.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+  Squircle design tokens.
+  Rules: no borders or drop shadows for structure. Group with space.
+  Fills appear only for hover, selection, and floating surfaces.
+*/
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --radius: 0.625rem;
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(71.225% 0.17279 47.258);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  --bg: #ffffff;
+  --sidebar: #f9f9f8;
+  --hover: #f1f1f0;
+  --hover-soft: #f7f7f6;
+  --selected: #ededec;
+  --float: #f4f4f3;
+  --float-item: #eaeae9;
+  --track: #ededec;
+  --rule: #e5e5e4;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
-}
+  --ink: #1a1a1a;
+  --ink-2: #3a3a3a;
+  --body: #2a2a2a;
+  --muted: #6f6f6f;
+  --faint: #8c8c8c;
+  --ghost: #a3a3a3;
+  --disabled: #c4c4c4;
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --accent: #e8692a;
+  --accent-soft: #fcebdf;
+  --accent-soft-hover: #f9dcc8;
+  --accent-ink: #a4470d;
+
+  --success: #1f8a4c;
+  --success-soft: #e9f5ee;
+  --success-ink: #17663a;
+  --warn-ink: #8a4b00;
+
+  --person: #efebe6;
+  --person-ink: #4a4033;
+
+  --radius: 10px;
+
+  /* Motion: one vocabulary used everywhere. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 380ms;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(66.98% 0.19476 42.906);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --bg: #141414;
+  --sidebar: #1a1a1a;
+  --hover: #232323;
+  --hover-soft: #1d1d1d;
+  --selected: #2a2a2a;
+  --float: #1f1f1f;
+  --float-item: #2b2b2b;
+  --track: #2e2e2e;
+  --rule: #2f2f2f;
+
+  --ink: #ededed;
+  --ink-2: #cfcfcf;
+  --body: #dadada;
+  --muted: #a0a0a0;
+  --faint: #8a8a8a;
+  --ghost: #6e6e6e;
+  --disabled: #4d4d4d;
+
+  --accent: #f07a3e;
+  --accent-soft: #3a2416;
+  --accent-soft-hover: #4a2d1a;
+  --accent-ink: #f5a274;
+
+  --success: #3fb36f;
+  --success-soft: #16291e;
+  --success-ink: #7fd3a2;
+  --warn-ink: #e0a96b;
+
+  --person: #2e2a26;
+  --person-ink: #d9cfc3;
+}
+
+/* Real (non-inline) theme vars so --font-sans exists at runtime. Geist's variable is set on <html>. */
+@theme {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-sans), system-ui, sans-serif;
+  --default-font-family: var(--font-geist-sans), system-ui, sans-serif;
+  --default-mono-font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@theme inline {
+
+  --color-bg: var(--bg);
+  --color-sidebar: var(--sidebar);
+  --color-hover: var(--hover);
+  --color-hover-soft: var(--hover-soft);
+  --color-selected: var(--selected);
+  --color-float: var(--float);
+  --color-float-item: var(--float-item);
+  --color-track: var(--track);
+  --color-rule: var(--rule);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-ghost: var(--ghost);
+  --color-disabled: var(--disabled);
+
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-hover: var(--accent-soft-hover);
+  --color-accent-ink: var(--accent-ink);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-ink: var(--success-ink);
+  --color-warn-ink: var(--warn-ink);
+
+  --color-person: var(--person);
+  --color-person-ink: var(--person-ink);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: var(--radius);
+  --radius-xl: 14px;
+
+  --ease-out-soft: var(--ease-out);
+
+  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+  --animate-menu-in: menu-in 200ms var(--ease-out) both;
+  --animate-menu-out: menu-out 140ms ease-in both;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes menu-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-2px) scale(0.99); }
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
-  html {
-    height: 100%;
-  }
-
+  html { height: 100%; }
   body {
     min-height: 100svh;
-    @apply bg-background text-foreground;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
   }
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+  :focus-visible { outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 6px; }
+  input::placeholder, textarea::placeholder { color: var(--ghost); }
+  button { cursor: pointer; }
+  /* Browsers default these to monospace; keep one typeface. */
+  kbd, code, pre, samp { font-family: var(--font-geist-sans), system-ui, sans-serif; }
 }
 
-/* Collapsible slide-open / slide-closed using Radix's height CSS variable */
-@keyframes collapsible-open {
-  from {
-    height: 0;
-    opacity: 0;
-  }
-  to {
-    height: var(--radix-collapsible-content-height);
-    opacity: 1;
-  }
+/* Floating surfaces (menus, popovers) animate on Radix open/close. */
+.float-surface[data-state="open"] { animation: var(--animate-menu-in); }
+.float-surface[data-state="closed"] { animation: var(--animate-menu-out); }
+
+/* Block gutter: + and grip fade in on hover/focus of a block. */
+.block-row .block-gutter { opacity: 0; transform: translateX(4px); transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.block-row:hover .block-gutter, .block-row:focus-within .block-gutter { opacity: 1; transform: none; }
+.block-row .block-actions { opacity: 0; transition: opacity var(--dur) var(--ease-out); }
+.block-row:hover .block-actions, .block-row:focus-within .block-actions { opacity: 1; }
+/* Touch screens can't hover: keep block controls visible. */
+@media (hover: none) { .block-row .block-actions { opacity: 1; } }
+
+/* Note block (Tiptap): plain type on the page, no editor chrome. */
+.squircle-prose { font-size: 15px; line-height: 1.65; color: var(--body); }
+.squircle-prose > * + * { margin-top: 0.5em; }
+.squircle-prose h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); line-height: 1.2; }
+.squircle-prose h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); line-height: 1.25; }
+.squircle-prose h3 { font-size: 16px; font-weight: 600; color: var(--ink); }
+.squircle-prose ul { list-style: disc; padding-left: 1.25em; }
+.squircle-prose ol { list-style: decimal; padding-left: 1.25em; }
+.squircle-prose a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+.squircle-prose code { font-size: 0.95em; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+.squircle-prose .is-empty::before { content: attr(data-placeholder); color: var(--ghost); float: left; height: 0; pointer-events: none; }
+
+/* Canvas block: let Excalidraw sit flat on the page. */
+.squircle-canvas .excalidraw { --color-surface-lowest: transparent; }
+.squircle-canvas .excalidraw .Island { box-shadow: none !important; }
+
+/* In-app "Reduce motion" setting. */
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-@keyframes collapsible-close {
-  from {
-    height: var(--radix-collapsible-content-height);
-    opacity: 1;
-  }
-  to {
-    height: 0;
-    opacity: 0;
-  }
-}
-
-[data-slot="collapsible-content"][data-state="open"] {
-  animation: collapsible-open 180ms cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-
-[data-slot="collapsible-content"][data-state="closed"] {
-  animation: collapsible-close 140ms cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-
-@keyframes ask-typing-dot {
-  0%,
-  80%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.3;
-  }
-  40% {
-    transform: translateY(-3px);
-    opacity: 1;
-  }
-}
-
-.ask-typing-dot {
-  animation: ask-typing-dot 1.2s infinite ease-in-out;
-}
-
-.ask-typing-dot:nth-of-type(2) {
-  animation-delay: 0.12s;
-}
-
-.ask-typing-dot:nth-of-type(3) {
-  animation-delay: 0.24s;
-}
-
-.jam-excalidraw .excalidraw {
-  --ui-font: var(--font-geist-sans), Arial, Helvetica, sans-serif;
-  --color-primary: rgb(249 115 22 / 0.88);
-  --color-primary-darker: rgb(234 88 12 / 0.96);
-  --color-primary-darkest: rgb(194 65 12 / 1);
-  --color-primary-light: rgb(255 237 213 / 0.9);
-  --color-primary-light-darker: rgb(254 215 170 / 0.95);
-  --color-primary-hover: rgb(249 115 22 / 0.98);
-  --color-brand-hover: rgb(249 115 22 / 0.98);
-  --color-brand-active: rgb(234 88 12 / 1);
-  --color-on-primary-container: rgb(124 45 18 / 1);
-  --color-surface-primary-container: rgb(255 237 213 / 0.9);
-  --color-on-primary: #fff;
-  --color-surface-low: hsl(var(--background));
-  --color-surface-mid: hsl(var(--card));
-  --color-surface-high: hsl(var(--muted));
-  --color-gray-10: hsl(var(--border));
-  --color-gray-20: hsl(var(--border));
-  --color-gray-30: hsl(var(--muted-foreground) / 0.25);
-  --color-gray-40: hsl(var(--muted-foreground) / 0.35);
-  --button-bg: hsl(var(--background));
-  --button-hover-bg: hsl(var(--muted));
-  --button-active-bg: hsl(var(--muted));
-  --input-bg-color: hsl(var(--background));
-  --input-border-color: hsl(var(--border));
-  --popup-bg-color: hsl(var(--popover));
-  --popup-secondary-bg-color: hsl(var(--muted));
-  --popup-text-color: hsl(var(--popover-foreground));
-  --popup-text-inverted-color: hsl(var(--popover));
-  --default-bg-color: hsl(var(--background));
-  --default-border-color: hsl(var(--border));
-  --island-bg-color: hsl(var(--card));
-  --island-border-color: hsl(var(--border));
-}
-
-.jam-excalidraw .excalidraw .Island,
-.jam-excalidraw .excalidraw .App-menu,
-.jam-excalidraw .excalidraw .dropdown-menu {
-  box-shadow: none !important;
-  border: 1px solid hsl(var(--border)) !important;
-  background-color: hsl(var(--popover) / 1) !important;
-  opacity: 1 !important;
-  border-radius: 10px !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu {
-  min-width: 10rem !important;
-  overflow: hidden !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 0.5rem !important;
-  background: var(--popover) !important;
-  color: var(--popover-foreground) !important;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12) !important;
-  padding: 0.25rem !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu-item {
-  min-width: 9.5rem !important;
-  min-height: 1.75rem !important;
-  border-radius: 0.375rem !important;
-  padding: 0.35rem 0.5rem 0.35rem 1.25rem !important;
-  color: var(--popover-foreground) !important;
-  font-size: 0.75rem !important;
-  line-height: 1rem !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu-item:hover,
-.jam-excalidraw .excalidraw .context-menu-item:focus {
-  background: var(--accent) !important;
-  color: var(--accent-foreground) !important;
-}
-
-.jam-excalidraw
-  .excalidraw
-  .context-menu-item:hover
-  .context-menu-item__label,
-.jam-excalidraw
-  .excalidraw
-  .context-menu-item:focus
-  .context-menu-item__label {
-  color: var(--accent-foreground) !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu-item.dangerous .context-menu-item__label {
-  color: var(--destructive) !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu-item:hover.dangerous,
-.jam-excalidraw .excalidraw .context-menu-item:focus.dangerous {
-  background: var(--destructive) !important;
-}
-
-.jam-excalidraw
-  .excalidraw
-  .context-menu-item:hover.dangerous
-  .context-menu-item__label,
-.jam-excalidraw
-  .excalidraw
-  .context-menu-item:focus.dangerous
-  .context-menu-item__label {
-  color: var(--destructive-foreground) !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu-item .context-menu-item__shortcut {
-  color: var(--muted-foreground) !important;
-  font-size: 0.6875rem !important;
-}
-
-.jam-excalidraw .excalidraw .context-menu-item-separator {
-  border-top: 1px solid var(--border) !important;
-  margin: 0.25rem !important;
-}
-
-.jam-excalidraw .excalidraw .ToolIcon_type_button.isSelected,
-.jam-excalidraw .excalidraw .ToolIcon_type_button[aria-pressed="true"],
-.jam-excalidraw .excalidraw .ToolIcon_type_radio[aria-pressed="true"] {
-  background: rgb(249 115 22 / 0.16) !important;
-  border-color: rgb(249 115 22 / 0.34) !important;
-  color: rgb(249 115 22) !important;
-}
-
-.dark .jam-excalidraw .excalidraw {
-  --color-primary: rgb(251 146 60 / 0.9);
-  --color-primary-darker: rgb(249 115 22 / 0.98);
-  --color-primary-darkest: rgb(234 88 12 / 1);
-  --color-primary-light: rgb(67 20 7 / 0.95);
-  --color-primary-light-darker: rgb(91 33 11 / 0.95);
-  --color-primary-hover: rgb(251 146 60 / 0.98);
-  --color-brand-hover: rgb(251 146 60 / 0.98);
-  --color-brand-active: rgb(249 115 22 / 1);
-  --color-on-primary-container: rgb(254 215 170 / 1);
-  --color-surface-primary-container: rgb(67 20 7 / 0.95);
-  --color-on-primary: #111;
-  --color-surface-low: hsl(var(--background));
-  --color-surface-mid: hsl(var(--card));
-  --color-surface-high: hsl(var(--muted));
-  --button-bg: hsl(var(--card));
-  --button-hover-bg: hsl(var(--muted));
-  --input-bg-color: hsl(var(--card));
-  --popup-bg-color: hsl(var(--popover));
-  --island-bg-color: hsl(var(--card));
-}
-
-.jam-excalidraw .main-menu-trigger,
-.jam-excalidraw .help-icon,
-.jam-excalidraw .default-sidebar-trigger,
-.jam-excalidraw .library-menu-browse-button,
-.jam-excalidraw .layer-ui__library,
-.jam-excalidraw .footer-center,
-.jam-excalidraw .ToolIcon__keybinding,
-.jam-excalidraw .welcome-screen-decor,
-.jam-excalidraw .welcome-screen-menu-item__shortcut {
-  display: none !important;
-}
-
-/* Keep Excalidraw text editor width managed by Excalidraw internals. */
-.jam-excalidraw .excalidraw .textEditorContainer > textarea,
-.jam-excalidraw .excalidraw .excalidraw-textEditorContainer > textarea {
-  min-width: 2ch !important;
-}
-
-.workspace-doc-editor-view .bn-container {
-  background: transparent !important;
-}
-
-.workspace-doc-editor-view .bn-editor {
-  background: transparent !important;
-  padding: 0.25rem 0 !important;
-  font-size: 0.875rem !important;
-}
-
-.workspace-doc-editor-view .bn-editor [data-content-type="heading"] {
-  letter-spacing: -0.01em;
-}
-
-.workspace-doc-editor-view
-  .bn-editor
-  .bn-block-outer:has(
-    > .bn-block > .bn-block-content[data-content-type="paragraph"]
-  )
-  + .bn-block-outer:has(
-    > .bn-block > .bn-block-content[data-content-type="paragraph"]
-  ) {
-  margin-top: 0.42rem !important;
-}
-
-.workspace-doc-editor-view
-  .bn-editor
-  .bn-block-content[data-content-type="paragraph"]
-  .bn-inline-content {
-  line-height: 1.62 !important;
-}
-
-.bn-side-menu,
-.bn-formatting-toolbar,
-.bn-suggestion-menu,
-.bn-popover,
-.bn-menu-dropdown,
-.bn-color-picker-dropdown,
-.bn-select {
-  background: var(--popover) !important;
-  color: var(--popover-foreground) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 0.625rem !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  z-index: 120 !important;
-  opacity: 1 !important;
-}
-
-.bn-suggestion-menu-item {
-  font-size: 0.75rem !important;
-  border-radius: 0.45rem !important;
-}
-
-.bn-suggestion-menu-item:hover {
-  background: var(--accent) !important;
-  color: var(--accent-foreground) !important;
-}
-
-body[data-reduce-motion="true"] *,
-body[data-reduce-motion="true"] *::before,
-body[data-reduce-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
-}
-
-@layer utilities {
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-}
+/* Workspace-level chrome (sidebar) keeps the workspace accent even while a project re-themes the page. */
+.workspace-accent { --accent: #e8692a; --accent-soft: #fcebdf; --accent-soft-hover: #f9dcc8; --accent-ink: #a4470d; }
+.dark .workspace-accent { --accent: #f07a3e; --accent-soft: #3a2416; --accent-soft-hover: #4a2d1a; --accent-ink: #f5a274; }

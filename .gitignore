@@ -1,8 +1,9 @@
 node_modules/
-package-lock.json
-.env.development
 /.next/
+/out/
+.env*.local
 .DS_Store
 .vscode/
 .idea/
-/user-research/
+*.tsbuildinfo
+next-env.d.ts

@@ -1,0 +1,321 @@
+/**
+ * Services: one plain async function per API call, returning the UI's own
+ * types. Hooks call these; components never call fetch themselves.
+ */
+import { request } from "./http";
+import {
+  toComment,
+  toDecision,
+  toISODate,
+  toOutput,
+  toProject,
+  toStep,
+  toTask,
+  decisionResult,
+  type AgentPatch,
+  type ApiNotification,
+  type InboxPatch,
+  type ApiAgent,
+  type ApiDecision,
+  type ApiMessage,
+  type ApiOwner,
+  type ApiProject,
+  type ApiRun,
+  type ApiStep,
+  type ApiTask,
+  type ApiTaskDetail,
+  type ApiUser,
+  type ApiMember,
+  type ApiInvite,
+  type ApiRole,
+  type ApiSentInvite,
+  type ApiDraft,
+  type ApiBlock,
+  type ApiKnowledge,
+  type ApiKnowledgeItem,
+  type ApiAgentActivity,
+  type ApiNewTask,
+  type ApiOutput,
+} from "@/lib/api/types";
+import type { Task } from "@/lib/types";
+import type { OutputContent } from "@/lib/outputs";
+import type { Step } from "@/lib/agent-steps";
+import type { Priority, TaskStatus } from "@/components/ui/status";
+
+export { ApiError } from "./http";
+
+const e = encodeURIComponent;
+
+export type UiTask = ReturnType<typeof toTask>;
+export type UiProject = ReturnType<typeof toProject>;
+
+export const workspaceService = {
+  me: () => request<{ user: ApiUser; workspaceId: string }>("me"),
+  agents: () => request<{ agents: ApiAgent[] }>("agents").then((r) => r.agents),
+  members: () => request<{ members: ApiMember[] }>("members").then((r) => r.members),
+};
+
+export const agentService = {
+  /** Agents with what they're doing, plus the workspace's ask-first rules. */
+  activity: () => request<{ agents: ApiAgentActivity[]; rules: string[] }>("agents/activity"),
+  update: (id: string, patch: AgentPatch) =>
+    request<ApiAgent>(`agents/${e(id)}`, { method: "PATCH", body: patch }),
+  create: (agent: { name: string; job: string; color?: string; icon?: string }) => request<ApiAgent>("agents", { method: "POST", body: agent }),
+  pauseAll: (paused: boolean) => request<void>("agents/pause", { method: "POST", body: { paused } }),
+  setRules: (rules: string[]) => request<{ rules: string[] }>("agents/rules", { method: "PUT", body: { rules } }),
+};
+
+/** What agents know about the organization. */
+export const knowledgeService = {
+  get: () => request<ApiKnowledge>("knowledge"),
+  setProfile: (p: { about?: string; voice?: string }) => request<ApiKnowledge>("knowledge", { method: "PATCH", body: p }),
+  addLink: (url: string, title?: string) => request<ApiKnowledgeItem>("knowledge", { method: "POST", body: { kind: "link", url, title } }),
+  addDoc: (title: string, body: string) => request<ApiKnowledgeItem>("knowledge", { method: "POST", body: { kind: "doc", title, body } }),
+  refresh: (id: string) => request<ApiKnowledgeItem>(`knowledge/${e(id)}/refresh`, { method: "POST", body: {} }),
+  remove: (id: string) => request<void>(`knowledge/${e(id)}`, { method: "DELETE" }),
+};
+
+/** The blocks on a project page. Ids are made in the browser, so edits show at once. */
+export const blockService = {
+  create: (projectId: string, b: { id: string; type: string; position: number; props?: Record<string, unknown> }) =>
+    request<ApiBlock>(`projects/${e(projectId)}/blocks`, { method: "POST", body: { ...b, props: b.props ?? {} } }),
+  update: (id: string, props: Record<string, unknown>) => request<void>(`blocks/${e(id)}`, { method: "PATCH", body: { props } }),
+  remove: (id: string) => request<void>(`blocks/${e(id)}`, { method: "DELETE" }),
+  order: (projectId: string, ids: string[]) => request<void>(`projects/${e(projectId)}/blocks/order`, { method: "PUT", body: { ids } }),
+};
+
+export const memberService = {
+  setRole: (id: string, role: ApiRole) => request<void>(`members/${e(id)}`, { method: "PATCH", body: { role } }),
+  remove: (id: string) => request<void>(`members/${e(id)}`, { method: "DELETE" }),
+  invites: () => request<{ invites: ApiInvite[] }>("invites").then((r) => r.invites),
+  /** projectId: for a guest, the project they get when they accept. */
+  invite: (emails: string[], role: ApiRole, projectId?: string) =>
+    request<{ invites: ApiSentInvite[]; alreadyMembers: string[] }>("invites", { method: "POST", body: { emails, role, projectId } }),
+  resend: (id: string) => request<ApiSentInvite>(`invites/${e(id)}/resend`, { method: "POST", body: {} }),
+  setInviteRole: (id: string, role: ApiRole) => request<void>(`invites/${e(id)}`, { method: "PATCH", body: { role } }),
+  cancel: (id: string) => request<void>(`invites/${e(id)}`, { method: "DELETE" }),
+};
+
+export const projectService = {
+  /** Ask the planner for a plan. Slow on a local model (up to a minute or so). */
+  draft: (goal: string, due?: string, signal?: AbortSignal) => request<ApiDraft>("projects/draft", { method: "POST", body: { goal, due }, signal }),
+  create: (p: { name: string; summary?: string; color?: string; due?: string; tasks?: ApiNewTask[]; start?: boolean }) =>
+    request<{ project: ApiProject; started: number }>("projects", { method: "POST", body: p }).then((r) => ({ project: toProject(r.project), started: r.started })),
+  list: () => request<{ projects: ApiProject[] }>("projects").then((r) => (r.projects ?? []).map(toProject)),
+  get: (id: string) =>
+    request<{ project: ApiProject; tasks: ApiTask[]; blocks?: ApiBlock[] }>(`projects/${e(id)}`).then((r) => ({
+      project: toProject(r.project),
+      tasks: (r.tasks ?? []).map(toTask),
+      blocks: r.blocks ?? [],
+    })),
+  update: (id: string, patch: { name?: string; color?: string; status?: string; due?: Date | string; properties?: { id: string; name: string; value: string }[] }) =>
+    request<ApiProject>(`projects/${e(id)}`, {
+      method: "PATCH",
+      body: { ...patch, due: patch.due === undefined ? undefined : toISODate(patch.due) },
+    }).then(toProject),
+};
+
+/** What the UI may change on a task, in UI terms. */
+export type TaskChange = {
+  title?: string;
+  status?: TaskStatus;
+  priority?: Priority;
+  due?: Date | string | null;
+  label?: string;
+  owner?: ApiOwner;
+};
+
+export const taskService = {
+  create: (projectId: string, title: string, agentId?: string) =>
+    request<ApiTask>(`projects/${e(projectId)}/tasks`, { method: "POST", body: { title, agentId } }).then(toTask),
+  update: (id: string, c: TaskChange) =>
+    request<ApiTask>(`tasks/${e(id)}`, {
+      method: "PATCH",
+      body: { ...c, due: c.due === undefined ? undefined : c.due === null ? "" : toISODate(c.due) },
+    }).then(toTask),
+  remove: (id: string) => request<void>(`tasks/${e(id)}`, { method: "DELETE" }),
+  detail: (id: string) =>
+    request<ApiTaskDetail>(`tasks/${e(id)}`).then((r) => ({
+      task: toTask(r.task),
+      steps: (r.steps ?? []).map(toStep),
+      outputs: (r.outputs ?? []).map(toOutput),
+      comments: (r.comments ?? []).map(toComment),
+    })),
+  saveSteps: (id: string, steps: Step[]) =>
+    request<{ steps: ApiStep[] }>(`tasks/${e(id)}/steps`, {
+      method: "PUT",
+      body: { steps: steps.filter((s) => s.state !== "done").map((s) => ({ title: s.title, needsApproval: !!s.needsApproval })) },
+    }).then((r) => (r.steps ?? []).map(toStep)),
+  comment: (id: string, body: string) => request<ApiMessage>(`tasks/${e(id)}/comments`, { method: "POST", body: { body } }).then(toComment),
+  saveOutput: (id: string, o: { title: string; content: OutputContent; note?: string; newVersion?: boolean }) =>
+    request<{ outputs: ApiOutput[] }>(`tasks/${e(id)}/outputs`, {
+      method: "POST",
+      body: { title: o.title, kind: o.content.kind, content: o.content, note: o.note, newVersion: o.newVersion },
+    }).then((r) => (r.outputs ?? []).map(toOutput)),
+  run: (id: string) => request<ApiRun>(`tasks/${e(id)}/run`, { method: "POST", body: {} }),
+};
+
+export const chatService = {
+  list: (projectId: string) => request<{ messages: ApiMessage[] }>(`projects/${e(projectId)}/messages`).then((r) => (r.messages ?? []).map(toComment)),
+  send: (projectId: string, body: string) =>
+    request<ApiMessage>(`projects/${e(projectId)}/messages`, { method: "POST", body: { body } }).then(toComment),
+};
+
+export const decisionService = {
+  /** Open decisions plus ones answered recently (so the list can show what you just did). */
+  list: () =>
+    request<{ decisions: ApiDecision[] }>("decisions?all=1").then((r) => {
+      const dayAgo = Date.now() - 24 * 3600_000;
+      const recent = (r.decisions ?? []).filter((d) => d.status === "open" || new Date(d.createdAt).getTime() > dayAgo);
+      return {
+        decisions: recent.map(toDecision),
+        resolved: Object.fromEntries(recent.filter((d) => d.status !== "open").map((d) => [d.id, decisionResult(d)!])) as Record<string, string>,
+        openCount: recent.filter((d) => d.status === "open").length,
+      };
+    }),
+  resolve: (id: string, answer: "approved" | "changes" | "declined", note?: string) =>
+    request<ApiDecision>(`decisions/${e(id)}/resolve`, { method: "POST", body: { answer, note } }),
+};
+
+export type { Task };
+
+export type BlockRun = { id: string; status: "queued" | "running" | "done" | "failed" | "waiting" | "canceled"; runAt: string; finishedAt: string; result: string | null; error: string | null };
+
+/** Agent blocks: run one now, and see its latest runs and next scheduled run. */
+export const blockRunService = {
+  run: (blockId: string) => request<{ status: string }>(`blocks/${e(blockId)}/run`, { method: "POST", body: {} }),
+  runs: (blockId: string) => request<{ runs: BlockRun[]; nextRunAt: string | null }>(`blocks/${e(blockId)}/runs`),
+};
+
+export type Usage = {
+  month: string;
+  tz: string;
+  days: { date: string; runs: number }[];
+  runs: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  byAgent: { agentId: string; name: string; runs: number; tokens: number }[];
+  members: number;
+  guests: number;
+  files: number;
+  storageBytes: number;
+  projects: number;
+};
+
+/** This month's agent runs and what the workspace stores. */
+export type ToolProvider = "google" | "slack";
+export type ApiIntegration = { provider: ToolProvider; account: string; connectedBy: ApiOwner; connectedAt: string };
+export type DriveFile = { id: string; name: string; mimeType: string; modifiedTime: string; size?: string; webViewLink: string; iconLink: string };
+export type SlackChannel = { id: string; name: string; private: boolean; member: boolean };
+
+export const integrationService = {
+  list: () => request<{ integrations: ApiIntegration[]; available: ToolProvider[] }>("integrations"),
+  start: (p: ToolProvider) => request<{ url: string }>(`integrations/${p}/start`, { method: "POST", body: {} }),
+  disconnect: (p: ToolProvider) => request<void>(`integrations/${p}`, { method: "DELETE" }),
+  channels: () => request<{ channels: SlackChannel[] }>("integrations/slack/channels").then((r) => r.channels),
+  driveFiles: (q: string) => request<{ files: DriveFile[] }>(`integrations/google/files${q ? `?q=${e(q)}` : ""}`).then((r) => r.files),
+  importDrive: (blockId: string, fileId: string) => request<ApiFile>(`blocks/${e(blockId)}/files/drive`, { method: "POST", body: { fileId } }),
+  toDocs: (taskId: string, outputId?: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-docs`, { method: "POST", body: { outputId } }),
+  toSlack: (taskId: string, channel: string, note: string, outputId?: string) =>
+    request<{ url: string }>(`tasks/${e(taskId)}/share/slack`, { method: "POST", body: { channel, note, outputId } }),
+};
+
+export type PlanId = "free" | "starter" | "pro" | "business";
+export type Billing = {
+  billing: { plan: PlanId; status: string; renewsAt: string | null; cancels: boolean };
+  enabled: boolean;
+  canManage: boolean;
+  hasCustomer: boolean;
+  plans: { id: PlanId; name: string; price: number; currency: string; blurb: string }[];
+};
+
+export const billingService = {
+  get: () => request<Billing>("billing"),
+  checkout: (plan: PlanId) => request<{ url?: string; changed?: boolean }>("billing/checkout", { method: "POST", body: { plan } }),
+  sync: (sessionId: string) => request<{ billing: Billing["billing"] }>("billing/sync", { method: "POST", body: { sessionId } }),
+  portal: () => request<{ url: string }>("billing/portal", { method: "POST", body: {} }),
+};
+
+export const usageService = {
+  get: () => request<{ usage: Usage; model: string }>("usage"),
+};
+
+export type ApiFile = {
+  id: string;
+  projectId: string;
+  blockId: string;
+  name: string;
+  mime: string;
+  size: number;
+  addedBy: ApiOwner;
+  createdAt: string;
+};
+
+/** Where a file's bytes are served (through our server, never the API directly). */
+export const fileUrl = (id: string, download = false) => `/api/files/${e(id)}${download ? "?download=1" : ""}`;
+
+/** Files on a Files block. Uploads stream through their own route and report progress. */
+export const fileService = {
+  list: (blockId: string) => request<{ files: ApiFile[] }>(`blocks/${e(blockId)}/files`).then((r) => r.files),
+  remove: (id: string) => request<void>(`files/${e(id)}`, { method: "DELETE" }),
+  restore: (id: string) => request<ApiFile>(`files/${e(id)}/restore`, { method: "POST", body: {} }),
+  upload: (blockId: string, file: File, onProgress?: (fraction: number) => void, signal?: AbortSignal) =>
+    new Promise<ApiFile>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/blocks/${e(blockId)}/files`);
+      xhr.setRequestHeader("X-File-Name", e(file.name));
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.upload.onprogress = (ev) => ev.lengthComputable && onProgress?.(ev.loaded / ev.total);
+      xhr.onload = () => {
+        let data: { error?: { message?: string } } & Partial<ApiFile> = {};
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch {}
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data as ApiFile);
+        else reject(new Error(data.error?.message ?? "That upload didn't work. Try again."));
+      };
+      xhr.onerror = () => reject(new Error("The upload stopped. Check your connection and try again."));
+      xhr.onabort = () => reject(new DOMException("Cancelled", "AbortError"));
+      signal?.addEventListener("abort", () => xhr.abort());
+      xhr.send(file);
+    }),
+};
+
+type EventBody = { title: string; date: string; start: string; end: string; projectId?: string | null; location?: string; guests: string[]; repeat?: "weekly" | null };
+const eventBody = (e: EventBody): EventBody => ({
+  title: e.title,
+  date: e.date,
+  start: e.start,
+  end: e.end,
+  projectId: e.projectId || null,
+  location: e.location ?? "",
+  guests: e.guests,
+  repeat: e.repeat === "weekly" ? "weekly" : null,
+});
+
+/** The calendar: events, dated tasks and scheduled agent runs, plus event changes. */
+export const calendarService = {
+  get: (from: string, to: string) =>
+    request<import("@/lib/calendar-data").CalendarData>(`calendar?from=${e(from)}&to=${e(to)}`).then((d) => ({
+      events: (d.events ?? []).map((x) => ({ ...x, projectId: x.projectId ?? undefined, repeat: x.repeat ?? undefined })),
+      tasks: d.tasks ?? [],
+      runs: d.runs ?? [],
+    })),
+  createEvent: (ev: EventBody) => request<unknown>("events", { method: "POST", body: eventBody(ev) }),
+  updateEvent: (id: string, ev: EventBody) => request<unknown>(`events/${e(id)}`, { method: "PATCH", body: eventBody(ev) }),
+  deleteEvent: (id: string) => request<void>(`events/${e(id)}`, { method: "DELETE" }),
+};
+
+/** Your inbox in this workspace. */
+export const inboxService = {
+  list: () => request<{ items: ApiNotification[]; unread: number }>("inbox"),
+  update: (patch: InboxPatch) => request<void>("inbox", { method: "PATCH", body: patch }),
+};
+
+/** Guests who can open a project (members and admins see every project). */
+export const projectGuestService = {
+  list: (projectId: string) => request<{ guests: (ApiUser & { addedAt: string })[] }>(`projects/${e(projectId)}/guests`).then((r) => r.guests),
+  add: (projectId: string, userId: string) => request<void>(`projects/${e(projectId)}/guests`, { method: "POST", body: { userId } }),
+  remove: (projectId: string, userId: string) => request<void>(`projects/${e(projectId)}/guests/${e(userId)}`, { method: "DELETE" }),
+};

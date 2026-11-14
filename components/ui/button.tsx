@@ -1,82 +1,55 @@
 import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-
 import { cn } from "@/lib/utils";
-import { ThinkingOrb } from "thinking-orbs";
 
-interface Props
-  extends
-    React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  loading?: boolean;
-  ref?: React.RefObject<HTMLButtonElement | null>;
-}
-
+/**
+ * No solid black buttons. The one main action on a screen is `accent`
+ * (soft orange). Everything else is `ghost` (text that gains a fill on hover)
+ * or `soft` (a quiet grey fill for secondary actions in dense places).
+ */
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-sm text-[13px] font-medium leading-none transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-2 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium select-none transition-[background-color,color,transform,opacity] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "border border-destructive/45 bg-destructive/12 text-destructive ring-1 ring-destructive/20 hover:border-destructive/55 hover:bg-destructive/18 focus-visible:ring-destructive/30 dark:border-destructive/45 dark:bg-destructive/18 dark:ring-destructive/25",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-foreground underline-offset-4 hover:underline",
+        accent: "bg-accent-soft text-accent-ink font-semibold hover:bg-accent-soft-hover",
+        ghost: "bg-transparent text-ink-2 hover:bg-hover",
+        soft: "bg-hover text-ink hover:bg-selected",
+        quiet: "bg-transparent text-faint hover:bg-hover hover:text-ink-2",
+        selected: "bg-selected text-ink",
       },
       size: {
-        default: "h-9 px-3.5 py-1.5 has-[>svg]:px-3",
-        sm: "h-8 rounded-md gap-1 px-3 text-[12.5px] has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-4 text-[13.5px] has-[>svg]:px-3.5",
-        icon: "size-8",
-        "icon-sm": "size-[1.875rem]",
-        "icon-lg": "size-9",
+        sm: "h-7 px-2.5 text-[12px]",
+        md: "h-8 px-3 text-[13px]",
+        lg: "h-9 px-4 text-[13px]",
+        icon: "size-8 p-0",
+        "icon-sm": "size-6 p-0 rounded-sm",
       },
     },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
+    defaultVariants: { variant: "ghost", size: "md" },
   },
 );
 
-const Button = ({
-  className,
-  variant,
-  size,
-  loading = false,
-  disabled,
-  children,
-  ref,
-  ...props
-}: Props) => {
-  return (
-    <button
-      ref={ref}
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={cn(
-        buttonVariants({ variant, size, className }),
-        "flex items-center gap-1.5",
-        loading && "cursor-progress",
-      )}
-      disabled={loading || disabled}
-      {...props}
-    >
-      {loading ? (
-        <ThinkingOrb state="working" size={20} speed={1.75} />
-      ) : (
-        children
-      )}
-    </button>
-  );
-};
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+}
 
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, asChild = false, type, ...props }, ref) => {
+    const Comp = asChild ? Slot : "button";
+    return (
+      <Comp
+        ref={ref}
+        type={asChild ? undefined : (type ?? "button")}
+        className={cn(buttonVariants({ variant, size }), className)}
+        {...props}
+      />
+    );
+  },
+);
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+export { buttonVariants };
