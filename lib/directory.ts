@@ -59,7 +59,7 @@ export function DirectorySync() {
   const { people, agents } = useDirectory();
   const key = `${agents.map((a) => a.name).join("|")}#${people.map((p) => p.name).join("|")}`;
   useEffect(() => {
-    useDirectoryNames.setState({ agents: agents.map((a) => `${a.name} agent`), people: people.map((p) => p.name) });
+    useDirectoryNames.setState({ agents: agents.map((a) => a.name), people: people.map((p) => p.name) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return null;

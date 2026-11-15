@@ -77,7 +77,7 @@ export function useTaskActions() {
         title,
         status: status ?? "todo",
         priority: 0,
-        owner: agent ? { kind: "agent", id: agent.id, name: `${agent.name} agent` } : { kind: "person", id: "", name: "Unassigned" },
+        owner: agent ? { kind: "agent", id: agent.id, name: agent.name } : { kind: "person", id: "", name: "Unassigned" },
       };
       qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: [...old.tasks, temp] });
     },
@@ -132,7 +132,7 @@ export function useTaskActions() {
   const tasks = qc.getQueryData<ProjectCache>(key)?.tasks ?? NO_TASKS;
   const openDecisionFor = (taskId: string) => decisions?.decisions.find((d) => d.taskId === taskId && !decisions.resolved[d.id]);
 
-  const agentId = (name: string) => agents?.find((a) => `${a.name} agent` === name || a.name === name)?.id;
+  const agentId = (name: string) => agents?.find((a) => a.name === name || `${a.name} agent` === name)?.id;
 
   return {
     setStatus: (id: string, status: TaskStatus) => update.mutate({ id, change: { status }, optimistic: { status } }),

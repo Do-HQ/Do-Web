@@ -56,7 +56,7 @@ export function PeopleCommand({
         ? allAgents.filter(
             (a) =>
               !query ||
-              `${a.name} agent`.toLowerCase().includes(query) ||
+              a.name.toLowerCase().includes(query) ||
               a.job.toLowerCase().includes(query),
           )
         : [],
@@ -96,7 +96,7 @@ export function PeopleCommand({
         {agentList.length > 0 && (
           <Command.Group heading="Agents" className={heading}>
             {agentList.map((a) => {
-              const name = `${a.name} agent`;
+              const name = a.name;
               return (
                 <Command.Item
                   key={a.id}

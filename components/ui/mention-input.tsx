@@ -60,8 +60,8 @@ export const MentionInput = forwardRef<MentionInputHandle, Props>(function Menti
     if (query === null) return [];
     const q = query.toLowerCase();
     const a: Option[] = agents
-      .filter((x) => !q || x.name.toLowerCase().startsWith(q) || `${x.name} agent`.toLowerCase().includes(q))
-      .map((x) => ({ kind: "agent", name: `${x.name} agent`, hint: x.paused ? "paused" : "agent", paused: x.paused }));
+      .filter((x) => !q || x.name.toLowerCase().includes(q))
+      .map((x) => ({ kind: "agent", name: x.name, hint: x.paused ? "paused" : "agent", paused: x.paused }));
     const p: Option[] = searchDirectory(dir.people, q, 6)
       .filter((x) => x.id !== dir.meId)
       .map((x) => ({ kind: "person", name: x.name, hint: x.title || x.email, id: x.id, avatarVersion: x.avatarVersion }));

@@ -82,7 +82,7 @@ export function AgentBlock({ block }: { block: Block }) {
               className="-ml-1.5 inline-flex h-7 items-center gap-2 rounded-[7px] px-1.5 font-semibold transition-colors hover:bg-hover"
             >
               <AgentMark size={16} agent={{ name: agentName }} />
-              {agentName} agent
+              {agentName}
               <CaretDown size={10} className="text-faint" />
             </button>
           </MenuTrigger>
@@ -95,7 +95,7 @@ export function AgentBlock({ block }: { block: Block }) {
                 hint={a.paused ? "paused" : undefined}
                 onSelect={() => setProps(block.id, { agent: a.name })}
               >
-                {a.name} agent
+                {a.name}
               </MenuItem>
             ))}
           </MenuContent>

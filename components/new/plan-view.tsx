@@ -95,7 +95,7 @@ export function PlanView() {
     if (!title) return;
     const agent = fallbackAgent(title);
     addTask(title, agent);
-    toast.success(`Added “${title}”${agent ? ` for the ${byId.get(agent)?.name} agent` : ""}`);
+    toast.success(`Added “${title}”${agent ? ` for ${byId.get(agent)?.name}` : ""}`);
     setChange("");
   };
 
@@ -212,7 +212,7 @@ export function PlanView() {
                           <button
                             type="button"
                             onClick={() => swapOwner(t.id, fallbackAgent(t.title))}
-                            aria-label={`Owner: ${isAgent ? `${agent.name} agent` : you}. Click to switch`}
+                            aria-label={`Owner: ${isAgent ? agent.name : you}. Click to switch`}
                             className="inline-flex h-[30px] min-w-[136px] items-center gap-2 rounded-md px-2 text-left text-ink-2 transition-colors hover:bg-hover active:scale-[0.98]"
                           >
                             <AnimatePresence mode="popLayout" initial={false}>
@@ -225,7 +225,7 @@ export function PlanView() {
                                 className="inline-flex flex-1 items-center gap-2"
                               >
                                 {isAgent ? <AgentMark size={15} agent={agent} /> : <PersonAvatar user={me ?? { name: you }} size={18} />}
-                                {isAgent ? `${agent.name} agent` : you}
+                                {isAgent ? agent.name : you}
                               </motion.span>
                             </AnimatePresence>
                             <ArrowsLeftRight size={12} className="text-ghost" />
@@ -288,7 +288,7 @@ export function PlanView() {
                   <AgentMark size={18} className="mt-px" agent={a} />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span>
-                      <span className="font-semibold">{a.name} agent</span>{" "}
+                      <span className="font-semibold">{a.name}</span>{" "}
                       <span className="text-faint">
                         · {n} {n === 1 ? "task" : "tasks"}
                       </span>

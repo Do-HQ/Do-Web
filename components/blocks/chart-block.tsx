@@ -54,7 +54,7 @@ function fromTasks(tasks: Task[], metric: TaskMetric): Row[] {
       case "status":
         return { todo: "To do", doing: "In progress", done: "Done" }[t.status];
       case "owner":
-        return t.owner.kind === "pending" ? "Unassigned" : t.owner.name.replace(" agent", "");
+        return t.owner.kind === "pending" ? "Unassigned" : t.owner.name;
       case "label":
         return t.label ?? "No label";
       case "priority":

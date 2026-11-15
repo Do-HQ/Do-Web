@@ -432,10 +432,10 @@ export function AgentSettings() {
           <div key={ag.id} className="flex min-h-14 items-center gap-3 py-2">
             <AgentMark size={18} muted={ag.paused} agent={ag} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={cn("font-medium transition-colors", ag.paused && "text-faint")}>{ag.name} agent</span>
+              <span className={cn("font-medium transition-colors", ag.paused && "text-faint")}>{ag.name}</span>
               <span className="truncate text-[12px] text-faint">{ag.paused ? "Paused" : ag.now}</span>
             </span>
-            <Switch checked={!ag.paused} onCheckedChange={(on) => update.mutate({ id: ag.id, paused: !on })} aria-label={`${ag.name} agent active`} />
+            <Switch checked={!ag.paused} onCheckedChange={(on) => update.mutate({ id: ag.id, paused: !on })} aria-label={`${ag.name} active`} />
           </div>
         ))}
       </Section>

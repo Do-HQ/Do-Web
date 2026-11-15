@@ -162,7 +162,7 @@ export function AgentsView() {
                         a.paused ? "text-faint" : "text-ink",
                       )}
                     >
-                      {a.name} agent
+                      {a.name}
                     </span>
                     <span
                       className={cn(
@@ -228,7 +228,7 @@ export function AgentsView() {
           <Sheet
             open={sheet}
             onOpenChange={setSheet}
-            title={`${current.name} agent`}
+            title={current.name}
           >
             <div className="px-5 pb-10 pt-2 sm:px-8">
               <div className="mb-2 flex justify-end">
@@ -286,11 +286,11 @@ function AgentDetail({
               onSave={(name) => update.mutate({ id: a.id, name })}
             />
           ) : (
-            <h2 className={type.detail}>{a.name} agent</h2>
+            <h2 className={type.detail}>{a.name}</h2>
           )}
           <span
             className={cn(
-              "inline-flex items-center gap-1.5",
+              "inline-flex items-center gap-1.5 text-sm",
               live ? "text-accent-ink" : "text-faint",
             )}
           >
@@ -528,7 +528,7 @@ function NameField({
     setValue(a.name);
   }
   const save = () => {
-    const name = value.trim().replace(/\s+agent$/i, "");
+    const name = value.trim();
     if (!name) return setValue(a.name);
     if (name !== a.name) onSave(name);
   };
@@ -537,7 +537,7 @@ function NameField({
       <label htmlFor={`name-${a.id}`} className="sr-only">
         Agent name
       </label>
-      {/* The hidden copy sizes the field to its text, so "agent" sits right after the name. */}
+      {/* The hidden copy sizes the field to its text. */}
       <span className="relative inline-grid min-w-0 max-w-full">
         <span
           aria-hidden
@@ -564,7 +564,6 @@ function NameField({
           className="col-start-1 row-start-1 w-full min-w-0 rounded-[8px] bg-transparent px-1.5 outline-none transition-colors hover:bg-hover-soft focus:bg-hover-soft"
         />
       </span>
-      <span className="shrink-0">agent</span>
     </span>
   );
 }

@@ -206,7 +206,7 @@ export function PlanSettings() {
               <div key={a.agentId} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-1 sm:grid-cols-[180px_minmax(0,1fr)_72px]">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <AgentMark size={16} agent={{ id: a.agentId, name: a.name }} />
-                  <span className="truncate">{a.name} agent</span>
+                  <span className="truncate">{a.name}</span>
                 </span>
                 <span className="order-3 col-span-2 h-1.5 overflow-hidden rounded-full bg-track sm:order-none sm:col-span-1">
                   <motion.span

@@ -28,8 +28,10 @@ export type AgentRef = { id?: string | null; name?: string | null };
 function useAgentLook(agent?: AgentRef | null) {
   const { data } = useQuery({ queryKey: qk.agents, queryFn: workspaceService.agents, staleTime: 5 * 60_000, enabled: !!agent });
   if (!agent) return null;
-  const name = agent.name?.replace(/ agent$/i, "").toLowerCase();
-  const a = data?.find((x) => (agent.id && x.id === agent.id) || (name && x.name.toLowerCase() === name));
+  // By id, else by name: exactly, or as older text wrote it ("Writer agent").
+  const name = agent.name?.toLowerCase();
+  const short = name?.replace(/ agent$/, "");
+  const a = data?.find((x) => agent.id && x.id === agent.id) ?? data?.find((x) => name && (x.name.toLowerCase() === name || x.name.toLowerCase() === short));
   if (!a && !agent.id && !name) return null;
   return { color: a?.color ?? "", icon: a?.icon ?? "", seed: a?.id ?? agent.id ?? name ?? "" };
 }
@@ -61,7 +63,7 @@ export function AgentMark({
   if (size < 16) {
     return (
       <span aria-hidden style={agentColorVars(color)} className={cn("inline-flex shrink-0 transition-colors duration-300", muted ? "text-disabled" : agentInk, className)}>
-        <AgentIcon icon={l.icon} size={size} />
+        <AgentIcon icon={l.icon} size={size} still />
       </span>
     );
   }
@@ -71,7 +73,8 @@ export function AgentMark({
       style={{ ...agentColorVars(color), width: size, height: size, borderRadius: Math.round(size * 0.34) }}
       className={cn("inline-flex shrink-0 items-center justify-center transition-colors duration-300", muted ? "bg-hover text-disabled" : cn(agentTint, agentInk), className)}
     >
-      <AgentIcon icon={l.icon} size={Math.round(size * 0.68)} />
+      {/* Animated icons move only where the mark is big (headers, pickers); small marks in lists stay calm. */}
+      <AgentIcon icon={l.icon} size={Math.round(size * 0.68)} still={size < 30} />
     </span>
   );
 }

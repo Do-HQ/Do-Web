@@ -29,7 +29,7 @@ export function draftSteps(t: Task): Step[] {
       { id: "t21e", title: approved ? "Approved" : "Wait for Ada to review", detail: approved ? "Just now" : "Nothing goes live until it's approved", state: approved ? "done" : "doing" },
     ];
   }
-  const agent = t.owner.name.replace(/ agent$/, "");
+  const agent = t.owner.name;
   const titles = TEMPLATES[agent] ?? ["Read the project brief", "Do the work", "Check it", "Send it to you for review"];
   const doneCount = t.status === "done" ? titles.length : t.status === "doing" ? Math.floor(titles.length / 2) : 0;
   return titles.map((title, i) => ({

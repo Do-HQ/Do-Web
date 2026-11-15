@@ -114,7 +114,7 @@ export function OnboardingTeam({ value, onChange }: { value: TeamChoice; onChang
                 <AgentMark size={38} agent={a} />
               </motion.span>
               <span className="flex min-w-0 flex-1 flex-col gap-px">
-                <span className="font-medium">{a.name} agent</span>
+                <span className="font-medium">{a.name}</span>
                 <span className="text-[12px] text-muted">{a.job}</span>
                 <span className={cn("text-[12px]", have.length || !uses.length ? "text-faint" : "text-accent-ink")}>{can}</span>
               </span>
@@ -122,7 +122,7 @@ export function OnboardingTeam({ value, onChange }: { value: TeamChoice; onChang
                 type="button"
                 role="switch"
                 aria-checked={on}
-                aria-label={`Keep the ${a.name} agent`}
+                aria-label={`Keep ${a.name}`}
                 onClick={() => onChange({ remove: on ? [...value.remove, a.id] : value.remove.filter((x) => x !== a.id) })}
                 className={cn("flex h-5 w-[34px] shrink-0 items-center rounded-full p-0.5 transition-colors", on ? "bg-accent" : "bg-track")}
               >

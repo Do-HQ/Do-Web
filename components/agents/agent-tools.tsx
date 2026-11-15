@@ -1,15 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useAgentPermissions, useSetAgentPermission } from "@/hooks/api/use-agents";
+import {
+  useAgentPermissions,
+  useSetAgentPermission,
+} from "@/hooks/api/use-agents";
 import { MarkTile, TOOLS } from "@/components/settings/integrations";
 import { SelectMenu } from "@/components/settings/settings-ui";
 import type { AgentPermission, ToolProvider } from "@/services";
 import { cn } from "@/lib/utils";
 
-const LEVELS: { value: AgentPermission["level"]; label: string; hint: string }[] = [
+const LEVELS: {
+  value: AgentPermission["level"];
+  label: string;
+  hint: string;
+}[] = [
   { value: "never", label: "Never", hint: "It won't do this" },
-  { value: "ask", label: "Ask first", hint: "You approve each one in Needs you" },
+  {
+    value: "ask",
+    label: "Ask first",
+    hint: "You approve each one in Needs you",
+  },
   { value: "auto", label: "Automatic", hint: "It does it and tells you" },
 ];
 
@@ -17,7 +28,13 @@ const LEVELS: { value: AgentPermission["level"]; label: string; hint: string }[]
  * What this agent may do in each connected tool: never, ask a person first,
  * or do it and say so. Workspace rules lock some actions to "ask first".
  */
-export function AgentTools({ agentId, admin }: { agentId: string; admin: boolean }) {
+export function AgentTools({
+  agentId,
+  admin,
+}: {
+  agentId: string;
+  admin: boolean;
+}) {
   const { data, isPending, error } = useAgentPermissions(agentId);
   const set = useSetAgentPermission(agentId);
 
@@ -27,7 +44,10 @@ export function AgentTools({ agentId, admin }: { agentId: string; admin: boolean
     return (
       <p className="text-muted">
         No tools are set up yet.{" "}
-        <Link href="/settings/connections" className="text-accent-ink underline decoration-accent/30 underline-offset-[3px]">
+        <Link
+          href="/settings/connections"
+          className="text-accent-ink underline decoration-accent/30 underline-offset-[3px]"
+        >
           Connections
         </Link>
       </p>
@@ -47,37 +67,75 @@ export function AgentTools({ agentId, admin }: { agentId: string; admin: boolean
               {t && <MarkTile mark={t.mark} size={26} />}
               <span className="font-semibold">{t?.name ?? tool}</span>
               <span className="text-[12px] text-faint">
-                {first.personal ? "as the person who gave it the work" : first.connected ? "connected" : "not connected"}
+                {first.personal
+                  ? "as the person who gave it the work"
+                  : first.connected
+                    ? "connected"
+                    : "not connected"}
               </span>
             </div>
             {!first.connected && (
-              <Link href="/settings/connections" className="mb-1 text-[12px] text-accent-ink hover:underline">
-                {first.personal ? `Connect your ${t?.name ?? tool} so agents can act as you` : `Connect ${t?.name ?? tool} first`} →
+              <Link
+                href="/settings/connections"
+                className="mb-1 text-[12px] text-accent-ink hover:underline"
+              >
+                {first.personal
+                  ? `Connect your ${t?.name ?? tool} so agents can act as you`
+                  : `Connect ${t?.name ?? tool} first`}{" "}
+                →
               </Link>
             )}
             {actions.map((a) => (
-              <div key={a.id} className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5">
+              <div
+                key={a.id}
+                className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5"
+              >
                 <span className="flex min-w-[200px] flex-1 flex-col gap-px">
                   <span>{a.label}</span>
-                  <span className={cn("text-[12px]", a.locked ? "text-accent-ink" : "text-faint")}>{a.locked ? "Workspace rule: always asks first" : a.sub}</span>
+                  <span
+                    className={cn(
+                      "text-[12px]",
+                      a.locked ? "text-accent-ink" : "text-faint",
+                    )}
+                  >
+                    {a.locked ? "Workspace rule: always asks first" : a.sub}
+                  </span>
                 </span>
                 {admin ? (
                   <SelectMenu<AgentPermission["level"]>
                     label={`${a.label}: how freely`}
                     value={a.level}
-                    onChange={(level) => level !== a.level && set.mutate({ action: a.id, level })}
-                    options={LEVELS.filter((l) => !(a.locked && l.value === "auto"))}
-                    className={cn("min-w-[132px]", a.level === "ask" && "text-accent-ink")}
+                    onChange={(level) =>
+                      level !== a.level && set.mutate({ action: a.id, level })
+                    }
+                    options={LEVELS.filter(
+                      (l) => !(a.locked && l.value === "auto"),
+                    )}
+                    className={cn(
+                      "min-w-[82px]",
+                      a.level === "ask" && "text-accent-ink",
+                    )}
                   />
                 ) : (
-                  <span className={cn("text-[13px]", a.level === "ask" ? "text-accent-ink" : "text-muted")}>{LEVELS.find((l) => l.value === a.level)?.label}</span>
+                  <span
+                    className={cn(
+                      "text-[13px]",
+                      a.level === "ask" ? "text-accent-ink" : "text-muted",
+                    )}
+                  >
+                    {LEVELS.find((l) => l.value === a.level)?.label}
+                  </span>
                 )}
               </div>
             ))}
           </div>
         );
       })}
-      {!admin && <p className="text-[12px] text-faint">Only admins can change what agents may do.</p>}
+      {!admin && (
+        <p className="text-[12px] text-faint">
+          Only admins can change what agents may do.
+        </p>
+      )}
     </div>
   );
 }
