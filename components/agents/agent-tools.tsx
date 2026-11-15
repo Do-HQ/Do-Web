@@ -1,17 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
 import { useAgentPermissions, useSetAgentPermission } from "@/hooks/api/use-agents";
 import { MarkTile, TOOLS } from "@/components/settings/integrations";
+import { SelectMenu } from "@/components/settings/settings-ui";
 import type { AgentPermission, ToolProvider } from "@/services";
-import { springLayout } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const LEVELS: { key: AgentPermission["level"]; label: string }[] = [
-  { key: "never", label: "Never" },
-  { key: "ask", label: "Ask first" },
-  { key: "auto", label: "Automatic" },
+const LEVELS: { value: AgentPermission["level"]; label: string; hint: string }[] = [
+  { value: "never", label: "Never", hint: "It won't do this" },
+  { value: "ask", label: "Ask first", hint: "You approve each one in Needs you" },
+  { value: "auto", label: "Automatic", hint: "It does it and tells you" },
 ];
 
 /**
@@ -62,29 +61,17 @@ export function AgentTools({ agentId, admin }: { agentId: string; admin: boolean
                   <span>{a.label}</span>
                   <span className={cn("text-[12px]", a.locked ? "text-accent-ink" : "text-faint")}>{a.locked ? "Workspace rule: always asks first" : a.sub}</span>
                 </span>
-                <div role="radiogroup" aria-label={a.label} className="inline-flex rounded-[9px] bg-hover p-0.5">
-                  {LEVELS.map((l) => {
-                    const on = a.level === l.key;
-                    const blocked = !admin || (a.locked && l.key === "auto");
-                    return (
-                      <button
-                        key={l.key}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        disabled={blocked && !on}
-                        onClick={() => !on && !blocked && set.mutate({ action: a.id, level: l.key })}
-                        className={cn(
-                          "relative h-7 rounded-[7px] px-2.5 text-[12px] transition-colors",
-                          on ? (l.key === "ask" ? "font-medium text-accent-ink" : "font-medium text-ink") : blocked ? "text-ghost" : "text-muted hover:text-ink-2",
-                        )}
-                      >
-                        {on && <motion.span layoutId={`lvl-${agentId}-${a.id}`} transition={springLayout} className="absolute inset-0 rounded-[7px] bg-bg" />}
-                        <span className="relative">{l.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {admin ? (
+                  <SelectMenu<AgentPermission["level"]>
+                    label={`${a.label}: how freely`}
+                    value={a.level}
+                    onChange={(level) => level !== a.level && set.mutate({ action: a.id, level })}
+                    options={LEVELS.filter((l) => !(a.locked && l.value === "auto"))}
+                    className={cn("min-w-[132px]", a.level === "ask" && "text-accent-ink")}
+                  />
+                ) : (
+                  <span className={cn("text-[13px]", a.level === "ask" ? "text-accent-ink" : "text-muted")}>{LEVELS.find((l) => l.value === a.level)?.label}</span>
+                )}
               </div>
             ))}
           </div>
