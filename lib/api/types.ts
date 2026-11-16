@@ -260,6 +260,8 @@ export type ApiNotification = {
   projectId: string;
   project: string;
   taskId: string | null;
+  /** The comment or chat message it's about. */
+  messageId: string | null;
   taskKey: string | null;
   task: string | null;
   snippet: string;

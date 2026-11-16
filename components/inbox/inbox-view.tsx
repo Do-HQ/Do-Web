@@ -37,7 +37,14 @@ export function when(iso: string) {
   return format(d, "MMM d");
 }
 
-export const href = (n: ApiNotification) => `/p/${n.projectId}${n.taskId ? `?task=${n.taskId}` : ""}`;
+/** Where a notification leads: the task, and the exact comment or chat message when it's about one. */
+export const href = (n: ApiNotification) => {
+  const q = new URLSearchParams();
+  if (n.taskId) q.set("task", n.taskId);
+  if (n.messageId) q.set(n.taskId ? "comment" : "message", n.messageId);
+  const s = q.toString();
+  return `/p/${n.projectId}${s ? `?${s}` : ""}`;
+};
 
 export function InboxView() {
   const { data, isPending, error } = useInbox();

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Check, LinkSimple, Trash } from "@/components/ui/icons";
-import { useProject, type Comment } from "@/lib/project-store";
+import { useJumpTo, useProject, type Comment } from "@/lib/project-store";
 import type { Task } from "@/lib/types";
 import { rise, stagger } from "@/lib/motion";
 import { Sheet, CloseButton } from "@/components/ui/dialog";
@@ -55,6 +55,8 @@ function TaskBody({ task }: { task: Task }) {
   const openTask = useProject((s) => s.openTask);
   const detail = useTaskDetail(task.id).data;
   const comments = detail?.comments ?? NO_COMMENTS;
+  // Opened from a notification: land on that comment, briefly highlighted.
+  const lit = useJumpTo("comment", comments.map((c) => c.id));
   const outputs = detail?.outputs ?? NO_OUTPUTS;
   const projectId = useProject((s) => s.projectId);
   const projectName = useProjectData(projectId).data?.project.name ?? "Project";
@@ -215,7 +217,14 @@ function TaskBody({ task }: { task: Task }) {
         <h3 className="text-[13px] font-semibold text-muted">Comments</h3>
         <AnimatePresence initial={false}>
           {comments.map((c) => (
-            <motion.div key={c.id} variants={rise} initial="hidden" animate="show" className="flex gap-2.5">
+            <motion.div
+              key={c.id}
+              id={`comment-${c.id}`}
+              variants={rise}
+              initial="hidden"
+              animate="show"
+              className={cn("-mx-2 flex scroll-mt-24 gap-2.5 rounded-[10px] px-2 py-1 transition-colors duration-700", lit === c.id && "bg-accent-soft")}
+            >
               {c.agent ? <AgentMark size={20} className="mt-0.5" agent={{ name: c.who }} /> : <PersonAvatar user={{ id: c.authorId, name: c.who, avatarVersion: c.avatarVersion }} size={22} />}
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span>

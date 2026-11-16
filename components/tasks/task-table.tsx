@@ -2,7 +2,7 @@
 
 import { useTaskActions } from "@/hooks/api/use-tasks";
 import { TaskFilterContext, useVisibleTasks } from "@/lib/task-filter";
-import { useContext, useMemo, useState } from "react";
+import { useContext, useMemo, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CaretRight } from "@/components/ui/icons";
 import { useProject } from "@/lib/project-store";
@@ -42,7 +42,8 @@ export function TaskTable() {
   const tasks = useVisibleTasks();
   const filter = useContext(TaskFilterContext);
   const density = useProject((s) => s.ui.density);
-  const [showDone, setShowDone] = useState(false);
+  const projectId = useProject((s) => s.projectId);
+  const [open, toggle] = useOpenGroups(projectId);
   const rowH = density === "comfy" ? 38 : 32;
 
   const items = useMemo<Item[]>(() => {
@@ -50,11 +51,10 @@ export function TaskTable() {
     for (const status of ORDER) {
       const rows = tasks.filter((t) => t.status === status);
       out.push({ kind: "header", status, count: rows.length });
-      if (status !== "done" || showDone)
-        rows.forEach((task) => out.push({ kind: "row", task }));
+      if (open[status]) rows.forEach((task) => out.push({ kind: "row", task }));
     }
     return out;
-  }, [tasks, showDone]);
+  }, [tasks, open]);
 
   if (tasks.length === 0) {
     return (
@@ -75,8 +75,8 @@ export function TaskTable() {
               key={`h-${it.status}`}
               status={it.status}
               count={it.count}
-              open={showDone}
-              onToggle={() => setShowDone((v) => !v)}
+              open={open[it.status]}
+              onToggle={() => toggle(it.status)}
             />
           ) : (
             <TaskRow key={it.task.id} task={it.task} height={rowH} />
@@ -85,6 +85,54 @@ export function TaskTable() {
       </AnimatePresence>
     </div>
   );
+}
+
+type OpenGroups = Record<TaskStatus, boolean>;
+const DEFAULT_OPEN: OpenGroups = { doing: true, todo: true, done: false };
+const groupKey = (projectId: string) => `sq.taskGroups.${projectId}`;
+const groupListeners = new Set<() => void>();
+// One cached object per stored value, so React sees a stable snapshot.
+const groupCache = new Map<string, { raw: string | null; value: OpenGroups }>();
+
+function readGroups(projectId: string): OpenGroups {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(groupKey(projectId));
+  } catch {
+    /* storage can be blocked: use the defaults */
+  }
+  const hit = groupCache.get(projectId);
+  if (hit && hit.raw === raw) return hit.value;
+  let value = DEFAULT_OPEN;
+  try {
+    if (raw) value = { ...DEFAULT_OPEN, ...(JSON.parse(raw) as Partial<OpenGroups>) };
+  } catch {
+    /* a bad value: start over */
+  }
+  groupCache.set(projectId, { raw, value });
+  return value;
+}
+
+/** Which status groups are open in this project, remembered in this browser. */
+function useOpenGroups(projectId: string): [OpenGroups, (s: TaskStatus) => void] {
+  const open = useSyncExternalStore(
+    (cb) => {
+      groupListeners.add(cb);
+      return () => groupListeners.delete(cb);
+    },
+    () => readGroups(projectId),
+    () => DEFAULT_OPEN,
+  );
+  const toggle = (status: TaskStatus) => {
+    const next = { ...open, [status]: !open[status] };
+    try {
+      localStorage.setItem(groupKey(projectId), JSON.stringify(next));
+    } catch {
+      /* nothing to remember it in */
+    }
+    groupListeners.forEach((l) => l());
+  };
+  return [open, toggle];
 }
 
 function GroupHeader({
@@ -127,9 +175,7 @@ function GroupHeader({
       >
         {count}
       </motion.span>
-      {status === "done" && !open && (
-        <span className="text-[12px] text-faint">Show</span>
-      )}
+      {!open && count > 0 && <span className="text-[12px] text-faint">Show</span>}
     </motion.button>
   );
 }

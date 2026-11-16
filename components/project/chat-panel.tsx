@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useChat, useSendMessage } from "@/hooks/api/use-chat";
 import type { Comment } from "@/lib/project-store";
 
@@ -7,7 +8,7 @@ const NO_MESSAGES: Comment[] = [];
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, X } from "@/components/ui/icons";
-import { useProject } from "@/lib/project-store";
+import { useJumpTo, useProject } from "@/lib/project-store";
 import { rise, slideIn } from "@/lib/motion";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { CloseButton } from "@/components/ui/dialog";
@@ -19,6 +20,8 @@ import { useDirectory } from "@/lib/directory";
 export function ChatBody({ inSheet }: { inSheet?: boolean }) {
   const projectId = useProject((s) => s.projectId);
   const messages = useChat(projectId).data ?? NO_MESSAGES;
+  // Opened from a notification: land on that message, briefly highlighted.
+  const lit = useJumpTo("message", messages.map((m) => m.id));
   const sendMessage = useSendMessage(projectId);
   const send = (text: string) => text.trim() && sendMessage.mutate(text.trim());
   const setUi = useProject((s) => s.setUi);
@@ -31,11 +34,21 @@ export function ChatBody({ inSheet }: { inSheet?: boolean }) {
     : `${firstNames.length > 2 ? `${firstNames.slice(0, 2).join(", ")} +${firstNames.length - 2}` : firstNames.join(" and ")} · ${dir.agents.length} ${dir.agents.length === 1 ? "agent" : "agents"}`;
   const endRef = useRef<HTMLDivElement>(null);
 
+  // Opened on a linked message: stay there instead of jumping to the newest,
+  // until you send something yourself.
+  const linked = useProject((s) => s.anchor?.kind === "message");
+  const holdRef = useRef(false);
+  // Runs before the scroll below (effects run in order).
   useEffect(() => {
+    if (linked) holdRef.current = true;
+  }, [linked]);
+  useEffect(() => {
+    if (holdRef.current) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length]);
 
   const submit = () => {
+    holdRef.current = false;
     send(draft);
     setDraft("");
   };
@@ -66,10 +79,11 @@ export function ChatBody({ inSheet }: { inSheet?: boolean }) {
             return (
               <motion.div
                 key={m.id}
+                id={`message-${m.id}`}
                 variants={rise}
                 initial="hidden"
                 animate="show"
-                className="flex gap-2.5"
+                className={cn("-mx-2 flex gap-2.5 rounded-[10px] px-2 py-1 transition-colors duration-700", lit === m.id && "bg-accent-soft")}
               >
                 {m.agent ? (
                   <AgentMark

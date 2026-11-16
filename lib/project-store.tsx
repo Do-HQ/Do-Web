@@ -4,6 +4,7 @@ import type { Step } from "@/lib/agent-steps";
 import { seedOutputs, type Output, type OutputContent, type OutputVersion } from "@/lib/outputs";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { createStore, useStore, type StoreApi } from "zustand";
 import { toast } from "sonner";
 import type { Block, BlockType, Owner, Task } from "@/lib/types";
@@ -46,6 +47,8 @@ type ProjectData = {
   ranBlocks: Record<string, true>;
   /** Task shown in the side sheet. */
   openTaskId: string | null;
+  /** A comment or chat message to scroll to and highlight once (from a notification link). */
+  anchor: { kind: "comment" | "message"; id: string } | null;
   ui: ProjectUi;
 };
 
@@ -61,6 +64,7 @@ type ProjectActions = {
   restoreOutput: (taskId: string, outputId: string, versionId: string) => void;
   setSteps: (taskId: string, steps: Step[]) => void;
   openTask: (taskId: string | null) => void;
+  setAnchor: (a: { kind: "comment" | "message"; id: string } | null) => void;
   setAutoAssign: (v: boolean) => void;
   insertBlock: (afterId: string | null, type: BlockType, props?: Record<string, unknown>) => void;
   removeBlock: (id: string) => void;
@@ -120,6 +124,7 @@ function seed(projectId: string, due: string): ProjectData {
     runningBlock: null,
     ranBlocks: {},
     openTaskId: null,
+    anchor: null,
     ui: { width: "wide", density: "comfy", chatOpen: false },
   };
   if (projectId !== "website-relaunch") return base;
@@ -271,6 +276,7 @@ function createProjectStore(projectId: string, due: string) {
       setSteps: (taskId, steps) => set((s) => ({ steps: { ...s.steps, [taskId]: steps } })),
 
       openTask: (taskId) => set({ openTaskId: taskId }),
+      setAnchor: (anchor) => set({ anchor }),
       setAutoAssign: (v) => set({ autoAssign: v }),
 
       insertBlock: (afterId, type, props) => {
@@ -415,10 +421,21 @@ export function ProjectStoreProvider({
     if (saved?.blocks) s.getState().hydrate({ blocks: saved.blocks, status: saved.project.status, due: saved.project.due, properties: saved.project.properties ?? [] });
     return s;
   });
+  // Links (from notifications, emails) say what to open: ?task=, and the exact
+  // ?comment= or chat ?message= to scroll to. Runs again when the link changes.
+  const params = useSearchParams();
+  const task = params.get("task") ?? initialTask ?? null;
+  const comment = params.get("comment");
+  const message = params.get("message");
   useEffect(() => {
-    const task = initialTask ?? new URLSearchParams(window.location.search).get("task");
-    if (task) store.getState().openTask(task);
-  }, [initialTask, store]);
+    const s = store.getState();
+    if (task) s.openTask(task);
+    if (task && comment) s.setAnchor({ kind: "comment", id: comment });
+    else if (message) {
+      s.setUi({ chatOpen: true });
+      s.setAnchor({ kind: "message", id: message });
+    }
+  }, [task, comment, message, store]);
   return <ProjectStoreContext.Provider value={store}>{children}</ProjectStoreContext.Provider>;
 }
 
@@ -431,4 +448,34 @@ export function useProject<T>(selector: (s: ProjectState) => T): T {
   const store = useContext(ProjectStoreContext);
   if (!store) throw new Error("useProject must be used inside ProjectStoreProvider");
   return useStore(store, selector);
+}
+
+/**
+ * Scrolls to the linked comment or message once it's on screen, and
+ * highlights it briefly. Returns the id being highlighted.
+ */
+export function useJumpTo(kind: "comment" | "message", ids: string[]): string | null {
+  const anchor = useProject((s) => s.anchor);
+  const setAnchor = useProject((s) => s.setAnchor);
+  const [lit, setLit] = useState<string | null>(null);
+  const target = anchor?.kind === kind && ids.includes(anchor.id) ? anchor.id : null;
+  useEffect(() => {
+    if (!target) return;
+    // Wait a frame for the sheet or panel to lay out, then scroll.
+    const raf = requestAnimationFrame(() => {
+      document.getElementById(`${kind}-${target}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setLit(target);
+      setAnchor(null);
+      // Done with it: a reload shouldn't jump again.
+      const url = new URL(window.location.href);
+      url.searchParams.delete(kind);
+      window.history.replaceState(window.history.state, "", url);
+    });
+    const t = setTimeout(() => setLit(null), 2200);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [target, kind, setAnchor]);
+  return lit;
 }
