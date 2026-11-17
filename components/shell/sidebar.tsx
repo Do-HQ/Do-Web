@@ -4,7 +4,6 @@ import { useIsGuest, useMe, useWorkspaceName } from "@/hooks/api/use-workspace";
 import { useAccount, useSignOut, useSwitchWorkspace } from "@/hooks/api/use-auth";
 import { NewWorkspaceDialog } from "@/components/shell/new-workspace";
 import { InboxBell } from "@/components/inbox/inbox-bell";
-import { LogoMark } from "@/components/marketing/logo";
 import { ProjectDot } from "@/components/ui/project-dot";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -42,9 +41,12 @@ import { cn } from "@/lib/utils";
 const WIDE = 248;
 const RAIL = 60;
 
-/** The Squircle mark, the same as the original app's logo. */
 function SquircleLogo() {
-  return <LogoMark size={22} />;
+  return (
+    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="shrink-0">
+      <path d="M12 3c6.5 0 9 2.5 9 9s-2.5 9-9 9-9-2.5-9-9 2.5-9 9-9z" />
+    </svg>
+  );
 }
 
 /** A label that fades out when the rail collapses. */
