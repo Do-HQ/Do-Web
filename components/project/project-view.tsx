@@ -4,7 +4,12 @@ import { useProjectTasks } from "@/hooks/api/use-tasks";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Globe, Plus } from "@/components/ui/icons";
-import { ProjectStoreProvider, useProject, type ProjectStatus, type Property } from "@/lib/project-store";
+import {
+  ProjectStoreProvider,
+  useProject,
+  type ProjectStatus,
+  type Property,
+} from "@/lib/project-store";
 import { useDocumentAccent, useProjectAccent } from "@/lib/project-colors";
 import { springLayout, springSoft } from "@/lib/motion";
 import type { Project } from "@/lib/types";
@@ -14,14 +19,28 @@ import { Sheet } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Calendar, formatDue, parseDue } from "@/components/ui/calendar";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { TaskSheet } from "@/components/tasks/task-sheet";
 import { ProjectHeader } from "./project-header";
 import { ChatBody, ChatPanel } from "./chat-panel";
 
-export function ProjectView({ project, initialTask }: { project: Project; initialTask?: string }) {
+export function ProjectView({
+  project,
+  initialTask,
+}: {
+  project: Project;
+  initialTask?: string;
+}) {
   return (
-    <ProjectStoreProvider projectId={project.id} due={project.due} initialTask={initialTask}>
+    <ProjectStoreProvider
+      projectId={project.id}
+      due={project.due}
+      initialTask={initialTask}
+    >
       <ProjectShell project={project} />
     </ProjectStoreProvider>
   );
@@ -51,9 +70,16 @@ function ProjectShell({ project }: { project: Project }) {
         </main>
       </div>
       {wide ? (
-        <AnimatePresence>{ui.chatOpen && <ChatPanel key="chat" />}</AnimatePresence>
+        <AnimatePresence>
+          {ui.chatOpen && <ChatPanel key="chat" />}
+        </AnimatePresence>
       ) : (
-        <Sheet open={ui.chatOpen} onOpenChange={(v) => setUi({ chatOpen: v })} title="Project chat" className="sm:w-[min(420px,100vw)]">
+        <Sheet
+          open={ui.chatOpen}
+          onOpenChange={(v) => setUi({ chatOpen: v })}
+          title="Project chat"
+          className="sm:w-[min(420px,100vw)]"
+        >
           <ChatBody inSheet />
         </Sheet>
       )}
@@ -68,7 +94,8 @@ const STATUS: Record<ProjectStatus, { label: string; color: string }> = {
   paused: { label: "Paused", color: "var(--disabled)" },
 };
 
-const chip = "inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 transition-colors hover:bg-hover";
+const chip =
+  "inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 transition-colors hover:bg-hover";
 
 function TitleSection({ project }: { project: Project }) {
   const tasks = useProjectTasks();
@@ -82,23 +109,44 @@ function TitleSection({ project }: { project: Project }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
 
   return (
-    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={springSoft} className="mb-10 flex flex-col gap-3">
-      <span className="inline-flex size-11 items-center justify-center rounded-[14px] bg-accent-soft text-accent-ink transition-colors duration-300">
+    <motion.section
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={springSoft}
+      className="mb-10 flex flex-col gap-2"
+    >
+      <span className=" size-11 items-center justify-center rounded-[14px] bg-accent-soft text-accent-ink transition-colors duration-300 hidden">
         <Globe size={22} />
       </span>
-      <h1 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[32px]">{project.name}</h1>
-      <p className="text-[15px] text-muted">{project.summary}</p>
+      <h1 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[32px]">
+        {project.name}
+      </h1>
+      <p className="text-sm font-medium text-muted mb-2">{project.summary}</p>
       <div className="-ml-2 flex flex-wrap items-center gap-1">
         <Menu>
           <MenuTrigger asChild>
             <button type="button" className={chip}>
-              <motion.span layout className="size-[7px] rounded-full" style={{ background: STATUS[status].color }} />
+              <motion.span
+                layout
+                className="size-[7px] rounded-full"
+                style={{ background: STATUS[status].color }}
+              />
               {STATUS[status].label}
             </button>
           </MenuTrigger>
           <MenuContent>
             {(Object.keys(STATUS) as ProjectStatus[]).map((k) => (
-              <MenuItem key={k} checked={k === status} icon={<span className="size-[7px] rounded-full" style={{ background: STATUS[k].color }} />} onSelect={() => setMeta({ status: k })}>
+              <MenuItem
+                key={k}
+                checked={k === status}
+                icon={
+                  <span
+                    className="size-[7px] rounded-full"
+                    style={{ background: STATUS[k].color }}
+                  />
+                }
+                onSelect={() => setMeta({ status: k })}
+              >
                 {STATUS[k].label}
               </MenuItem>
             ))}
@@ -136,7 +184,12 @@ function TitleSection({ project }: { project: Project }) {
 
         <span className="inline-flex h-7 items-center gap-2 px-2 text-muted">
           <span className="inline-block h-1 w-16 overflow-hidden rounded-full bg-track">
-            <motion.span className="block h-1 rounded-full bg-ink" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={springSoft} />
+            <motion.span
+              className="block h-1 rounded-full bg-ink"
+              initial={{ width: 0 }}
+              animate={{ width: `${pct}%` }}
+              transition={springSoft}
+            />
           </span>
           {done} of {total} done
         </span>
@@ -165,7 +218,8 @@ function PropertyForm({
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [value, setValue] = useState(initial?.value ?? "");
-  const input = "h-8 w-full rounded-lg bg-bg px-2.5 text-[13px] text-ink outline-none";
+  const input =
+    "h-8 w-full rounded-lg bg-bg px-2.5 text-[13px] text-ink outline-none";
   return (
     <form
       className="flex w-[240px] flex-col gap-2 p-1.5"
@@ -177,11 +231,24 @@ function PropertyForm({
       <label className="text-[12px] text-muted" htmlFor="prop-name">
         Name
       </label>
-      <input id="prop-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Budget, Client, Link…" className={input} />
+      <input
+        id="prop-name"
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Budget, Client, Link…"
+        className={input}
+      />
       <label className="text-[12px] text-muted" htmlFor="prop-value">
         Value
       </label>
-      <input id="prop-value" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Anything" className={input} />
+      <input
+        id="prop-value"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Anything"
+        className={input}
+      />
       <div className="mt-1 flex gap-1.5">
         {onRemove && (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
@@ -189,7 +256,12 @@ function PropertyForm({
           </Button>
         )}
         <span className="flex-1" />
-        <Button type="submit" variant="accent" size="sm" disabled={!name.trim()}>
+        <Button
+          type="submit"
+          variant="accent"
+          size="sm"
+          disabled={!name.trim()}
+        >
           {submitLabel}
         </Button>
       </div>
@@ -226,7 +298,12 @@ function PropertyChip({ property: p }: { property: Property }) {
   const remove = useProject((s) => s.removeProperty);
   const [open, setOpen] = useState(false);
   return (
-    <motion.span initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} layout>
+    <motion.span
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.9 }}
+      layout
+    >
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button type="button" className={chip}>
@@ -249,4 +326,3 @@ function PropertyChip({ property: p }: { property: Property }) {
     </motion.span>
   );
 }
-

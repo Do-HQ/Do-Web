@@ -30,7 +30,12 @@ const TABS: { key: Filter; label: string }[] = [
   { key: "question", label: "Questions" },
   { key: "spend", label: "Spending" },
 ];
-const KIND_LABEL: Record<DecisionKind, string> = { approval: "Approve", access: "Access", question: "Question", spend: "Spending" };
+const KIND_LABEL: Record<DecisionKind, string> = {
+  approval: "Approve",
+  access: "Access",
+  question: "Question",
+  spend: "Spending",
+};
 
 export function NeedsView() {
   const { data, isPending, error } = useDecisions();
@@ -43,13 +48,27 @@ export function NeedsView() {
   const wide = useIsWide();
   const [sheet, setSheet] = useState(false);
 
-  const visible = decisions.filter((d) => filter === "all" || d.kind === filter);
+  const visible = decisions.filter(
+    (d) => filter === "all" || d.kind === filter,
+  );
   const current = decisions.find((d) => d.id === selId) ?? decisions[0];
-  const countFor = (k: Filter) => decisions.filter((d) => !resolved[d.id] && (k === "all" || d.kind === k)).length;
+  const countFor = (k: Filter) =>
+    decisions.filter((d) => !resolved[d.id] && (k === "all" || d.kind === k))
+      .length;
 
   /** approved -> continue; a note -> send back with changes; neither -> decline. */
-  const decide = (d: Decision, result: string, approved = false, note?: string) => {
-    resolveMut.mutate({ decision: d, answer: approved ? "approved" : note ? "changes" : "declined", note, label: result });
+  const decide = (
+    d: Decision,
+    result: string,
+    approved = false,
+    note?: string,
+  ) => {
+    resolveMut.mutate({
+      decision: d,
+      answer: approved ? "approved" : note ? "changes" : "declined",
+      note,
+      label: result,
+    });
     // Move on to the next open decision after the confirmation has a moment to land.
     const i = visible.findIndex((x) => x.id === d.id);
     const ordered = [...visible.slice(i + 1), ...visible.slice(0, i)];
@@ -77,9 +96,15 @@ export function NeedsView() {
   if (!current) {
     return (
       <main className="flex min-h-svh flex-col gap-1.5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 md:pl-10 md:pr-14">
-        <h1 className="text-[26px] font-semibold tracking-[-0.025em]">Needs you</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.025em]">
+          Needs you
+        </h1>
         <p className="text-muted">
-          {isPending ? "Loading…" : error ? error.message : "Nothing needs you right now. When an agent needs a decision, it shows up here."}
+          {isPending
+            ? "Loading…"
+            : error
+              ? error.message
+              : "Nothing needs you right now. When an agent needs a decision, it shows up here."}
         </p>
       </main>
     );
@@ -87,33 +112,55 @@ export function NeedsView() {
 
   return (
     <main className="flex min-h-svh gap-x-14 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 md:pl-10 md:pr-14 lg:h-svh lg:min-h-0 lg:overflow-hidden lg:pb-0">
-      <section aria-label="Decisions" className="flex w-full min-w-0 flex-col gap-3.5 lg:w-[400px] lg:shrink-0 lg:-mx-2.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:px-2.5 lg:pb-16">
+      <section
+        aria-label="Decisions"
+        className="flex w-full min-w-0 flex-col gap-3.5 lg:w-[400px] lg:shrink-0 lg:-mx-2.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:px-2.5 lg:pb-16"
+      >
         <div className="sticky top-12 z-10 -mx-4 -mt-6 flex flex-col gap-3.5 bg-bg px-4 pb-2 pt-6 sm:-mx-6 sm:-mt-10 sm:px-6 sm:pt-10 md:top-0 lg:mx-0 lg:mt-0 lg:px-0 lg:pt-0">
-        <motion.div variants={rise} initial="hidden" animate="show">
-          <h1 className="text-[26px] font-semibold tracking-[-0.025em]">Needs you</h1>
-          <p className="mt-1.5 text-muted">Only decisions a person has to make. Agents handle the rest.</p>
-        </motion.div>
+          <motion.div variants={rise} initial="hidden" animate="show">
+            <h1 className="text-[18px] font-semibold tracking-[-0.025em]">
+              Needs you
+            </h1>
+            <p className="mt-1.5 text-muted text-xs font-medium">
+              Only decisions a person has to make. Agents handle the rest.
+            </p>
+          </motion.div>
 
-        <div role="tablist" aria-label="Filter" className="-ml-2.5 flex flex-wrap gap-0.5">
-          {TABS.map((t) => {
-            const on = t.key === filter;
-            return (
-              <button
-                key={t.key}
-                role="tab"
-                aria-selected={on}
-                onClick={() => setFilter(t.key)}
-                className={cn("relative h-7 rounded-[7px] px-2.5 text-[13px] font-medium transition-colors", on ? "text-ink" : "text-muted hover:text-ink-2")}
-              >
-                {on && <motion.span layoutId="needs-tab" transition={springLayout} className="absolute inset-0 rounded-[7px] bg-selected" />}
-                <span className="relative">
-                  {t.label}
-                  <span className="ml-1.5 tabular-nums text-[11px] text-ghost">{countFor(t.key)}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+          <div
+            role="tablist"
+            aria-label="Filter"
+            className="-ml-2.5 flex flex-wrap gap-0.5"
+          >
+            {TABS.map((t) => {
+              const on = t.key === filter;
+              return (
+                <button
+                  key={t.key}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setFilter(t.key)}
+                  className={cn(
+                    "relative h-7 rounded-[7px] px-2.5 text-[13px] font-medium transition-colors",
+                    on ? "text-ink" : "text-muted hover:text-ink-2",
+                  )}
+                >
+                  {on && (
+                    <motion.span
+                      layoutId="needs-tab"
+                      transition={springLayout}
+                      className="absolute inset-0 rounded-[7px] bg-selected"
+                    />
+                  )}
+                  <span className="relative">
+                    {t.label}
+                    <span className="ml-1.5 tabular-nums text-[11px] text-ghost">
+                      {countFor(t.key)}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <motion.div layout className="-mx-2.5 flex flex-col gap-0.5">
@@ -137,12 +184,28 @@ export function NeedsView() {
                   aria-current={sel}
                   className="relative flex w-full gap-3 rounded-[10px] p-2.5 text-left transition-colors hover:bg-hover-soft"
                 >
-                  {sel && <motion.span layoutId="needs-sel" transition={springLayout} className="absolute inset-0 rounded-[10px] bg-hover" />}
+                  {sel && (
+                    <motion.span
+                      layoutId="needs-sel"
+                      transition={springLayout}
+                      className="absolute inset-0 rounded-[10px] bg-hover"
+                    />
+                  )}
                   <span className="relative mt-px inline-flex size-5 shrink-0 items-center justify-center">
-                    {d.from.kind === "agent" ? <AgentMark size={18} muted={done} agent={d.from} /> : <PersonAvatar user={{ name: d.from.name }} size={20} />}
+                    {d.from.kind === "agent" ? (
+                      <AgentMark size={18} muted={done} agent={d.from} />
+                    ) : (
+                      <PersonAvatar user={{ name: d.from.name }} size={20} />
+                    )}
                   </span>
                   <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className={cn("truncate transition-colors", done ? "text-ghost line-through" : "text-ink", sel ? "font-semibold" : "font-medium")}>
+                    <span
+                      className={cn(
+                        "truncate transition-colors",
+                        done ? "text-ghost line-through" : "text-ink",
+                        sel ? "font-semibold" : "font-medium",
+                      )}
+                    >
                       {d.title}
                     </span>
                     <span className="flex items-center gap-1.5 truncate text-[12px] text-faint">
@@ -151,26 +214,47 @@ export function NeedsView() {
                     </span>
                   </span>
                   <span className="relative flex shrink-0 flex-col items-end gap-0.5">
-                    <span className="tabular-nums text-[11px] text-ghost">{d.time}</span>
-                    <span className={cn("text-[11px]", done ? "text-success-ink" : "text-faint")}>{done ? "Done" : KIND_LABEL[d.kind]}</span>
+                    <span className="tabular-nums text-[11px] text-ghost">
+                      {d.time}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[11px]",
+                        done ? "text-success-ink" : "text-faint",
+                      )}
+                    >
+                      {done ? "Done" : KIND_LABEL[d.kind]}
+                    </span>
                   </span>
                 </motion.button>
               );
             })}
           </AnimatePresence>
-          {visible.length === 0 && <p className="px-2.5 py-6 text-faint">Nothing here. Nice.</p>}
+          {visible.length === 0 && (
+            <p className="px-2.5 py-6 text-faint">Nothing here. Nice.</p>
+          )}
         </motion.div>
 
         <p className="mt-2 text-[12px] text-ghost">
-          Press <Kbd className="text-ink-2">A</Kbd> to accept, <Kbd className="text-ink-2">J</Kbd> / <Kbd className="text-ink-2">K</Kbd> to move
+          Press <Kbd className="text-ink-2">A</Kbd> to accept,{" "}
+          <Kbd className="text-ink-2">J</Kbd> /{" "}
+          <Kbd className="text-ink-2">K</Kbd> to move
           {openCount === 0 && " · all caught up"}
         </p>
       </section>
 
       {wide ? (
-        <section aria-label="Details" className="min-w-0 flex-1 pt-[72px] lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-16">
+        <section
+          aria-label="Details"
+          className="min-w-0 flex-1 pt-[72px] lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-16"
+        >
           <AnimatePresence mode="wait" initial={false}>
-            <DecisionDetail key={current.id} d={current} result={resolved[current.id]} onDecide={decide} />
+            <DecisionDetail
+              key={current.id}
+              d={current}
+              result={resolved[current.id]}
+              onDecide={decide}
+            />
           </AnimatePresence>
         </section>
       ) : (
@@ -180,7 +264,12 @@ export function NeedsView() {
               <CloseButton />
             </div>
             <AnimatePresence mode="wait" initial={false}>
-              <DecisionDetail key={current.id} d={current} result={resolved[current.id]} onDecide={decide} />
+              <DecisionDetail
+                key={current.id}
+                d={current}
+                result={resolved[current.id]}
+                onDecide={decide}
+              />
             </AnimatePresence>
           </div>
         </Sheet>
@@ -189,7 +278,20 @@ export function NeedsView() {
   );
 }
 
-function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string; onDecide: (d: Decision, result: string, approved?: boolean, note?: string) => void }) {
+function DecisionDetail({
+  d,
+  result,
+  onDecide,
+}: {
+  d: Decision;
+  result?: string;
+  onDecide: (
+    d: Decision,
+    result: string,
+    approved?: boolean,
+    note?: string,
+  ) => void;
+}) {
   const [reply, setReply] = useState("");
   const accent = useProjectAccent(d.projectId);
   return (
@@ -213,7 +315,9 @@ function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string;
         <div className="flex flex-col gap-2">
           <span className="text-[12px] text-faint">{d.preview.label}</span>
           <span className="text-[15px] font-semibold">{d.preview.title}</span>
-          <span className="whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{d.preview.body}</span>
+          <span className="whitespace-pre-line text-[15px] leading-relaxed text-ink-2">
+            {d.preview.body}
+          </span>
         </div>
       )}
 
@@ -234,13 +338,17 @@ function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string;
               Can&apos;t {c.charAt(0).toLowerCase() + c.slice(1)}
             </span>
           ))}
-          <span className="mt-0.5 text-[12px] text-faint">Access ends by itself when the project is done.</span>
+          <span className="mt-0.5 text-[12px] text-faint">
+            Access ends by itself when the project is done.
+          </span>
         </div>
       )}
 
       {d.spend && (
         <div className="flex flex-wrap items-baseline gap-3">
-          <span className="text-[20px] font-semibold tracking-[-0.02em]">[PRICE]</span>
+          <span className="text-[20px] font-semibold tracking-[-0.02em]">
+            [PRICE]
+          </span>
           <span className="text-muted">
             {d.spend.terms} · {d.spend.what.toLowerCase()}
           </span>
@@ -249,12 +357,24 @@ function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string;
 
       <AnimatePresence mode="wait" initial={false}>
         {result ? (
-          <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 text-success-ink">
+          <motion.div
+            key="done"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex items-center gap-2.5 text-success-ink"
+          >
             <Check size={16} weight="bold" />
             <span className="flex-1 font-medium">{result}</span>
           </motion.div>
         ) : (
-          <motion.div key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, y: -4 }} className="flex flex-col gap-2">
+          <motion.div
+            key="open"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="flex flex-col gap-2"
+          >
             {d.options ? (
               <div className="-mx-2.5 flex flex-col">
                 {d.options.map((o) => (
@@ -275,12 +395,20 @@ function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string;
             ) : (
               <div className="flex flex-wrap items-center gap-1.5">
                 {d.yes && (
-                  <Button variant="accent" size="lg" onClick={() => onDecide(d, d.yes!.result, true)}>
+                  <Button
+                    variant="accent"
+                    size="lg"
+                    onClick={() => onDecide(d, d.yes!.result, true)}
+                  >
                     {d.yes.label}
                   </Button>
                 )}
                 {d.no && (
-                  <Button variant="ghost" size="lg" onClick={() => onDecide(d, d.no!.result)}>
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    onClick={() => onDecide(d, d.no!.result)}
+                  >
                     {d.no.label}
                   </Button>
                 )}
@@ -295,7 +423,12 @@ function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string;
               onChange={(e) => setReply(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && reply.trim()) {
-                  onDecide(d, `Sent back: “${reply.trim()}”. ${d.from.name} will revise it.`, false, reply.trim());
+                  onDecide(
+                    d,
+                    `Sent back: “${reply.trim()}”. ${d.from.name} will revise it.`,
+                    false,
+                    reply.trim(),
+                  );
                   setReply("");
                 }
               }}
@@ -306,9 +439,7 @@ function DecisionDetail({ d, result, onDecide }: { d: Decision; result?: string;
         )}
       </AnimatePresence>
 
-      <p className="mt-2 flex items-start gap-2 text-faint">
-        {d.rule}
-      </p>
+      <p className="mt-2 flex items-start gap-2 text-faint">{d.rule}</p>
       {d.taskId && (
         <Link
           href={`/p/${d.projectId}?task=${d.taskId}`}

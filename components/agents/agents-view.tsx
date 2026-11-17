@@ -225,11 +225,7 @@ export function AgentsView() {
             </AnimatePresence>
           </section>
         ) : (
-          <Sheet
-            open={sheet}
-            onOpenChange={setSheet}
-            title={current.name}
-          >
+          <Sheet open={sheet} onOpenChange={setSheet} title={current.name}>
             <div className="px-5 pb-10 pt-2 sm:px-8">
               <div className="mb-2 flex justify-end">
                 <CloseButton />
@@ -367,7 +363,7 @@ function AgentDetail({
               update.mutate({ id: a.id, instructions });
           }}
           className={cn(
-            "-mx-2.5 resize-none rounded-md bg-transparent px-4 py-2 text-[15px] leading-relaxed text-body outline-none transition-colors placeholder:text-ghost",
+            "-mx-2.5 resize-none rounded-md bg-transparent px-4 py-2 text-xs leading-relaxed text-body outline-none transition-colors placeholder:text-ghost",
             admin && "hover:bg-hover-soft focus:bg-hover-soft",
           )}
         />
