@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { format, isToday } from "date-fns";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import { fileService, fileUrl, type ApiFile } from "@/services";
 import type { Block } from "@/lib/types";
 import { rise, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { PdfPages, type PdfInfo } from "./pdf-pages";
 
 type Kind = "image" | "pdf" | "video" | "audio" | "text" | "csv" | "doc" | "design" | "other";
 
@@ -238,6 +239,12 @@ function FileViewer({ files, index, onIndex, onRemove }: { files: FileItem[]; in
   const file = index !== null ? files[index] : undefined;
   const [zoom, setZoom] = useState(1);
   const [dir, setDir] = useState(0);
+  // Page count for the PDF on screen, kept with its id so it never shows for another file.
+  const [pdf, setPdf] = useState<(PdfInfo & { id: string }) | null>(null);
+  const pdfInfo = file && pdf?.id === file.id ? pdf : null;
+  const fileId = file?.id;
+  const onPdfInfo = useCallback((i: PdfInfo) => fileId && setPdf({ ...i, id: fileId }), [fileId]);
+  const zoomable = file?.kind === "image" || file?.kind === "pdf";
   const go = (n: number) => {
     if (index === null || files.length < 2) return;
     setDir(n);
@@ -281,7 +288,12 @@ function FileViewer({ files, index, onIndex, onRemove }: { files: FileItem[]; in
                 </span>
               </span>
             </span>
-            {file.kind === "image" && (
+            {pdfInfo && (
+              <span className="hidden pr-2 tabular-nums text-[12px] text-muted sm:inline">
+                Page {pdfInfo.page} of {pdfInfo.pages}
+              </span>
+            )}
+            {zoomable && (
               <span className="hidden items-center sm:flex">
                 <Tip label="Zoom out">
                   <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>
@@ -332,9 +344,12 @@ function FileViewer({ files, index, onIndex, onRemove }: { files: FileItem[]; in
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: dir * -40 }}
                 transition={springSoft}
-                className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto bg-hover-soft px-3 py-3 sm:px-16 sm:py-6"
+                className={cn(
+                  "flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto bg-hover-soft",
+                  file.kind !== "pdf" && "px-3 py-3 sm:px-16 sm:py-6",
+                )}
               >
-                <Preview file={file} zoom={zoom} />
+                <Preview file={file} zoom={zoom} onPdfInfo={onPdfInfo} />
               </motion.div>
             </AnimatePresence>
             {files.length > 1 && (
@@ -377,7 +392,7 @@ function FileViewer({ files, index, onIndex, onRemove }: { files: FileItem[]; in
   );
 }
 
-function Preview({ file, zoom }: { file: FileItem; zoom: number }) {
+function Preview({ file, zoom, onPdfInfo }: { file: FileItem; zoom: number; onPdfInfo: (i: PdfInfo) => void }) {
   if (!file.url) return <Unsupported file={file} />;
   switch (file.kind) {
     case "image":
@@ -391,7 +406,7 @@ function Preview({ file, zoom }: { file: FileItem; zoom: number }) {
         />
       );
     case "pdf":
-      return <iframe src={file.url} title={file.name} className="h-full w-full max-w-[980px] rounded-lg bg-bg" />;
+      return <PdfPages url={file.url} zoom={zoom} onInfo={onPdfInfo} fallback={<Unsupported file={file} reason="This PDF couldn’t be opened here." />} />;
     case "video":
       return <video src={file.url} controls className="max-h-full max-w-full rounded-lg bg-black" />;
     case "audio":
@@ -456,13 +471,13 @@ function TextPreview({ file }: { file: FileItem }) {
   return <pre className="h-full w-full max-w-[860px] overflow-auto whitespace-pre-wrap rounded-xl bg-bg p-6 text-[13px] leading-relaxed text-ink-2">{text || "This file is empty."}</pre>;
 }
 
-function Unsupported({ file }: { file: FileItem }) {
+function Unsupported({ file, reason }: { file: FileItem; reason?: string }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
       <span className="flex size-20 items-center justify-center rounded-2xl text-[13px] font-semibold" style={{ background: TINT[file.kind][0], color: TINT[file.kind][1] }}>
         {file.ext}
       </span>
-      <span className="font-medium">No preview for this kind of file yet</span>
+      <span className="font-medium">{reason ?? "No preview for this kind of file yet"}</span>
       <span className="text-[12px] text-faint">Download it to open it in its own app.</span>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { ProjectDot } from "@/components/ui/project-dot";
 import { useProjectAccent } from "@/lib/project-colors";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, X } from "@/components/ui/icons";
@@ -15,7 +15,8 @@ import { useDecisions, useResolveDecision } from "@/hooks/api/use-decisions";
 const NO_DECISIONS: Decision[] = [];
 const NO_RESOLVED: Record<string, string> = {};
 import type { DecisionKind } from "@/lib/types";
-import { rise, springLayout, springSoft } from "@/lib/motion";
+import { easeOut, rise, springLayout } from "@/lib/motion";
+import { SplitDetail, SplitList, SplitPage } from "@/components/ui/split";
 import { Button } from "@/components/ui/button";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Kbd } from "@/components/ui/kbd";
@@ -47,6 +48,7 @@ export function NeedsView() {
   const [selId, setSelId] = useState<string | null>(null);
   const wide = useIsWide();
   const [sheet, setSheet] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const visible = decisions.filter(
     (d) => filter === "all" || d.kind === filter,
@@ -81,6 +83,13 @@ export function NeedsView() {
     const n = visible[Math.min(visible.length - 1, Math.max(0, i + dir))];
     if (n) setSelId(n.id);
   };
+  // Keep the selected row in view as J / K walk the list.
+  useEffect(() => {
+    if (!selId) return;
+    listRef.current
+      ?.querySelector(`[data-row="${CSS.escape(selId)}"]`)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selId]);
   useHotkeys("j", () => move(1), [visible, selId]);
   useHotkeys("k", () => move(-1), [visible, selId]);
   useHotkeys(
@@ -111,12 +120,13 @@ export function NeedsView() {
   }
 
   return (
-    <main className="flex min-h-svh gap-x-14 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 md:pl-10 md:pr-14 lg:h-svh lg:min-h-0 lg:overflow-hidden lg:pb-0">
-      <section
-        aria-label="Decisions"
-        className="flex w-full min-w-0 flex-col gap-3.5 lg:w-[400px] lg:shrink-0 lg:-mx-2.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:px-2.5 lg:pb-16"
-      >
-        <div className="sticky top-12 z-10 -mx-4 -mt-6 flex flex-col gap-3.5 bg-bg px-4 pb-2 pt-6 sm:-mx-6 sm:-mt-10 sm:px-6 sm:pt-10 md:top-0 lg:mx-0 lg:mt-0 lg:px-0 lg:pt-0">
+    <SplitPage>
+      <SplitList
+        label="Decisions"
+        width={400}
+        scrollRef={listRef}
+        header={
+          <>
           <motion.div variants={rise} initial="hidden" animate="show">
             <h1 className="text-[18px] font-semibold tracking-[-0.025em]">
               Needs you
@@ -161,9 +171,10 @@ export function NeedsView() {
               );
             })}
           </div>
-        </div>
-
-        <motion.div layout className="-mx-2.5 flex flex-col gap-0.5">
+          </>
+        }
+      >
+        <div className="-mx-2.5 flex flex-col gap-0.5">
           <AnimatePresence initial={false} mode="popLayout">
             {visible.map((d) => {
               const sel = d.id === selId;
@@ -171,6 +182,7 @@ export function NeedsView() {
               return (
                 <motion.button
                   key={d.id}
+                  data-row={d.id}
                   layout
                   variants={rise}
                   initial="hidden"
@@ -182,7 +194,7 @@ export function NeedsView() {
                     if (!wide) setSheet(true);
                   }}
                   aria-current={sel}
-                  className="relative flex w-full gap-3 rounded-[10px] p-2.5 text-left transition-colors hover:bg-hover-soft"
+                  className="relative flex w-full scroll-my-12 gap-3 rounded-[10px] p-2.5 text-left transition-colors hover:bg-hover-soft"
                 >
                   {sel && (
                     <motion.span
@@ -233,30 +245,25 @@ export function NeedsView() {
           {visible.length === 0 && (
             <p className="px-2.5 py-6 text-faint">Nothing here. Nice.</p>
           )}
-        </motion.div>
+        </div>
 
-        <p className="mt-2 text-[12px] text-ghost">
+        <p className="mt-4 text-[12px] text-ghost">
           Press <Kbd className="text-ink-2">A</Kbd> to accept,{" "}
           <Kbd className="text-ink-2">J</Kbd> /{" "}
           <Kbd className="text-ink-2">K</Kbd> to move
           {openCount === 0 && " · all caught up"}
         </p>
-      </section>
+      </SplitList>
 
       {wide ? (
-        <section
-          aria-label="Details"
-          className="min-w-0 flex-1 pt-[72px] lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-16"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <DecisionDetail
-              key={current.id}
-              d={current}
-              result={resolved[current.id]}
-              onDecide={decide}
-            />
-          </AnimatePresence>
-        </section>
+        <SplitDetail label="Details" resetKey={current.id}>
+          <DecisionDetail
+            key={current.id}
+            d={current}
+            result={resolved[current.id]}
+            onDecide={decide}
+          />
+        </SplitDetail>
       ) : (
         <Sheet open={sheet} onOpenChange={setSheet} title={current.title}>
           <div className="px-5 pb-10 pt-2 sm:px-8">
@@ -274,7 +281,7 @@ export function NeedsView() {
           </div>
         </Sheet>
       )}
-    </main>
+    </SplitPage>
   );
 }
 
@@ -297,9 +304,9 @@ function DecisionDetail({
   return (
     <motion.div
       style={accent}
-      initial={{ opacity: 0, x: 14 }}
-      animate={{ opacity: 1, x: 0, transition: springSoft }}
-      exit={{ opacity: 0, x: -8, transition: { duration: 0.12 } }}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: easeOut } }}
+      exit={{ opacity: 0, transition: { duration: 0.1 } }}
       className="flex max-w-[600px] flex-col gap-6"
     >
       <div className="flex flex-col gap-2">
