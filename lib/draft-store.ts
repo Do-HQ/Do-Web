@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { ApiDraft } from "@/lib/api/types";
 import type { Priority } from "@/components/ui/status";
+import { addDays, differenceInCalendarDays, format, isWeekend, parseISO } from "date-fns";
 
 /**
  * A new project before it exists: the goal, an optional date, and the plan
@@ -20,9 +21,25 @@ export type DraftTask = {
   priority: Priority;
   /** YYYY-MM-DD, laid out from the project's dates; "" for none. */
   due: string;
+  /** YYYY-MM-DD, when work on it begins; "" for none. On or before due. */
+  start: string;
 };
 export type DraftStage = { name: string; tasks: DraftTask[] };
-export type Plan = { goal: string; name: string; summary: string; model: string; stages: DraftStage[] };
+export type Plan = {
+  goal: string;
+  name: string;
+  summary: string;
+  model: string;
+  stages: DraftStage[];
+  /** YYYY-MM-DD: the span the tasks fill. due is the person's deadline, else the planner's suggestion. */
+  start: string;
+  due: string;
+  /** The planner's own best finish date, and why (or a warning that the deadline is tight). */
+  suggestedDue: string;
+  dateNote: string;
+  /** Working days the tasks add up to. */
+  workdays: number;
+};
 
 type DraftState = {
   goal: string;
@@ -37,7 +54,9 @@ type DraftState = {
   swapOwner: (taskId: string, fallbackAgentId: string) => void;
   addTask: (title: string, agentId: string) => void;
   removeTask: (taskId: string) => void;
-  setTask: (taskId: string, patch: Partial<Pick<DraftTask, "priority" | "due">>) => void;
+  setTask: (taskId: string, patch: Partial<Pick<DraftTask, "priority" | "due" | "start">>) => void;
+  /** Move the plan's end date: every task's dates stretch or shrink to fit, on weekdays. */
+  moveEnd: (dueISO: string) => void;
   reset: () => void;
 };
 
@@ -79,8 +98,14 @@ export const useDraft = create<DraftState>()((set) => ({
             owner: t.agentId ? "agent" : "person",
             priority: Math.min(4, Math.max(0, t.priority ?? 2)) as Priority,
             due: t.due ?? "",
+            start: t.start ?? t.due ?? "",
           })),
         })),
+        start: d.start ?? "",
+        due: d.due ?? "",
+        suggestedDue: d.suggestedDue ?? "",
+        dateNote: d.dateNote ?? "",
+        workdays: d.workdays ?? 0,
       },
     }),
   setName: (name) => set((s) => (s.plan ? { plan: { ...s.plan, name } } : {})),
@@ -108,7 +133,7 @@ export const useDraft = create<DraftState>()((set) => ({
       const last = stages.length - 1;
       // A task added by hand lands at the end of the plan, due with the last task.
       const lastDue = stages.flatMap((st) => st.tasks).reduce((d, t) => (t.due > d ? t.due : d), "");
-      const task: DraftTask = { id: id(), title, agentId, owner: agentId ? "agent" : "person", priority: 2, due: lastDue };
+      const task: DraftTask = { id: id(), title, agentId, owner: agentId ? "agent" : "person", priority: 2, due: lastDue, start: lastDue };
       return {
         plan: { ...s.plan, stages: stages.map((st, i) => (i === last ? { ...st, tasks: [...st.tasks, task] } : st)) },
       };
@@ -120,6 +145,27 @@ export const useDraft = create<DraftState>()((set) => ({
         : {},
     ),
   setTask: (taskId, patch) => set((s) => (s.plan ? { plan: { ...s.plan, stages: mapTasks(s.plan.stages, (t) => (t.id === taskId ? { ...t, ...patch } : t)) } } : {})),
+  moveEnd: (dueISO) =>
+    set((s) => {
+      const p = s.plan;
+      if (!p?.start || !p.due) return {};
+      const start = parseISO(p.start);
+      const span = Math.max(1, differenceInCalendarDays(parseISO(p.due), start));
+      const next = Math.max(0, differenceInCalendarDays(parseISO(dueISO), start));
+      // Same share of the time as before; a date that lands on a weekend moves back to the Friday.
+      const place = (iso: string) => {
+        if (!iso) return iso;
+        let d = addDays(start, Math.round((differenceInCalendarDays(parseISO(iso), start) * next) / span));
+        while (isWeekend(d) && d > start) d = addDays(d, -1);
+        return format(d, "yyyy-MM-dd");
+      };
+      const stages = mapTasks(p.stages, (t) => {
+        const due = place(t.due);
+        const start = place(t.start);
+        return { ...t, due, start: start && due && start > due ? due : start };
+      });
+      return { plan: { ...p, stages, due: dueISO }, due: format(parseISO(dueISO), "MMM d") };
+    }),
   reset: () => set({ goal: "", due: "", plan: null }),
 }));
 

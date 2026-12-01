@@ -33,14 +33,23 @@ export type ApiAgentActivity = ApiAgent & {
   recent: ApiAgentWork[];
 };
 /** A plan drafted from a goal; nothing is saved until the project is created. */
-/** priority is 0 (none) to 4 (urgent); due is YYYY-MM-DD, laid out across the project's dates by the server. */
+/**
+ * priority is 0 (none) to 4 (urgent); start and due are YYYY-MM-DD, laid out across the project's dates by the server.
+ * The draft's own start/due are the span the tasks fill: the person's deadline, else the planner's suggested date
+ * (suggestedDue, with dateNote saying why, or warning that a deadline is tight). workdays is what the tasks add up to.
+ */
 export type ApiDraft = {
   name: string;
   summary: string;
   model: string;
-  stages: { name: string; tasks: { title: string; agentId: string; priority?: number; days?: number; due?: string }[] }[];
+  stages: { name: string; tasks: { title: string; agentId: string; priority?: number; days?: number; start?: string; due?: string }[] }[];
+  start?: string;
+  due?: string;
+  suggestedDue?: string;
+  dateNote?: string;
+  workdays?: number;
 };
-export type ApiNewTask = { title: string; label?: string; agentId?: string; priority?: number; due?: string };
+export type ApiNewTask = { title: string; label?: string; agentId?: string; priority?: number; start?: string; due?: string };
 export type ApiMember = ApiUser & { title: string; role: ApiRole; joinedAt: string };
 export type ApiInvite = { id: string; email: string; role: ApiRole; invitedBy: string; createdAt: string; expiresAt: string };
 export type ApiSentInvite = ApiInvite & { emailed: boolean; devLink?: string };
@@ -80,6 +89,8 @@ export type ApiTask = {
   priority: number;
   owner: ApiOwner;
   due: string | null;
+  /** YYYY-MM-DD; on or before due. */
+  start?: string | null;
   label: string | null;
   live: string | null;
   position: number;
@@ -151,7 +162,7 @@ function toOwner(o: ApiOwner): Owner {
   return { kind: "person", id: "", name: "Unassigned" };
 }
 
-export function toTask(t: ApiTask): Task & { dueDate?: string } {
+export function toTask(t: ApiTask): Task & { dueDate?: string; startDate?: string } {
   return {
     id: t.id,
     key: t.key,
@@ -162,6 +173,7 @@ export function toTask(t: ApiTask): Task & { dueDate?: string } {
     owner: toOwner(t.owner),
     due: dueLabel(t.due),
     dueDate: t.due ?? undefined,
+    startDate: t.start ?? undefined,
     label: t.label ?? undefined,
     live: t.live ?? undefined,
   };

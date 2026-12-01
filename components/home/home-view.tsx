@@ -19,6 +19,7 @@ import { useProjectAccent } from "@/lib/project-colors";
 import { cn } from "@/lib/utils";
 import { PageBar, PageBody, PageHeader, type } from "@/components/ui/page";
 import { ProjectList } from "@/components/projects/project-list";
+import { HomeInsights } from "./home-insights";
 
 
 function greeting() {
@@ -91,6 +92,8 @@ export function HomeView() {
           )}
         </AnimatePresence>
       </motion.section>
+
+      <HomeInsights />
 
       <motion.section variants={rise} aria-labelledby="proj-h" className="flex flex-col">
         <div className="mb-2 flex items-baseline gap-2">

@@ -44,7 +44,17 @@ export type AgentRun = {
 
 /** `mine`: your task, or an event you made or are a guest of. */
 type Base = { id: string; date: Date; title: string; color: string; mine?: boolean };
-export type TaskItem = Base & { kind: "task"; projectId: string; task: Task };
+export type TaskItem = Base & {
+  kind: "task";
+  projectId: string;
+  task: Task & { dueDate?: string; startDate?: string };
+  /** A day of a task that runs over several days: drawn as one bar across them. */
+  seg?: "start" | "mid" | "end";
+  /** Where the bar's title shows: its first day, and the first day of each week it crosses. */
+  lead?: boolean;
+  /** Owner and priority on the chip (the project calendar), instead of the project dot. */
+  rich?: boolean;
+};
 export type EventItem = Base & {
   kind: "event";
   projectId?: string;

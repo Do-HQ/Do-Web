@@ -186,7 +186,12 @@ function Card({
           onDrop(columnAt(p.x, p.y));
           setTimeout(() => (moved.current = false), 0);
         }}
-        onClick={() => !moved.current && openTask(t.id)}
+        onClick={(e) => {
+          // Menus and pickers on the card render in a portal, but React still bubbles their clicks
+          // here; only a click that's really on the card opens the task.
+          if (moved.current || !e.currentTarget.contains(e.target as Node)) return;
+          openTask(t.id);
+        }}
         onKeyDown={(e) =>
           e.target === e.currentTarget && e.key === "Enter" && openTask(t.id)
         }

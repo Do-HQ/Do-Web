@@ -90,3 +90,37 @@ export function DuePicker({ task, children }: { task: Task; children: React.Reac
     </Popover>
   );
 }
+
+/** When work on the task begins. The server keeps it on or before the due date (moving one past the other brings it along). */
+export function StartPicker({ task, children }: { task: Task; children: React.ReactNode }) {
+  const { setStart } = useTaskActions();
+  const [open, setOpen] = useState(false);
+  const start = (task as { startDate?: string }).startDate;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent align="end">
+        <Calendar
+          value={start ? new Date(`${start}T00:00`) : undefined}
+          onChange={(d) => {
+            setStart(task.id, d);
+            setOpen(false);
+          }}
+        />
+        {start && (
+          <button
+            type="button"
+            onClick={() => {
+              setStart(task.id, null);
+              setOpen(false);
+            }}
+            className="mt-1 flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[13px] text-muted hover:bg-float-item"
+          >
+            <CalendarBlank size={14} />
+            Clear start date
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}

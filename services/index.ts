@@ -125,6 +125,7 @@ export type TaskChange = {
   status?: TaskStatus;
   priority?: Priority;
   due?: Date | string | null;
+  start?: Date | string | null;
   label?: string;
   owner?: ApiOwner;
 };
@@ -135,7 +136,11 @@ export const taskService = {
   update: (id: string, c: TaskChange) =>
     request<ApiTask>(`tasks/${e(id)}`, {
       method: "PATCH",
-      body: { ...c, due: c.due === undefined ? undefined : c.due === null ? "" : toISODate(c.due) },
+      body: {
+        ...c,
+        due: c.due === undefined ? undefined : c.due === null ? "" : toISODate(c.due),
+        start: c.start === undefined ? undefined : c.start === null ? "" : toISODate(c.start),
+      },
     }).then(toTask),
   remove: (id: string) => request<void>(`tasks/${e(id)}`, { method: "DELETE" }),
   detail: (id: string) =>

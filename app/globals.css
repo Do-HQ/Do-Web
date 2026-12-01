@@ -189,8 +189,15 @@
 .squircle-prose ol { list-style: decimal; padding-left: 1.25em; }
 .squircle-prose a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
 .squircle-prose code { font-size: 0.95em; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+/* Notes: medium is the base weight, and everything builds up from it. */
+.squircle-prose {
+  font-weight: 500;
+}
+.squircle-prose :is(h1, h2, h3) {
+  font-weight: 650;
+}
 .squircle-prose strong {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 .squircle-prose blockquote {

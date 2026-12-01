@@ -16,9 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentMark, LiveDot, OwnerChip, PersonAvatar } from "@/components/ui/identity";
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon, STATUS_LABEL } from "@/components/ui/status";
-import { DuePicker, OwnerMenu, PriorityMenu, StatusMenu } from "./task-fields";
+import { DuePicker, OwnerMenu, PriorityMenu, StartPicker, StatusMenu } from "./task-fields";
 import { TaskSteps } from "./task-steps";
 import { cn } from "@/lib/utils";
+import { format, parseISO } from "date-fns";
 import { Mentions } from "@/lib/mentions";
 import type { Output } from "@/lib/outputs";
 import { OutputCard } from "@/components/outputs/output-card";
@@ -141,6 +142,11 @@ function TaskBody({ task }: { task: Task }) {
               {PRIORITY_LABEL[task.priority]}
             </button>
           </PriorityMenu>
+          <StartPicker task={task}>
+            <button type="button" className={cn(field, !(task as { startDate?: string }).startDate && "text-faint")}>
+              {(task as { startDate?: string }).startDate ? `Starts ${format(parseISO((task as { startDate?: string }).startDate!), "MMM d")}` : "Start date"}
+            </button>
+          </StartPicker>
           <DuePicker task={task}>
             <button type="button" className={field}>
               {task.due && task.due !== "—" ? `Due ${task.due}` : "Set due date"}

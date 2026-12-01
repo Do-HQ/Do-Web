@@ -3,8 +3,8 @@
 import { createContext, useContext, type CSSProperties, type ReactElement } from "react";
 import { format } from "date-fns";
 import type { CalItem } from "@/lib/calendar-data";
-import { StatusIcon } from "@/components/ui/status";
-import { AgentMark } from "@/components/ui/identity";
+import { PriorityIcon, StatusIcon } from "@/components/ui/status";
+import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { cn } from "@/lib/utils";
 import { dragJustEnded, dragSource, landKey, useDrag, type DropFn } from "./drag";
 
@@ -19,9 +19,21 @@ export type OpenFn = (item: CalItem, anchor?: HTMLElement) => void;
  */
 export const ChipWrapContext = createContext<((item: CalItem, chip: ReactElement) => ReactElement) | null>(null);
 
+/** A task that's past its due date and not done. */
+export function isOverdue(item: CalItem) {
+  if (item.kind !== "task" || item.task.status === "done") return false;
+  const due = item.task.dueDate;
+  const today = format(new Date(), "yyyy-MM-dd");
+  return due ? due < today : format(item.date, "yyyy-MM-dd") < today;
+}
+
 /** The inside of a chip, shared by the chip itself and the drag ghost. */
 export function ChipBody({ item, dense = true }: { item: CalItem; dense?: boolean }) {
   const done = item.kind === "task" && item.task.status === "done";
+  // The middle days of a multi-day task are just the bar; its title shows where it starts and at each week's start.
+  if (item.kind === "task" && item.seg && item.seg !== "start" && !item.lead) return <span className="sr-only">{item.title}</span>;
+  const late = isOverdue(item);
+  const owner = item.kind === "task" ? item.task.owner : null;
   return (
     <>
       {item.kind === "task" && <StatusIcon status={item.task.status} size={dense ? 11 : 12} />}
@@ -33,19 +45,43 @@ export function ChipBody({ item, dense = true }: { item: CalItem; dense?: boolea
           "min-w-0 flex-1 truncate",
           done && "text-faint line-through",
           !done && item.kind === "event" && "font-medium text-ink",
-          !done && item.kind === "task" && "text-ink-2",
+          !done && item.kind === "task" && (late ? "text-warn-ink" : "text-ink-2"),
           item.kind === "run" && "text-muted",
         )}
       >
         {item.title}
       </span>
-      {item.kind === "task" && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: item.color }} />}
+      {/* In a narrow day, the title matters more than the extras. */}
+      {item.kind === "task" && item.rich && item.task.priority >= 3 && !done && (
+        <span className="inline-flex @max-[150px]:hidden">
+          <PriorityIcon priority={item.task.priority} />
+        </span>
+      )}
+      {item.kind === "task" && item.rich && owner && owner.kind !== "pending" && owner.id ? (
+        <span className="inline-flex @max-[110px]:hidden">
+          {owner.kind === "agent" ? <AgentMark size={12} agent={owner} /> : <PersonAvatar user={{ ...owner, name: owner.fullName ?? owner.name }} size={14} />}
+        </span>
+      ) : (
+        item.kind === "task" && !item.rich && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: item.color }} />
+      )}
     </>
   );
 }
 
+/** A multi-day task's day reaches across the cell padding so its days read as one bar. */
+function segClass(item: CalItem) {
+  if (item.kind !== "task" || !item.seg) return "";
+  return cn(
+    item.seg === "start" && "-mr-[5px] rounded-r-none",
+    item.seg === "mid" && "-mx-[5px] rounded-none",
+    item.seg === "end" && "-ml-[5px] rounded-l-none",
+  );
+}
+
 export function chipStyle(item: CalItem): CSSProperties | undefined {
-  return item.kind === "event" ? { background: tint(item.color, 13) } : undefined;
+  if (item.kind === "event") return { background: tint(item.color, 13) };
+  if (item.kind === "task" && item.seg) return { background: tint(item.color, isOverdue(item) ? 10 : 15) };
+  return undefined;
 }
 
 export function itemLabel(item: CalItem) {
@@ -78,6 +114,7 @@ export function ItemChip({ item, onOpen, dense, onDrop, className }: { item: Cal
         dense ? "h-[22px] text-[12px]" : "h-7 text-[13px]",
         item.kind === "event" ? "hover:brightness-[0.97] dark:hover:brightness-125" : "hover:bg-hover",
         canDrag && "cursor-grab active:cursor-grabbing",
+        segClass(item),
         className,
       )}
     >

@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowsLeftRight, X } from "@/components/ui/icons";
+import { ArrowRight, ArrowsLeftRight, CalendarBlank, X } from "@/components/ui/icons";
 import { type } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
-import { dueToISO, guessAgentName, useDraft } from "@/lib/draft-store";
+import { dueToISO, guessAgentName, useDraft, type Plan } from "@/lib/draft-store";
 import { rise, springLayout, stagger } from "@/lib/motion";
 import { Button } from "@/components/ui/button";
 import { AgentMark, LiveDot, PersonAvatar } from "@/components/ui/identity";
@@ -37,7 +37,7 @@ function useElapsed(running: boolean) {
 
 export function PlanView() {
   const router = useRouter();
-  const { goal, due, plan, setPlan, setName, swapOwner, addTask, removeTask, setTask, reset } = useDraft();
+  const { goal, due, plan, setPlan, setName, swapOwner, addTask, removeTask, setTask, moveEnd, reset } = useDraft();
   const agentsData = useAgents().data;
   const agents = useMemo(() => agentsData ?? [], [agentsData]);
   const me = useMe().data?.user;
@@ -106,10 +106,11 @@ export function PlanView() {
       {
         name: plan.name.trim() || "New project",
         summary: plan.summary || goal,
-        due: dueToISO(due),
+        // The person's deadline, else the date the plan is laid out to (the planner's suggestion).
+        due: dueToISO(due) ?? (plan.due || undefined),
         color: COLOR_OPTIONS[projectCount % COLOR_OPTIONS.length]!.hex,
         tasks: plan.stages.flatMap((st) =>
-          st.tasks.map((t) => ({ title: t.title, label: st.name, agentId: t.owner === "agent" ? t.agentId : undefined, priority: t.priority, due: t.due || undefined })),
+          st.tasks.map((t) => ({ title: t.title, label: st.name, agentId: t.owner === "agent" ? t.agentId : undefined, priority: t.priority, start: t.start || undefined, due: t.due || undefined })),
         ),
         start: true,
       },
@@ -162,9 +163,9 @@ export function PlanView() {
           {plan && !drafting && (
             <p className="mt-1 text-muted">
               {total} {total === 1 ? "task" : "tasks"} · <span className="font-medium text-accent-ink">{agentCount} by agents</span> · {total - agentCount} by you
-              {due && ` · done by ${due}`}
             </p>
           )}
+          {plan && !drafting && <PlanDates plan={plan} deadline={due} onMove={moveEnd} />}
         </motion.div>
 
         {draft.isError && !drafting && (
@@ -209,7 +210,7 @@ export function PlanView() {
                           <StatusIcon status="todo" />
                           <span className="min-w-0 flex-[1_1_160px] font-medium">{t.title}</span>
                           <DraftPriority value={t.priority} onChange={(priority) => setTask(t.id, { priority })} />
-                          <DraftDue value={t.due} onChange={(d) => setTask(t.id, { due: d })} />
+                          <DraftDates start={t.start} due={t.due} onChange={(patch) => setTask(t.id, patch)} />
                           <button
                             type="button"
                             onClick={() => swapOwner(t.id, fallbackAgent(t.title))}
@@ -335,23 +336,106 @@ function DraftPriority({ value, onChange }: { value: Priority; onChange: (p: Pri
   );
 }
 
-/** When the task is due, worked out from the project's dates; click to move it. */
-function DraftDue({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
+const day = (iso: string) => format(parseISO(iso), "EEE, MMM d");
+
+/**
+ * The plan's dates: when work starts and when it's done, what the tasks add
+ * up to, and the planner's view. Without a deadline the end is the planner's
+ * suggestion; with a tight one, a warning and a one-click later date.
+ * Moving the end stretches every task to fit.
+ */
+function PlanDates({ plan, deadline, onMove }: { plan: Plan; deadline: string; onMove: (iso: string) => void }) {
   const [open, setOpen] = useState(false);
-  const date = value ? parseISO(value) : undefined;
+  if (!plan.start || !plan.due) return null;
+  const tight = !!deadline && !!plan.suggestedDue && plan.suggestedDue > plan.due;
+  const suggested = !deadline;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <div className="mt-3 flex max-w-[640px] flex-col gap-1.5 rounded-xl bg-hover-soft px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <CalendarBlank size={14} className="text-muted" />
+        <span className="font-medium text-ink">{day(plan.start)}</span>
+        <ArrowRight size={12} className="text-ghost" />
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button type="button" aria-label={`Done by ${day(plan.due)}. Change`} className="-mx-1 rounded-md px-1 font-medium text-ink underline decoration-ghost decoration-dotted underline-offset-4 transition-colors hover:bg-hover">
+              {day(plan.due)}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start">
+            <Calendar
+              value={parseISO(plan.due)}
+              onChange={(d) => {
+                if (format(d, "yyyy-MM-dd") > plan.start) onMove(format(d, "yyyy-MM-dd"));
+                setOpen(false);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+        {plan.workdays > 0 && <span className="text-faint">· about {plan.workdays} working days</span>}
+        {suggested && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] font-medium text-accent-ink">Suggested</span>}
+      </div>
+      {plan.dateNote && <p className={cn("text-pretty text-[13px]", tight ? "text-warn-ink" : "text-muted")}>{plan.dateNote}</p>}
+      {tight && (
+        <button type="button" onClick={() => onMove(plan.suggestedDue)} className="self-start text-[13px] font-medium text-accent-ink underline-offset-2 hover:underline">
+          Move the end to {day(plan.suggestedDue)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** When a task starts and is due, worked out from the project's dates; click to move either. */
+function DraftDates({ start, due, onChange }: { start: string; due: string; onChange: (patch: { start?: string; due?: string }) => void }) {
+  const [open, setOpen] = useState(false);
+  const [edge, setEdge] = useState<"start" | "due">("due");
+  const s = start ? parseISO(start) : undefined;
+  const d = due ? parseISO(due) : undefined;
+  const label = !d ? "No date" : !s || start === due ? format(d, "MMM d") : s.getMonth() === d.getMonth() ? `${format(s, "MMM d")}–${format(d, "d")}` : `${format(s, "MMM d")}–${format(d, "MMM d")}`;
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (v) setEdge("due");
+      }}
+    >
       <PopoverTrigger asChild>
-        <button type="button" aria-label={date ? `Due ${format(date, "EEEE, MMMM d")}` : "Set a due date"} className="inline-flex h-[30px] w-[64px] items-center justify-end rounded-md px-1.5 text-right tabular-nums text-[12px] text-faint transition-colors hover:bg-hover hover:text-ink">
-          {date ? format(date, "MMM d") : "No date"}
+        <button
+          type="button"
+          aria-label={d ? `${s ? `Starts ${format(s, "EEEE, MMMM d")}, due` : "Due"} ${format(d, "EEEE, MMMM d")}` : "Set dates"}
+          className="inline-flex h-[30px] w-[92px] items-center justify-end whitespace-nowrap rounded-md px-1.5 text-right tabular-nums text-[12px] text-faint transition-colors hover:bg-hover hover:text-ink"
+        >
+          {label}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end">
+        <div role="tablist" aria-label="Which date" className="mb-1.5 flex rounded-[8px] bg-hover-soft p-0.5">
+          {(["start", "due"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={edge === k}
+              onClick={() => setEdge(k)}
+              className={cn("h-7 flex-1 rounded-[6px] text-[12px] font-medium transition-colors", edge === k ? "bg-bg text-ink dark:bg-selected" : "text-muted hover:text-ink")}
+            >
+              {k === "start" ? `Start${s ? ` · ${format(s, "MMM d")}` : ""}` : `Due${d ? ` · ${format(d, "MMM d")}` : ""}`}
+            </button>
+          ))}
+        </div>
         <Calendar
-          value={date}
-          onChange={(d) => {
-            onChange(format(d, "yyyy-MM-dd"));
-            setOpen(false);
+          key={edge}
+          value={edge === "start" ? s : d}
+          onChange={(picked) => {
+            const iso = format(picked, "yyyy-MM-dd");
+            // Start stays on or before due: moving one past the other brings it along.
+            if (edge === "start") {
+              onChange({ start: iso, ...(due && iso > due ? { due: iso } : {}) });
+              setEdge("due");
+            } else {
+              onChange({ due: iso, ...(start && iso < start ? { start: iso } : {}) });
+              setOpen(false);
+            }
           }}
         />
       </PopoverContent>

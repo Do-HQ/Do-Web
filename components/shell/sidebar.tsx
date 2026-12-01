@@ -4,7 +4,7 @@ import { useIsGuest, useMe, useWorkspaceName } from "@/hooks/api/use-workspace";
 import { useAccount, useSignOut, useSwitchWorkspace } from "@/hooks/api/use-auth";
 import { NewWorkspaceDialog } from "@/components/shell/new-workspace";
 import { InboxBell } from "@/components/inbox/inbox-bell";
-import { ProjectDot } from "@/components/ui/project-dot";
+import { ProjectMark } from "@/components/ui/project-dot";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
@@ -324,7 +324,7 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
             key={p.id}
             href={`/p/${p.id}`}
             active={is(`/p/${p.id}`)}
-            icon={<ProjectDot projectId={p.id} className="size-2 rounded-[3px]" />}
+            icon={<ProjectMark projectId={p.id} />}
             label={p.name}
           />
         ))}

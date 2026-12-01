@@ -35,13 +35,18 @@ type GridProps = {
   weekNumbers?: boolean;
   /** Stretch rows to fill the parent's height. */
   fill?: boolean;
+  /** Marks on particular days, e.g. a project's deadline and the days after it. */
+  decor?: (day: Date) => DayDecor | undefined;
 };
+
+/** `label` shows beside the day's number; `after` shades the day (past the deadline). */
+export type DayDecor = { label?: string; after?: boolean };
 
 /**
  * Month grid used by the Calendar page and the Tasks block's calendar view.
  * Hairline grid, several items per day, "+N more", drag between days.
  */
-export function MonthGrid({ month, dir, items, onOpen, maxPerDay, onCreate, onPickDay, onPickWeek, onDrop, weekNumbers, fill }: GridProps) {
+export function MonthGrid({ month, dir, items, onOpen, maxPerDay, onCreate, onPickDay, onPickWeek, onDrop, weekNumbers, fill, decor }: GridProps) {
   const days = useMemo(() => eachDayOfInterval({ start: startOfWeek(startOfMonth(month), WEEK), end: endOfWeek(endOfMonth(month), WEEK) }), [month]);
   const byDay = useMemo(() => {
     const m = new Map<string, CalItem[]>();
@@ -107,6 +112,7 @@ export function MonthGrid({ month, dir, items, onOpen, maxPerDay, onCreate, onPi
                   onCreate={onCreate}
                   onPickDay={onPickDay}
                   onDrop={onDrop}
+                  decor={decor?.(day)}
                 />
               </WeekNumberAnd>
             ))}
@@ -118,6 +124,8 @@ export function MonthGrid({ month, dir, items, onOpen, maxPerDay, onCreate, onPi
 }
 
 const NONE: CalItem[] = [];
+/** Faint diagonal lines: days past the deadline. */
+const AFTER = { backgroundImage: "repeating-linear-gradient(135deg, transparent 0 7px, var(--hover) 7px 8px)" };
 
 function WeekNumberAnd({ show, day, onPickWeek, children }: { show: boolean; day: Date; onPickWeek?: (d: Date) => void; children: React.ReactNode }) {
   if (!show) return <>{children}</>;
@@ -147,6 +155,7 @@ function DayCell({
   onCreate,
   onPickDay,
   onDrop,
+  decor,
 }: {
   day: Date;
   col: number;
@@ -158,6 +167,7 @@ function DayCell({
   onCreate?: (d: Date) => void;
   onPickDay?: (d: Date) => void;
   onDrop?: DropFn;
+  decor?: DayDecor;
 }) {
   const key = dayKey(day);
   const over = useDrag((s) => s.item !== null && s.over?.day === key);
@@ -180,6 +190,7 @@ function DayCell({
         onCreate && "cursor-default",
         over && "bg-accent-soft/60",
       )}
+      style={decor?.after && !over ? AFTER : undefined}
     >
       <div className="flex h-6 items-center gap-1 pl-0.5">
         <button
@@ -196,6 +207,7 @@ function DayCell({
         >
           {day.getDate() === 1 ? format(day, "MMM d") : format(day, "d")}
         </button>
+
         <span className="flex-1" />
         {onCreate && (
           <span aria-hidden className="mr-0.5 hidden size-5 items-center justify-center rounded-[5px] text-faint opacity-0 transition-opacity group-hover/cell:opacity-100 sm:inline-flex">
@@ -203,6 +215,10 @@ function DayCell({
           </span>
         )}
       </div>
+
+      {decor?.label && (
+        <span className="mx-0.5 mb-px truncate rounded-[5px] bg-accent-soft px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.04em] text-accent-ink">{decor.label}</span>
+      )}
 
       {/* Phones: colored dots; tap for the day's list. */}
       {list.length > 0 && (
@@ -223,7 +239,8 @@ function DayCell({
         </Popover>
       )}
 
-      <div className={cn("hidden min-w-0 flex-col gap-px sm:flex", !inMonth && "opacity-55")}>
+      {/* A container, so chips can drop their extras when the day is narrow. */}
+      <div className={cn("@container hidden min-w-0 flex-col gap-px sm:flex", !inMonth && "opacity-55")}>
         {shown.map((i) => (
           <motion.div key={i.id} layout="position" transition={springSoft}>
             <ItemChip item={i} onOpen={onOpen} dense onDrop={onDrop} />

@@ -4,6 +4,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import * as CM from "@radix-ui/react-context-menu";
 
 import { toast } from "sonner";
+import { format, parseISO } from "date-fns";
 import {
   CalendarBlank,
   CaretRight,
@@ -73,6 +74,7 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
   const [confirm, setConfirm] = useState(false);
 
   const dueISO = (task as { dueDate?: string }).dueDate;
+  const startISO = (task as { startDate?: string }).startDate;
   const due = dueISO ? new Date(`${dueISO}T00:00`) : parseDue(task.due);
   const owner = task.owner.kind === "pending" ? "" : task.owner.name;
   const agentOwned = task.owner.kind === "agent";
@@ -141,6 +143,20 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
                   <Sep />
                   <Item icon={<X size={13} />} onSelect={() => a.setDue(task.id, null)}>
                     Clear date
+                  </Item>
+                </>
+              )}
+            </Sub>
+
+            <Sub icon={<CalendarBlank size={14} />} label="Start date" value={startISO ? format(parseISO(startISO), "MMM d") : undefined}>
+              <div className="px-1 py-1">
+                <Calendar value={startISO ? parseISO(startISO) : undefined} onChange={(d) => a.setStart(task.id, d)} />
+              </div>
+              {startISO && (
+                <>
+                  <Sep />
+                  <Item icon={<X size={13} />} onSelect={() => a.setStart(task.id, null)}>
+                    Clear start date
                   </Item>
                 </>
               )}

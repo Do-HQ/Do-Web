@@ -33,6 +33,11 @@ export function useProjectTask(id: string | null): UiTask | undefined {
  * (optimistic), is saved through the service, and is rolled back with a
  * message if the save fails.
  */
+type Dates = { start?: Date; due?: Date };
+
+/** A local date as YYYY-MM-DD. */
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 export function useTaskActions() {
   const projectId = useProject((s) => s.projectId);
   const autoAssign = useProject((s) => s.autoAssign);
@@ -65,9 +70,9 @@ export function useTaskActions() {
   });
 
   const create = useMutation({
-    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: TaskStatus; tempId: string }) =>
+    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: TaskStatus; dates?: Dates; tempId: string }) =>
       taskService.create(projectId, title, agentId),
-    onMutate: async ({ title, tempId, status, agentId }) => {
+    onMutate: async ({ title, tempId, status, agentId, dates }) => {
       await qc.cancelQueries({ queryKey: key });
       const agent = agents?.find((a) => a.id === agentId);
       const temp: UiTask = {
@@ -78,6 +83,8 @@ export function useTaskActions() {
         status: status ?? "todo",
         priority: 0,
         owner: agent ? { kind: "agent", id: agent.id, name: agent.name } : { kind: "person", id: "", name: "Unassigned" },
+        ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}),
+        ...(dates?.start ? { startDate: iso(dates.start) } : {}),
       };
       qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: [...old.tasks, temp] });
     },
@@ -85,14 +92,25 @@ export function useTaskActions() {
       qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: old.tasks.filter((t) => t.id !== tempId) });
       toast.error(err.message);
     },
-    onSuccess: (task, { tempId, status }) => {
+    onSuccess: (task, { tempId, status, dates }) => {
       qc.setQueryData<ProjectCache>(key, (old) => {
         if (!old) return old;
         // The live update may already have added it.
         const rest = old.tasks.filter((t) => t.id !== tempId && t.id !== task.id);
         return { ...old, tasks: [...rest, task] };
       });
-      if (status && status !== "todo") update.mutate({ id: task.id, change: { status }, optimistic: { status } });
+      // Status and dates aren't part of creating a task; they follow in one update.
+      const change: TaskChange = {};
+      if (status && status !== "todo") change.status = status;
+      if (dates?.due) change.due = dates.due;
+      if (dates?.start) change.start = dates.start;
+      if (Object.keys(change).length) {
+        update.mutate({
+          id: task.id,
+          change,
+          optimistic: { status: change.status ?? task.status, ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}), ...(dates?.start ? { startDate: iso(dates.start) } : {}) },
+        });
+      }
     },
   });
 
@@ -142,7 +160,16 @@ export function useTaskActions() {
     },
     setPriority: (id: string, priority: Priority) => update.mutate({ id, change: { priority }, optimistic: { priority } }),
     setDue: (id: string, date: Date | null) =>
-      update.mutate({ id, change: { due: date }, optimistic: { due: date ? formatDue(date) : undefined } }),
+      update.mutate({ id, change: { due: date }, optimistic: { due: date ? formatDue(date) : undefined, dueDate: date ? iso(date) : undefined } }),
+    /** When work on it begins; the server keeps it on or before the due date. */
+    setStart: (id: string, date: Date | null) => update.mutate({ id, change: { start: date }, optimistic: { startDate: date ? iso(date) : undefined } }),
+    /** Both ends at once, e.g. after dragging a task's span on the calendar. */
+    setDates: (id: string, start: Date | null, due: Date | null) =>
+      update.mutate({
+        id,
+        change: { start, due },
+        optimistic: { startDate: start ? iso(start) : undefined, due: due ? formatDue(due) : undefined, dueDate: due ? iso(due) : undefined },
+      }),
     rename: (id: string, title: string) => update.mutate({ id, change: { title }, optimistic: { title } }),
 
     /** Assign to an agent, a workspace member, or nobody. People not in the workspace yet can't be assigned. */
@@ -167,9 +194,10 @@ export function useTaskActions() {
     },
 
     /** Add a task. With auto-assign on, the best-fit agent picks it up. */
-    add: (title: string, status?: TaskStatus) => {
+    /** Add a task, optionally straight into a status (board lanes) or onto dates (the calendar). */
+    add: (title: string, status?: TaskStatus, dates?: Dates) => {
       const aid = autoAssign ? agentId(guessAgent(title)) : undefined;
-      create.mutate({ title, status, agentId: aid, tempId: `temp-${Date.now()}` });
+      create.mutate({ title, status, dates, agentId: aid, tempId: `temp-${Date.now()}` });
     },
     remove: (id: string) => remove.mutate(id),
     run: (id: string) => run.mutate(id),
