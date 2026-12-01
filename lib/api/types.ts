@@ -17,7 +17,8 @@ export type ApiRole = "admin" | "member" | "guest";
 export type ApiBlock = { id: string; type: "brief" | "tasks" | "note" | "canvas" | "agent" | "files" | "thread" | "chart"; position: number; props: Record<string, unknown> };
 export type ApiKnowledgeItem = { id: string; kind: "link" | "doc"; title: string; url: string; chars: number; status: "reading" | "ready" | "failed"; error: string; addedBy: string; createdAt: string };
 export type ApiKnowledge = { about: string; voice: string; items: ApiKnowledgeItem[] };
-export type ApiEmailPrefs = { off?: boolean; assigned?: boolean; mentioned?: boolean; commented?: boolean; completed?: boolean; reminders?: boolean };
+/** approvals: an agent waits for a person (sent to admins); digest: the Monday email about your week. */
+export type ApiEmailPrefs = { off?: boolean; assigned?: boolean; mentioned?: boolean; commented?: boolean; completed?: boolean; reminders?: boolean; approvals?: boolean; digest?: boolean };
 /** Reminders before your tasks are due: off, or how many days ahead (0 is the morning it's due; 1 if unset). */
 export type ApiReminderPrefs = { off?: boolean; daysBefore?: number };
 /** nonAi is Simple mode: projects start from a name, dates and your own breakdown, without AI. */

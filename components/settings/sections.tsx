@@ -257,6 +257,7 @@ export function ProfileSettings() {
 
 export function NotificationSettings() {
   const account = useAccount();
+  const admin = useIsAdmin();
   const update = useUpdateProfile();
   const p = account.data?.user;
   if (!p) return <SettingsPage title="Notifications" lead={account.error?.message ?? "Loading…"}>{null}</SettingsPage>;
@@ -286,6 +287,20 @@ export function NotificationSettings() {
                 hint="Before they're due and when they're overdue, with what a slip would hold up."
                 checked={on("reminders") && remindersOn}
                 onChange={(reminders) => setEmail({ reminders })}
+              />
+              {admin && (
+                <ToggleRow
+                  label="An agent needs approval"
+                  hint="What it made, so you can approve from your inbox. Sent to admins."
+                  checked={on("approvals")}
+                  onChange={(approvals) => setEmail({ approvals })}
+                />
+              )}
+              <ToggleRow
+                label="Your week, on Mondays"
+                hint="What's late or at risk, what's due, and what agents finished. Sent at 8:00 your time."
+                checked={on("digest")}
+                onChange={(digest) => setEmail({ digest })}
               />
             </motion.div>
           )}
@@ -323,7 +338,7 @@ export function NotificationSettings() {
   );
 }
 
-type EmailKind = "assigned" | "mentioned" | "commented" | "completed" | "reminders";
+type EmailKind = "assigned" | "mentioned" | "commented" | "completed" | "reminders" | "approvals" | "digest";
 
 const LEADS = [
   { value: "0", label: "The morning it's due" },
