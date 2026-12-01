@@ -5,7 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * whether a session cookie is present, which is cheap; the API checks that the
  * session is real on every request and clears the cookie if it isn't.
  */
-const COOKIE = process.env.NODE_ENV === "production" ? "__Host-sq_session" : "sq_session";
+const COOKIE =
+  process.env.NODE_ENV === "production" ? "__Host-sq_session" : "sq_session";
 
 // Pages for people who are signed out.
 const AUTH_PAGES = ["/sign-in", "/sign-up", "/verify"];
@@ -15,7 +16,9 @@ export function proxy(req: NextRequest) {
   const signedIn = req.cookies.has(COOKIE);
 
   if (AUTH_PAGES.some((p) => pathname === p)) {
-    return signedIn ? NextResponse.redirect(new URL("/home", req.url)) : NextResponse.next();
+    return signedIn
+      ? NextResponse.redirect(new URL("/home", req.url))
+      : NextResponse.next();
   }
 
   if (!signedIn) {
@@ -29,5 +32,19 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   // Everything in the app needs a session; the landing page, legal pages, API routes and assets don't.
-  matcher: ["/home", "/inbox", "/needs", "/agents", "/projects", "/calendar", "/settings/:path*", "/p/:path*", "/new/:path*", "/onboarding", "/sign-in", "/sign-up", "/verify"],
+  matcher: [
+    "/home",
+    "/inbox",
+    "/needs",
+    "/agents",
+    "/projects",
+    "/calendar",
+    "/settings/:path*",
+    "/p/:path*",
+    "/new/:path*",
+    "/onboarding",
+    "/sign-in",
+    "/sign-up",
+    "/verify",
+  ],
 };

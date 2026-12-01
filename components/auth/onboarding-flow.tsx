@@ -11,9 +11,17 @@ import { useDraft } from "@/lib/draft-store";
 import { springLayout, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { SubmitButton } from "./auth-ui";
-import { useAccount, useCreateWorkspace, useUpdateProfile } from "@/hooks/api/use-auth";
+import {
+  useAccount,
+  useCreateWorkspace,
+  useUpdateProfile,
+} from "@/hooks/api/use-auth";
 import type { WorkKind } from "@/services/auth";
-import { OnboardingTools, OnboardingTeam, type TeamChoice } from "./onboarding-steps";
+import {
+  OnboardingTools,
+  OnboardingTeam,
+  type TeamChoice,
+} from "./onboarding-steps";
 import { agentService, knowledgeService } from "@/services";
 import { toast } from "sonner";
 import { safeNext } from "./pending";
@@ -29,18 +37,63 @@ const IDEAS = [
 
 /** Kinds of work: each starts the workspace with its own agents and ideas. */
 const KINDS: { id: WorkKind; label: string; sub: string; ideas: string[] }[] = [
-  { id: "agency", label: "Agency or studio", sub: "Client campaigns, content, brand work", ideas: ["Launch a client campaign", "Plan next month's content calendar", "Pitch a new client"] },
-  { id: "startup", label: "Startup", sub: "Building a product with a small team", ideas: ["Hire our first customer support person", "Send the monthly investor update", "Launch on Product Hunt"] },
-  { id: "marketing", label: "Marketing or comms team", sub: "Launches, newsletters, social", ideas: ["Plan the Q2 product launch", "Write and send the monthly newsletter", "Report on last quarter's campaigns"] },
-  { id: "nonprofit", label: "Nonprofit or events", sub: "Programmes, volunteers, funders", ideas: ["Run a community event", "Write the funder report", "Recruit volunteers for the spring programme"] },
-  { id: "other", label: "Something else", sub: "Start with a general team", ideas: IDEAS },
+  {
+    id: "agency",
+    label: "Agency or studio",
+    sub: "Client campaigns, content, brand work",
+    ideas: [
+      "Launch a client campaign",
+      "Plan next month's content calendar",
+      "Pitch a new client",
+    ],
+  },
+  {
+    id: "startup",
+    label: "Startup",
+    sub: "Building a product with a small team",
+    ideas: [
+      "Hire our first customer support person",
+      "Send the monthly investor update",
+      "Launch on Product Hunt",
+    ],
+  },
+  {
+    id: "marketing",
+    label: "Marketing or comms team",
+    sub: "Launches, newsletters, social",
+    ideas: [
+      "Plan the Q2 product launch",
+      "Write and send the monthly newsletter",
+      "Report on last quarter's campaigns",
+    ],
+  },
+  {
+    id: "nonprofit",
+    label: "Nonprofit or events",
+    sub: "Programmes, volunteers, funders",
+    ideas: [
+      "Run a community event",
+      "Write the funder report",
+      "Recruit volunteers for the spring programme",
+    ],
+  },
+  {
+    id: "other",
+    label: "Something else",
+    sub: "Start with a general team",
+    ideas: IDEAS,
+  },
 ];
 const KIND_KEY = "sq.onboarding.kind";
 
 const variants = {
   enter: (dir: number) => ({ opacity: 0, x: dir * 28 }),
   center: { opacity: 1, x: 0, transition: springSoft },
-  exit: (dir: number) => ({ opacity: 0, x: dir * -20, transition: { duration: 0.14 } }),
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir * -20,
+    transition: { duration: 0.14 },
+  }),
 };
 
 /**
@@ -74,12 +127,20 @@ export function OnboardingFlow() {
   React.useEffect(() => {
     if (done) router.replace(nextPath ?? "/home");
   }, [done, nextPath, router]);
-  if (account.error) return <p className="text-center text-faint">{account.error.message}</p>;
-  if (!account.data || !steps || done) return <p className="text-center text-faint">Loading…</p>;
+  if (account.error)
+    return <p className="text-center text-faint">{account.error.message}</p>;
+  if (!account.data || !steps || done)
+    return <p className="text-center text-faint">Loading…</p>;
   return <Flow steps={steps} initialName={account.data.user.name} />;
 }
 
-function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName: string }) {
+function Flow({
+  steps: initialSteps,
+  initialName,
+}: {
+  steps: Step[];
+  initialName: string;
+}) {
   // Fixed when onboarding starts: saving a step refreshes the account, which must not reshuffle the steps.
   const [steps] = React.useState(initialSteps);
   const router = useRouter();
@@ -109,7 +170,8 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
   const saveName = useUpdateProfile();
   const createWs = useCreateWorkspace();
   const step = steps[index]!;
-  const pending = saveName.isPending || createWs.isPending || savingOrg || savingTeam;
+  const pending =
+    saveName.isPending || createWs.isPending || savingOrg || savingTeam;
   const ideas = KINDS.find((k) => k.id === kind)?.ideas ?? IDEAS;
 
   const go = (to: number) => setIndex([to, to > index ? 1 : -1]);
@@ -122,14 +184,21 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
     e.preventDefault();
     if (step === "name") {
       if (!name.trim()) return setNameError("Tell us what to call you.");
-      saveName.mutate({ name: name.trim(), ...(title.trim() ? { title: title.trim() } : {}) }, {
-        onSuccess: () => (index + 1 < steps.length ? go(index + 1) : finish(nextPath ?? "/home")),
-        onError: (er) => setNameError(er.message),
-      });
+      saveName.mutate(
+        { name: name.trim(), ...(title.trim() ? { title: title.trim() } : {}) },
+        {
+          onSuccess: () =>
+            index + 1 < steps.length
+              ? go(index + 1)
+              : finish(nextPath ?? "/home"),
+          onError: (er) => setNameError(er.message),
+        },
+      );
     } else if (step === "org") {
       // Both are optional; whatever is given goes into the workspace's Knowledge.
       const tasks: Promise<unknown>[] = [];
-      if (about.trim()) tasks.push(knowledgeService.setProfile({ about: about.trim() }));
+      if (about.trim())
+        tasks.push(knowledgeService.setProfile({ about: about.trim() }));
       if (website.trim()) tasks.push(knowledgeService.addLink(website.trim()));
       if (!tasks.length) return go(index + 1);
       setSavingOrg(true);
@@ -139,14 +208,26 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
         .catch((er: Error) => setOrgError(er.message))
         .finally(() => setSavingOrg(false));
     } else if (step === "workspace") {
-      if (!workspace.trim()) return setWsError("Give your workspace a name. You can change it later.");
-      if (!kind) return setWsError("Pick the kind of work your team does, so we can suggest the right agents.");
+      if (!workspace.trim())
+        return setWsError(
+          "Give your workspace a name. You can change it later.",
+        );
+      if (!kind)
+        return setWsError(
+          "Pick the kind of work your team does, so we can suggest the right agents.",
+        );
       try {
         sessionStorage.setItem(KIND_KEY, kind);
       } catch {
         /* only used for nicer ideas later */
       }
-      createWs.mutate({ name: workspace.trim(), kind }, { onSuccess: () => go(index + 1), onError: (er) => setWsError(er.message) });
+      createWs.mutate(
+        { name: workspace.trim(), kind },
+        {
+          onSuccess: () => go(index + 1),
+          onError: (er) => setWsError(er.message),
+        },
+      );
     } else if (step === "tools") {
       go(index + 1);
     } else if (step === "team") {
@@ -158,7 +239,10 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
         .catch((er: Error) => toast.error(er.message))
         .finally(() => setSavingTeam(false));
     } else {
-      if (!goal.trim()) return setGoalError("Write one sentence about what you want done, or pick an idea below.");
+      if (!goal.trim())
+        return setGoalError(
+          "Write one sentence about what you want done, or pick an idea below.",
+        );
       setGoalDraft(goal.trim());
       finish("/new");
     }
@@ -167,7 +251,9 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
   const first = (name || initialName).split(" ")[0];
   const titles: Record<Step, string> = {
     name: "What should we call you?",
-    workspace: first ? `Welcome, ${first}. Name your workspace` : "Name your workspace",
+    workspace: first
+      ? `Welcome, ${first}. Name your workspace`
+      : "Name your workspace",
     org: "Tell your agents about the organization",
     tools: "Connect the tools your agents will use",
     team: "Meet your team",
@@ -175,9 +261,11 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
   };
   const leads: Record<Step, string> = {
     name: "This is how teammates and agents will see you.",
-    workspace: "Usually your team or company name. Everyone you invite will see it.",
+    workspace:
+      "Usually your team or company name. Everyone you invite will see it.",
     org: "Agents read this with every task, so their work sounds like you. You can add more, like a style guide or documents, in Settings → Knowledge.",
-    tools: "Without a tool an agent still drafts. With one it can send or post, always after you approve. You'll see exactly what each allows before signing in.",
+    tools:
+      "Without a tool an agent still drafts. With one it can send or post, always after you approve. You'll see exactly what each allows before signing in.",
     team: "Agents picked for your kind of work. Keep the ones you want; rename them or change their look anytime on the Agents page.",
     goal: "One sentence is enough. Squircle will draft a plan you can change before anything starts.",
   };
@@ -192,22 +280,33 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
               key={s}
               layout
               transition={springLayout}
-              className={cn("h-1.5 rounded-full", i <= index ? "bg-accent" : "bg-track")}
+              className={cn(
+                "h-1.5 rounded-full",
+                i <= index ? "bg-accent" : "bg-track",
+              )}
               style={{ width: i === index ? 28 : 8 }}
             />
           ))}
         </div>
-        <span className="text-[12px] tabular-nums text-faint" aria-live="polite">
+        <span
+          className="text-[12px] tabular-nums text-faint"
+          aria-live="polite"
+        >
           Step {index + 1} of {steps.length}
         </span>
       </div>
 
       <form noValidate onSubmit={next}>
         <AnimatePresence mode="wait" custom={dir} initial={false}>
-          <motion.div key={step} custom={dir} variants={variants} initial="enter" animate="center" exit="exit">
-            <h1 className={`text-balance ${type.title}`}>
-              {titles[step]}
-            </h1>
+          <motion.div
+            key={step}
+            custom={dir}
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+          >
+            <h1 className={`text-balance ${type.title}`}>{titles[step]}</h1>
             <p className={`mt-2 text-pretty ${type.lead}`}>{leads[step]}</p>
 
             <div className="mt-9">
@@ -244,7 +343,10 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
               {step === "org" && (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col">
-                    <label htmlFor="about" className="mb-1.5 text-[12px] font-medium text-ink-2">
+                    <label
+                      htmlFor="about"
+                      className="mb-1.5 text-[12px] font-medium text-ink-2"
+                    >
                       What does your organization do?
                     </label>
                     <TextareaAutosize
@@ -259,7 +361,10 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
                         setAbout(e.target.value);
                         if (orgError) setOrgError(null);
                       }}
-                      className={cn(inputClass, "h-auto resize-none py-2.5 leading-relaxed")}
+                      className={cn(
+                        inputClass,
+                        "h-auto resize-none py-2.5 leading-relaxed",
+                      )}
                     />
                   </div>
                   <TextField
@@ -299,8 +404,13 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
               )}
               {step === "workspace" && (
                 <fieldset className="mt-8 flex flex-col">
-                  <legend className="mb-3 text-[12px] font-medium text-ink-2">What kind of work does your team do?</legend>
-                  <div role="radiogroup" className="-mx-3 flex flex-col gap-1">
+                  <legend className="mb-3 text-[12px] font-medium text-ink-2">
+                    What kind of work does your team do?
+                  </legend>
+                  <div
+                    role="radiogroup"
+                    className="-mx-3 flex flex-col gap-1"
+                  >
                     {KINDS.map((k) => {
                       const on = kind === k.id;
                       return (
@@ -313,14 +423,28 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
                             setKind(k.id);
                             if (wsError) setWsError(null);
                           }}
-                          className={cn("flex min-h-14 items-center gap-3.5 rounded-[12px] px-3 py-2.5 text-left transition-colors", on ? "bg-hover" : "hover:bg-hover-soft")}
+                          className={cn(
+                            "flex min-h-14 items-center gap-3.5 rounded-[12px] px-3 py-2.5 text-left transition-colors",
+                            on ? "bg-hover" : "hover:bg-hover-soft",
+                          )}
                         >
-                          <span className={cn("inline-flex size-4 shrink-0 items-center justify-center rounded-full", on ? "bg-accent-soft" : "bg-hover")}>
-                            <motion.span animate={{ scale: on ? 1 : 0 }} transition={springLayout} className="size-[7px] rounded-full bg-accent" />
+                          <span
+                            className={cn(
+                              "inline-flex size-4 shrink-0 items-center justify-center rounded-full",
+                              on ? "bg-accent-soft" : "bg-hover",
+                            )}
+                          >
+                            <motion.span
+                              animate={{ scale: on ? 1 : 0 }}
+                              transition={springLayout}
+                              className="size-[7px] rounded-full bg-accent"
+                            />
                           </span>
                           <span className="flex flex-col gap-0.5">
                             <span className="font-medium">{k.label}</span>
-                            <span className="text-[12px] text-faint">{k.sub}</span>
+                            <span className="text-[12px] text-faint">
+                              {k.sub}
+                            </span>
                           </span>
                         </button>
                       );
@@ -329,10 +453,15 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
                 </fieldset>
               )}
               {step === "tools" && <OnboardingTools />}
-              {step === "team" && <OnboardingTeam value={team} onChange={setTeam} />}
+              {step === "team" && (
+                <OnboardingTeam value={team} onChange={setTeam} />
+              )}
               {step === "goal" && (
                 <div className="flex flex-col">
-                  <label htmlFor="goal" className="mb-1.5 text-[12px] font-medium text-ink-2">
+                  <label
+                    htmlFor="goal"
+                    className="mb-1.5 text-[12px] font-medium text-ink-2"
+                  >
                     Your goal
                   </label>
                   <TextareaAutosize
@@ -354,7 +483,10 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
                         e.currentTarget.form?.requestSubmit();
                       }
                     }}
-                    className={cn(inputClass, "h-auto resize-none py-2.5 leading-relaxed")}
+                    className={cn(
+                      inputClass,
+                      "h-auto resize-none py-2.5 leading-relaxed",
+                    )}
                   />
                   <FieldMessage id="goal-msg" error={goalError} />
                   <div className="mt-5 text-[12px] text-faint">Ideas</div>
@@ -387,16 +519,32 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
           <span className="hidden sm:block" />
           <div className="flex flex-col-reverse gap-2 sm:ml-auto sm:flex-row">
             {step === "goal" && (
-              <Button variant="ghost" size="lg" className="h-10" onClick={() => finish(nextPath ?? "/home")} disabled={pending}>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-10"
+                onClick={() => finish(nextPath ?? "/home")}
+                disabled={pending}
+              >
                 Skip to Home
               </Button>
             )}
             {(step === "org" || step === "tools") && (
-              <Button variant="ghost" size="lg" className="h-10" onClick={() => go(index + 1)} disabled={pending}>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-10"
+                onClick={() => go(index + 1)}
+                disabled={pending}
+              >
                 Skip for now
               </Button>
             )}
-            <SubmitButton pending={pending} pendingLabel="Saving" className="sm:w-auto sm:px-5">
+            <SubmitButton
+              pending={pending}
+              pendingLabel="Saving"
+              className="sm:w-auto sm:px-5"
+            >
               {step !== "goal" && "Continue"}
               {step === "goal" && (
                 <>
