@@ -91,7 +91,6 @@
 }
 
 @theme inline {
-
   --color-bg: var(--bg);
   --color-sidebar: var(--sidebar);
   --color-hover: var(--hover);
@@ -136,20 +135,39 @@
 }
 
 @keyframes pulse-dot {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 @keyframes menu-in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes menu-out {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(-2px) scale(0.99); }
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.99);
+  }
 }
 
 @layer base {
-  html { height: 100%; }
+  html {
+    height: 100%;
+  }
   body {
     min-height: 100svh;
     background: var(--bg);
@@ -159,36 +177,114 @@
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
   }
-  ::selection { background: var(--accent-soft); color: var(--ink); }
-  :focus-visible { outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 6px; }
-  input::placeholder, textarea::placeholder { color: var(--ghost); }
-  button { cursor: pointer; }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--accent) 55%, transparent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ghost);
+  }
+  button {
+    cursor: pointer;
+  }
   /* Browsers default these to monospace; keep one typeface. */
-  kbd, code, pre, samp { font-family: var(--font-geist-sans), system-ui, sans-serif; }
+  kbd,
+  code,
+  pre,
+  samp {
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+  }
 }
 
 /* Floating surfaces (menus, popovers) animate on Radix open/close. */
-.float-surface[data-state="open"] { animation: var(--animate-menu-in); }
-.float-surface[data-state="closed"] { animation: var(--animate-menu-out); }
+.float-surface[data-state="open"] {
+  animation: var(--animate-menu-in);
+}
+.float-surface[data-state="closed"] {
+  animation: var(--animate-menu-out);
+}
 
 /* Block gutter: + and grip fade in on hover/focus of a block. */
-.block-row .block-gutter { opacity: 0; transform: translateX(4px); transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
-.block-row:hover .block-gutter, .block-row:focus-within .block-gutter { opacity: 1; transform: none; }
-.block-row .block-actions { opacity: 0; transition: opacity var(--dur) var(--ease-out); }
-.block-row:hover .block-actions, .block-row:focus-within .block-actions { opacity: 1; }
+.block-row .block-gutter {
+  opacity: 0;
+  transform: translateX(4px);
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.block-row:hover .block-gutter,
+.block-row:focus-within .block-gutter {
+  opacity: 1;
+  transform: none;
+}
+.block-row .block-actions {
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+.block-row:hover .block-actions,
+.block-row:focus-within .block-actions {
+  opacity: 1;
+}
 /* Touch screens can't hover: keep block controls visible. */
-@media (hover: none) { .block-row .block-actions { opacity: 1; } }
+@media (hover: none) {
+  .block-row .block-actions {
+    opacity: 1;
+  }
+}
 
 /* Note block (Tiptap): plain type on the page, no editor chrome. */
-.squircle-prose { font-size: 15px; line-height: 1.65; color: var(--body); }
-.squircle-prose > * + * { margin-top: 0.5em; }
-.squircle-prose h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); line-height: 1.2; }
-.squircle-prose h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); line-height: 1.25; }
-.squircle-prose h3 { font-size: 16px; font-weight: 600; color: var(--ink); }
-.squircle-prose ul { list-style: disc; padding-left: 1.25em; }
-.squircle-prose ol { list-style: decimal; padding-left: 1.25em; }
-.squircle-prose a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
-.squircle-prose code { font-size: 0.95em; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+.squircle-prose {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--body);
+}
+.squircle-prose > * + * {
+  margin-top: 0.5em;
+}
+.squircle-prose h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.squircle-prose h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.squircle-prose h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.squircle-prose ul {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+.squircle-prose ol {
+  list-style: decimal;
+  padding-left: 1.25em;
+}
+.squircle-prose a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.squircle-prose code {
+  font-size: 0.95em;
+  background: var(--hover);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
 /* Notes: medium is the base weight, and everything builds up from it. */
 .squircle-prose {
   font-weight: 500;
@@ -270,19 +366,140 @@
   color: var(--faint);
   text-decoration: line-through;
 }
-.squircle-prose .is-empty::before { content: attr(data-placeholder); color: var(--ghost); float: left; height: 0; pointer-events: none; }
+.squircle-prose .is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--ghost);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
 
 /* Canvas block: let Excalidraw sit flat on the page. */
-.squircle-canvas .excalidraw { --color-surface-lowest: transparent; }
-.squircle-canvas .excalidraw .Island { box-shadow: none !important; }
+/* Canvas: Excalidraw dressed as Squircle (our type, accent, surfaces, radii). */
+.squircle-canvas .excalidraw {
+  --ui-font: var(--font-geist-sans), system-ui, sans-serif;
+  --color-primary: var(--accent);
+  --color-primary-darker: color-mix(in oklab, var(--accent) 86%, black);
+  --color-primary-darkest: color-mix(in oklab, var(--accent) 72%, black);
+  --color-primary-hover: color-mix(in oklab, var(--accent) 90%, black);
+  --color-primary-light: var(--accent-soft);
+  --color-primary-light-darker: var(--accent-soft-hover);
+  --island-bg-color: var(--float);
+  --default-bg-color: var(--float);
+  --button-hover-bg: var(--hover);
+  --color-surface-lowest: transparent;
+  --color-surface-low: var(--hover-soft);
+  --border-radius-md: 8px;
+  --border-radius-lg: 12px;
+  --shadow-island: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px rgb(0 0 0 / 0.07);
+  /* The selected tool: our soft accent instead of Excalidraw's lavender. */
+  --color-surface-primary-container: var(--accent-soft);
+  --color-on-primary-container: var(--accent-ink);
+}
+.squircle-canvas .excalidraw .Island {
+  box-shadow: var(--shadow-island) !important;
+}
+.squircle-canvas .excalidraw .ToolIcon__icon,
+.squircle-canvas .excalidraw .dropdown-menu-button {
+  border-radius: 8px;
+}
+/* No Excalidraw library, help, welcome screen or socials inside Squircle. */
+.squircle-canvas .excalidraw .help-icon,
+.squircle-canvas .excalidraw .sidebar-trigger,
+.squircle-canvas .excalidraw .default-sidebar-trigger,
+.squircle-canvas .excalidraw .welcome-screen-center,
+.squircle-canvas .excalidraw .welcome-screen-decor {
+  display: none !important;
+}
+/* On the page the canvas is quieter: no main menu (it's in full screen). */
+.squircle-canvas--inline .excalidraw .main-menu-trigger {
+  display: none !important;
+}
+/* Until you click in, the canvas is a picture: its tools stay out of the way. */
+.squircle-canvas
+  .excalidraw
+  :is(.layer-ui__wrapper, .App-top-bar, .App-bottom-bar) {
+  transition: opacity 0.2s ease;
+}
+.squircle-canvas[data-editing="false"]
+  .excalidraw
+  :is(.layer-ui__wrapper, .App-top-bar, .App-bottom-bar) {
+  opacity: 0;
+  pointer-events: none;
+}
 
 /* In-app "Reduce motion" setting. */
-.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Workspace-level chrome (sidebar) keeps the workspace accent even while a project re-themes the page. */
-.workspace-accent { --accent: #e8692a; --accent-soft: #fcebdf; --accent-soft-hover: #f9dcc8; --accent-ink: #a4470d; }
-.dark .workspace-accent { --accent: #f07a3e; --accent-soft: #3a2416; --accent-soft-hover: #4a2d1a; --accent-ink: #f5a274; }
+.workspace-accent {
+  --accent: #e8692a;
+  --accent-soft: #fcebdf;
+  --accent-soft-hover: #f9dcc8;
+  --accent-ink: #a4470d;
+}
+.dark .workspace-accent {
+  --accent: #f07a3e;
+  --accent-soft: #3a2416;
+  --accent-soft-hover: #4a2d1a;
+  --accent-ink: #f5a274;
+}
+
+.note-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  background: var(--float);
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  box-shadow: 0 5px 20px rgb(0 0 0 / 0.08);
+  animation: menu-in 140ms var(--ease-out) both;
+}
+
+.note-toolbar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--muted);
+  background: transparent;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.note-toolbar-button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.note-toolbar-button.is-active {
+  background: var(--selected);
+  color: var(--accent-ink);
+}
+
+.note-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--rule);
+  margin: 0 3px;
+}

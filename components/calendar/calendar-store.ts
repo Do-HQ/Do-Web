@@ -36,7 +36,6 @@ type CalendarUi = {
   onlyMine: boolean;
   weekends: boolean;
   weekNumbers: boolean;
-  fullDay: boolean;
   panel: boolean;
   query: string;
   setView: (v: CalView) => void;
@@ -44,7 +43,7 @@ type CalendarUi = {
   toggleProject: (id: string) => void;
   soloProject: (id: string, all: string[]) => void;
   showAllProjects: () => void;
-  set: (patch: Partial<Pick<CalendarUi, "showTasks" | "showMeetings" | "showRuns" | "onlyMine" | "weekends" | "weekNumbers" | "fullDay" | "panel" | "query">>) => void;
+  set: (patch: Partial<Pick<CalendarUi, "showTasks" | "showMeetings" | "showRuns" | "onlyMine" | "weekends" | "weekNumbers" | "panel" | "query">>) => void;
 };
 
 export const useCalendarUi = create<CalendarUi>()((set) => ({
@@ -58,7 +57,6 @@ export const useCalendarUi = create<CalendarUi>()((set) => ({
   onlyMine: false,
   weekends: true,
   weekNumbers: false,
-  fullDay: false,
   panel: true,
   query: "",
   setView: (view) => set({ view, dir: 0 }),

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/integrations/brand-logos";
 import { useProjectTasks } from "@/hooks/api/use-tasks";
 import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -134,7 +135,7 @@ export function ChartBlock({ block }: { block: Block }) {
 function SourceIcon({ source, size = 12 }: { source: Source; size?: number }) {
   if (source === "csv") return <FileCsv size={size} />;
   if (source === "table") return <Table size={size} />;
-  if (source === "sheet") return <Table size={size} />;
+  if (source === "sheet") return <BrandLogo brand="googleSheets" size={size} />;
   return <Database size={size} />;
 }
 
@@ -425,7 +426,7 @@ function SheetSource({ sheet, onChange }: { sheet: ChartConfig["sheet"]; onChang
             toast.info("Synced from Google Sheets (sample data until it's connected)");
           }}
         >
-          <ArrowCounterClockwise size={14} />
+          {sheet ? <ArrowCounterClockwise size={14} /> : <BrandLogo brand="googleSheets" size={14} />}
           {sheet ? "Sync now" : "Connect sheet"}
         </Button>
         {sheet && <span className="text-[12px] text-faint">Last synced {sheet.synced}</span>}

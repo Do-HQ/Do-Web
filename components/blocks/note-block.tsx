@@ -22,17 +22,21 @@ export function NoteBlock({ block }: { block: Block }) {
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === "heading" ? "Heading" : "Write something, or press / for blocks…"),
+        placeholder: ({ node }) =>
+          node.type.name === "heading"
+            ? "Heading"
+            : "Write something, or press / for blocks…",
       }),
     ],
-    content: typeof block.props?.html === "string" ? block.props.html : "<p></p>",
+    content:
+      typeof block.props?.html === "string" ? block.props.html : "<p></p>",
     editorProps: { attributes: { class: "squircle-prose outline-none" } },
     onUpdate: ({ editor: e }) => setProps(block.id, { html: e.getHTML() }),
   });
   return (
     <>
       {editor && <NoteToolbar editor={editor} />}
-      <EditorContent editor={editor} className="max-w-[680px]" />
+      <EditorContent editor={editor} className="max-w-full" />
     </>
   );
 }

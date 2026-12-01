@@ -104,7 +104,6 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
         <h3 className={label}>Layout</h3>
         <Toggle label="Weekends" checked={ui.weekends} onChange={(v) => ui.set({ weekends: v })} />
         <Toggle label="Week numbers" checked={ui.weekNumbers} onChange={(v) => ui.set({ weekNumbers: v })} />
-        <Toggle label="Full day" hint="0:00 to 24:00" checked={ui.fullDay} onChange={(v) => ui.set({ fullDay: v })} />
       </section>
 
       <p className="px-2 text-[11px] leading-relaxed text-faint">

@@ -20,6 +20,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { useAddUploaded, useFiles, useRemoveFile } from "@/hooks/api/use-files";
 import { useConnected } from "@/hooks/api/use-integrations";
 import { DrivePicker } from "@/components/integrations/drive-picker";
+import { BrandLogo } from "@/components/integrations/brand-logos";
 import { fileService, fileUrl, type ApiFile } from "@/services";
 import type { Block } from "@/lib/types";
 import { rise, springSoft } from "@/lib/motion";
@@ -201,7 +202,8 @@ export function FilesBlock({ block }: { block: Block }) {
       </div>
       {drive && /^[0-9a-fA-F-]{36}$/.test(block.id) && (
         <div className="mt-2 flex">
-          <Button variant="ghost" size="sm" onClick={() => setPicking(true)}>
+          <Button variant="ghost" size="sm" className="gap-2" onClick={() => setPicking(true)}>
+            <BrandLogo brand="googleDrive" size={14} />
             Add from Google Drive
           </Button>
           <DrivePicker open={picking} onOpenChange={setPicking} blockId={block.id} onAdded={added} />

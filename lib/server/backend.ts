@@ -28,6 +28,8 @@ type Options = {
   workspace?: string | null;
   /** For sign-in rate limits: the browser's address and user agent. */
   client?: { ip?: string; userAgent?: string };
+  /** A connected agent's own key (for the agent API). */
+  agentKey?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
 };
@@ -62,6 +64,7 @@ export function backendURL(path: string): string {
 /** Raw call, for the proxy route: returns the Go response as is. */
 export async function backendFetch(path: string, opts: Options = {}): Promise<Response> {
   const headers = backendHeaders(opts.session, opts.client, opts.workspace);
+  if (opts.agentKey) headers["X-Squircle-Agent-Key"] = opts.agentKey;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   const timeout = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
   return fetch(backendURL(path), {

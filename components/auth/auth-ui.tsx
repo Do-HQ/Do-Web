@@ -4,7 +4,7 @@ import { type } from "@/components/ui/page";
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, type HTMLMotionProps } from "motion/react";
-import { GoogleLogo } from "@/components/ui/icons";
+import { BrandLogo } from "@/components/integrations/brand-logos";
 import { Button } from "@/components/ui/button";
 import { rise, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -67,7 +67,7 @@ function Dots() {
 export function GoogleButton({ onClick, pending, label = "Continue with Google" }: { onClick: () => void; pending?: boolean; label?: string }) {
   return (
     <Button type="button" variant="soft" size="lg" onClick={onClick} disabled={pending} className="h-10 w-full gap-2">
-      <GoogleLogo size={16} />
+      <BrandLogo brand="google" size={16} />
       {pending ? "Connecting…" : label}
     </Button>
   );

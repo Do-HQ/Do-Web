@@ -24,7 +24,31 @@ export type ApiReminderPrefs = { off?: boolean; daysBefore?: number };
 export type ApiPrefs = { timezone?: string; workStart?: string; workEnd?: string; workdays?: string[]; reduceMotion?: boolean; email?: ApiEmailPrefs; reminders?: ApiReminderPrefs; nonAi?: boolean };
 /** You, with what only you see. */
 export type ApiProfile = ApiUser & { title: string; avatar: string; prefs: ApiPrefs };
-export type ApiAgentWork = { taskId: string; projectId: string; title: string; project: string; state: "live" | "waiting" | "queued" | "done" | "failed"; when: string };
+export type ApiAgentWork = {
+  taskId: string;
+  projectId: string;
+  title: string;
+  project: string;
+  state: "live" | "waiting" | "queued" | "done" | "failed";
+  when: string;
+  /** A link a connected agent gave with a report (no task). */
+  url?: string;
+};
+/** Where a connected agent runs. */
+export type AgentPlatform = "n8n" | "zapier" | "make" | "langgraph" | "crewai" | "openai" | "claude" | "relevance" | "custom";
+/** A connected agent's setup. The key is only present right after connecting or making a new one. */
+export type ApiConnection = { agent: ApiAgent; key?: string; webhookUrl: string; webhookSecret: string; apiBase: string };
+export type ApiDelivery = {
+  id: string;
+  event: string;
+  status: "queued" | "sent" | "failed";
+  attempts: number;
+  responseCode: number | null;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  nextAt: string;
+};
 export type ApiAgentActivity = ApiAgent & {
   now: string;
   working: boolean;
@@ -68,6 +92,13 @@ export type ApiAgent = {
   icon: string;
   /** Standing notes on how it works, added to every prompt. */
   instructions: string;
+  /** "squircle" runs here; "external" is a connected agent that runs elsewhere. */
+  kind?: "squircle" | "external";
+  platform?: AgentPlatform | "";
+  /** Whether work is sent to it by webhook (agents that only report have none). */
+  hasWebhook?: boolean;
+  keyPrefix?: string;
+  lastSeenAt?: string | null;
 };
 export type AgentPatch = Partial<Pick<ApiAgent, "name" | "job" | "approval" | "paused" | "color" | "icon" | "instructions">>;
 

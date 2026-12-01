@@ -34,6 +34,9 @@ import {
   type ApiKnowledge,
   type ApiKnowledgeItem,
   type ApiAgentActivity,
+  type AgentPlatform,
+  type ApiConnection,
+  type ApiDelivery,
   type ApiNewTask,
   type ApiOutput,
 } from "@/lib/api/types";
@@ -67,6 +70,15 @@ export const agentService = {
     request<void>(`agents/${e(id)}/permissions`, { method: "PUT", body: { action, level } }),
   pauseAll: (paused: boolean) => request<void>("agents/pause", { method: "POST", body: { paused } }),
   setRules: (rules: string[]) => request<{ rules: string[] }>("agents/rules", { method: "PUT", body: { rules } }),
+  /** Connect an agent that runs elsewhere. The answer has its key, shown once. */
+  connect: (a: { name: string; job: string; platform: AgentPlatform; webhookUrl?: string; color?: string; icon?: string }) =>
+    request<ApiConnection>("agents/connect", { method: "POST", body: a }),
+  connection: (id: string) => request<ApiConnection>(`agents/${e(id)}/connection`),
+  updateConnection: (id: string, patch: { webhookUrl?: string; platform?: AgentPlatform }) =>
+    request<ApiConnection>(`agents/${e(id)}/connection`, { method: "PATCH", body: patch }),
+  rotateKey: (id: string, secret = false) => request<ApiConnection>(`agents/${e(id)}/rotate`, { method: "POST", body: { secret } }),
+  testWebhook: (id: string) => request<{ ok: boolean; status: number; ms: number; error?: string }>(`agents/${e(id)}/test`, { method: "POST", body: {} }),
+  deliveries: (id: string) => request<{ deliveries: ApiDelivery[] }>(`agents/${e(id)}/deliveries`).then((r) => r.deliveries),
 };
 
 /** What agents know about the organization. */

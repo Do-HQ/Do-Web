@@ -7,9 +7,23 @@ import type { CalendarData } from "@/lib/calendar-data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { addDays, differenceInCalendarDays, format, isToday, isWithinInterval, parseISO, startOfDay } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  isToday,
+  isWithinInterval,
+  parseISO,
+  startOfDay,
+} from "date-fns";
 import { toast } from "sonner";
-import { Funnel, Plus, SidebarSimple, CaretLeft, CaretRight } from "@/components/ui/icons";
+import {
+  Funnel,
+  Plus,
+  SidebarSimple,
+  CaretLeft,
+  CaretRight,
+} from "@/components/ui/icons";
 import {
   dayKey,
   fromDayKey,
@@ -25,10 +39,22 @@ import { useIsPhone } from "@/hooks/use-media";
 import { PageBar, type } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Modal, Sheet } from "@/components/ui/dialog";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
 import { springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { daysOf, filterItems, rangeLabel, rangeOf, step, useCalendarUi, type CalView } from "./calendar-store";
+import {
+  daysOf,
+  filterItems,
+  rangeLabel,
+  rangeOf,
+  step,
+  useCalendarUi,
+  type CalView,
+} from "./calendar-store";
 import { DragLayer, type DropFn } from "./drag";
 import { MonthGrid } from "./month-grid";
 import { TimeGrid } from "./time-grid";
@@ -56,17 +82,32 @@ export function CalendarView() {
   const view: CalView = ui.view ?? (phone ? "agenda" : "month");
 
   const todayKey = format(new Date(), "yyyy-MM-dd");
-  const cursor = useMemo(() => ui.cursor ?? parseISO(todayKey), [ui.cursor, todayKey]);
+  const cursor = useMemo(
+    () => ui.cursor ?? parseISO(todayKey),
+    [ui.cursor, todayKey],
+  );
 
   const items = useMemo(
     () => filterItems(all, ui),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the filter fields matter
-    [all, ui.hidden, ui.showTasks, ui.showMeetings, ui.showRuns, ui.onlyMine, ui.query],
+    [
+      all,
+      ui.hidden,
+      ui.showTasks,
+      ui.showMeetings,
+      ui.showRuns,
+      ui.onlyMine,
+      ui.query,
+    ],
   );
   const range = rangeOf(view, cursor, ui.weekends);
   const inRange = items.filter((i) => isWithinInterval(i.date, range));
-  const hiddenByFilters = all.filter((i) => isWithinInterval(i.date, range)).length - inRange.length;
-  const days = useMemo(() => daysOf(view, cursor, ui.weekends), [view, cursor, ui.weekends]);
+  const hiddenByFilters =
+    all.filter((i) => isWithinInterval(i.date, range)).length - inRange.length;
+  const days = useMemo(
+    () => daysOf(view, cursor, ui.weekends),
+    [view, cursor, ui.weekends],
+  );
   const rangeKey = `${view}-${dayKey(range.start)}`;
 
   const [sel, setSel] = useState<Selected | null>(null);
@@ -78,8 +119,14 @@ export function CalendarView() {
   const dismissedAt = useRef(0);
   useEffect(() => {
     const mark = (e: PointerEvent) => {
-      const inside = (e.target as Element | null)?.closest?.("[data-radix-popper-content-wrapper]");
-      if (!inside && document.querySelector("[data-radix-popper-content-wrapper]")) dismissedAt.current = Date.now();
+      const inside = (e.target as Element | null)?.closest?.(
+        "[data-radix-popper-content-wrapper]",
+      );
+      if (
+        !inside &&
+        document.querySelector("[data-radix-popper-content-wrapper]")
+      )
+        dismissedAt.current = Date.now();
     };
     window.addEventListener("pointerdown", mark, true);
     return () => window.removeEventListener("pointerdown", mark, true);
@@ -112,11 +159,22 @@ export function CalendarView() {
     let start = startMin;
     if (start === undefined) {
       const now = new Date();
-      start = isToday(day) ? Math.min(20 * 60, (now.getHours() + 1) * 60) : 9 * 60;
+      start = isToday(day)
+        ? Math.min(20 * 60, (now.getHours() + 1) * 60)
+        : 9 * 60;
     }
-    const shown = Object.keys(ui.hidden).length ? items.find((i) => i.projectId)?.projectId : undefined;
+    const shown = Object.keys(ui.hidden).length
+      ? items.find((i) => i.projectId)?.projectId
+      : undefined;
     setSel(null);
-    setDraft({ title: "", date: dayKey(day), start: toHHMM(start), end: toHHMM(Math.min(24 * 60 - 15, start + 60)), projectId: shown, guests: [] });
+    setDraft({
+      title: "",
+      date: dayKey(day),
+      start: toHHMM(start),
+      end: toHHMM(Math.min(24 * 60 - 15, start + 60)),
+      projectId: shown,
+      guests: [],
+    });
   };
 
   const drop: DropFn = (item, t) => {
@@ -135,9 +193,21 @@ export function CalendarView() {
           },
         );
       // Move it on the calendar at once; the save follows.
-      qc.setQueryData<CalendarData>(qk.calendar, (old) => old && { ...old, tasks: old.tasks.map((t) => (t.id === item.task.id ? { ...t, due: t.due && dayKey(day) } : t)) });
+      qc.setQueryData<CalendarData>(
+        qk.calendar,
+        (old) =>
+          old && {
+            ...old,
+            tasks: old.tasks.map((t) =>
+              t.id === item.task.id ? { ...t, due: t.due && dayKey(day) } : t,
+            ),
+          },
+      );
       void save(day);
-      toast.success(`${item.task.key} is now due ${format(day, "EEE, MMM d")}`, { action: { label: "Undo", onClick: () => void save(prev) } });
+      toast.success(
+        `${item.task.key} is now due ${format(day, "EEE, MMM d")}`,
+        { action: { label: "Undo", onClick: () => void save(prev) } },
+      );
       return;
     }
     if (item.kind !== "event") return;
@@ -146,11 +216,25 @@ export function CalendarView() {
     const dur = item.endMin - item.startMin;
     const start = t.minutes ?? item.startMin;
     // Moving one repeat moves the series by the same number of days.
-    const date = e.repeat ? dayKey(addDays(parseISO(e.date), differenceInCalendarDays(day, item.date))) : t.day;
-    useEvents.getState().updateEvent(e.id, { date, start: toHHMM(start), end: toHHMM(Math.min(24 * 60 - 1, start + dur)) });
-    toast.success(`Moved “${e.title}” to ${format(day, "EEE, MMM d")}${t.minutes !== undefined ? ` at ${timeLabel(start)}` : ""}`, {
-      action: { label: "Undo", onClick: () => useEvents.getState().updateEvent(e.id, prev) },
+    const date = e.repeat
+      ? dayKey(
+          addDays(parseISO(e.date), differenceInCalendarDays(day, item.date)),
+        )
+      : t.day;
+    useEvents.getState().updateEvent(e.id, {
+      date,
+      start: toHHMM(start),
+      end: toHHMM(Math.min(24 * 60 - 1, start + dur)),
     });
+    toast.success(
+      `Moved “${e.title}” to ${format(day, "EEE, MMM d")}${t.minutes !== undefined ? ` at ${timeLabel(start)}` : ""}`,
+      {
+        action: {
+          label: "Undo",
+          onClick: () => useEvents.getState().updateEvent(e.id, prev),
+        },
+      },
+    );
   };
 
   const edit = (i: EventItem) => {
@@ -162,9 +246,14 @@ export function CalendarView() {
   // Keyboard: T today, ← → move, M W D A switch view, N new event.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || draft || sel || filtersOpen) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || draft || sel || filtersOpen)
+        return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (
+        t &&
+        (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+      )
+        return;
       if (document.querySelector("[role=dialog],[role=menu]")) return;
       const k = e.key.toLowerCase();
       if (k === "arrowleft") go(-1);
@@ -186,10 +275,27 @@ export function CalendarView() {
   const meetings = inRange.filter((i) => i.kind === "event").length;
   const tasks = inRange.filter((i) => i.kind === "task").length;
   const runs = inRange.filter((i) => i.kind === "run").length;
-  const activeFilters = Object.keys(ui.hidden).length + (ui.onlyMine ? 1 : 0) + (ui.query ? 1 : 0) + [ui.showTasks, ui.showMeetings, ui.showRuns].filter((v) => !v).length;
-  const anchorRef = useMemo(() => ({ current: shownSel?.anchor ?? null }), [shownSel]);
+  const activeFilters =
+    Object.keys(ui.hidden).length +
+    (ui.onlyMine ? 1 : 0) +
+    (ui.query ? 1 : 0) +
+    [ui.showTasks, ui.showMeetings, ui.showRuns].filter((v) => !v).length;
+  const anchorRef = useMemo(
+    () => ({ current: shownSel?.anchor ?? null }),
+    [shownSel],
+  );
 
-  const panel = <SidePanel cursor={cursor} view={view} items={all} visible={items} onPick={view === "month" ? pickDay : (d) => ui.setCursor(d, d > cursor ? 1 : -1)} />;
+  const panel = (
+    <SidePanel
+      cursor={cursor}
+      view={view}
+      items={all}
+      visible={items}
+      onPick={
+        view === "month" ? pickDay : (d) => ui.setCursor(d, d > cursor ? 1 : -1)
+      }
+    />
+  );
 
   return (
     <>
@@ -207,7 +313,9 @@ export function CalendarView() {
           className="hidden shrink-0 overflow-hidden lg:block"
           inert={!ui.panel}
         >
-          <div className="h-full w-[272px] overflow-y-auto overscroll-contain pb-10 pl-5 pr-3 pt-3">{panel}</div>
+          <div className="h-full w-[272px] overflow-y-auto overscroll-contain pb-10 pl-5 pr-3 pt-3">
+            {panel}
+          </div>
         </motion.aside>
 
         <div className="flex min-w-0 flex-1 flex-col px-4 sm:px-6 lg:pl-4">
@@ -225,11 +333,25 @@ export function CalendarView() {
                 <SidebarSimple size={16} />
               </Button>
               <div className="min-w-0 flex-1">
-                <motion.h2 key={label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={springSoft} className={cn(type.detail, "truncate tabular-nums")}>
+                <motion.h2
+                  key={label}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={springSoft}
+                  className={cn(type.detail, "truncate tabular-nums")}
+                >
                   {label}
                 </motion.h2>
                 <p className="truncate text-[12px] text-faint">
-                  {inRange.length === 0 ? "Nothing scheduled" : [tasks && plural(tasks, "task"), meetings && plural(meetings, "meeting"), runs && plural(runs, "agent run")].filter(Boolean).join(" · ")}
+                  {inRange.length === 0
+                    ? "Nothing scheduled"
+                    : [
+                        tasks && plural(tasks, "task"),
+                        meetings && plural(meetings, "meeting"),
+                        runs && plural(runs, "agent run"),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                   {hiddenByFilters > 0 && (
                     <>
                       {" · "}
@@ -237,7 +359,13 @@ export function CalendarView() {
                         type="button"
                         onClick={() => {
                           ui.showAllProjects();
-                          ui.set({ onlyMine: false, query: "", showTasks: true, showMeetings: true, showRuns: true });
+                          ui.set({
+                            onlyMine: false,
+                            query: "",
+                            showTasks: true,
+                            showMeetings: true,
+                            showRuns: true,
+                          });
                         }}
                         className="text-muted underline-offset-2 hover:text-ink hover:underline"
                       >
@@ -247,14 +375,33 @@ export function CalendarView() {
                   )}
                 </p>
               </div>
-              <Button variant="soft" size="sm" onClick={goToday} title="Today (T)">
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={goToday}
+                title="Today (T)"
+              >
                 Today
               </Button>
               <span className="flex">
-                <Button variant="ghost" size="icon" aria-label="Previous" title="Previous (←)" onClick={() => go(-1)} className="size-7">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Previous"
+                  title="Previous (←)"
+                  onClick={() => go(-1)}
+                  className="size-7"
+                >
                   <CaretLeft size={14} />
                 </Button>
-                <Button variant="ghost" size="icon" aria-label="Next" title="Next (→)" onClick={() => go(1)} className="size-7">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Next"
+                  title="Next (→)"
+                  onClick={() => go(1)}
+                  className="size-7"
+                >
                   <CaretRight size={14} />
                 </Button>
               </span>
@@ -262,12 +409,28 @@ export function CalendarView() {
 
             <div className="flex items-center gap-2">
               <ViewSwitch value={view} onChange={ui.setView} />
-              <Button variant="ghost" size="sm" onClick={() => setFiltersOpen(true)} className="relative lg:hidden" aria-label="Filters">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFiltersOpen(true)}
+                className="relative lg:hidden"
+                aria-label="Filters"
+              >
                 <Funnel size={14} />
                 <span className="hidden sm:inline">Filters</span>
-                {activeFilters > 0 && <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 text-[10px] font-semibold tabular-nums text-accent-ink">{activeFilters}</span>}
+                {activeFilters > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 text-[10px] font-semibold tabular-nums text-accent-ink">
+                    {activeFilters}
+                  </span>
+                )}
               </Button>
-              <Button variant="accent" size="sm" onClick={() => create(cursor, undefined, true)} title="New event (N)" aria-label="New event">
+              <Button
+                variant="accent"
+                size="sm"
+                onClick={() => create(cursor, undefined, true)}
+                title="New event (N)"
+                aria-label="New event"
+              >
                 <Plus size={13} />
                 <span className="hidden sm:inline">New event</span>
               </Button>
@@ -275,7 +438,13 @@ export function CalendarView() {
           </div>
 
           {/* Views. Enter-only animation: an exit here can stall when the phone default flips the view during hydration. */}
-          <motion.div key={view} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="flex min-h-0 flex-1 flex-col">
+          <motion.div
+            key={view}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {view === "month" && (
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4">
                 <MonthGrid
@@ -301,16 +470,29 @@ export function CalendarView() {
                   onCreate={create}
                   onPickDay={view === "week" ? openDay : undefined}
                   onDrop={drop}
-                  fullDay={ui.fullDay}
                   rangeKey={rangeKey}
                   dir={ui.dir}
                 />
-                {view === "day" && <DayRail day={cursor} items={inRange} onOpen={open} className="hidden w-[248px] shrink-0 xl:flex" />}
+                {view === "day" && (
+                  <DayRail
+                    day={cursor}
+                    items={inRange}
+                    onOpen={open}
+                    className="hidden w-[248px] shrink-0 xl:flex"
+                  />
+                )}
               </div>
             )}
             {view === "agenda" && (
               <div className="min-h-0 flex-1 pb-20 md:overflow-y-auto md:overscroll-contain">
-                <Agenda from={cursor} items={items} onOpen={open} onCreate={(d) => create(d)} rangeKey={rangeKey} dir={ui.dir} />
+                <Agenda
+                  from={cursor}
+                  items={items}
+                  onOpen={open}
+                  onCreate={(d) => create(d)}
+                  rangeKey={rangeKey}
+                  dir={ui.dir}
+                />
               </div>
             )}
           </motion.div>
@@ -320,15 +502,41 @@ export function CalendarView() {
       {/* Event / run details: a popover beside the item on desktop, a sheet on phones. */}
       {!phone && (
         <Popover open={!!sel} onOpenChange={(v) => !v && setSel(null)}>
-          <PopoverAnchor virtualRef={anchorRef as React.RefObject<HTMLElement>} />
-          <PopoverContent side="right" align="start" sideOffset={8} collisionPadding={16} className="w-[320px] p-0">
-            {shownSel && <EventDetails item={shownSel.item} onEdit={edit} onClose={() => setSel(null)} />}
+          <PopoverAnchor
+            virtualRef={anchorRef as React.RefObject<HTMLElement>}
+          />
+          <PopoverContent
+            side="right"
+            align="start"
+            sideOffset={8}
+            collisionPadding={16}
+            className="w-[320px] p-0"
+          >
+            {shownSel && (
+              <EventDetails
+                item={shownSel.item}
+                onEdit={edit}
+                onClose={() => setSel(null)}
+              />
+            )}
           </PopoverContent>
         </Popover>
       )}
       {phone && (
-        <Modal open={!!sel} onOpenChange={(v) => !v && setSel(null)} title={shownSel?.item.title ?? "Event"} hideTitle>
-          {shownSel && <EventDetails item={shownSel.item} onEdit={edit} onClose={() => setSel(null)} inSheet />}
+        <Modal
+          open={!!sel}
+          onOpenChange={(v) => !v && setSel(null)}
+          title={shownSel?.item.title ?? "Event"}
+          hideTitle
+        >
+          {shownSel && (
+            <EventDetails
+              item={shownSel.item}
+              onEdit={edit}
+              onClose={() => setSel(null)}
+              inSheet
+            />
+          )}
         </Modal>
       )}
 
@@ -345,9 +553,19 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
-function ViewSwitch({ value, onChange }: { value: CalView; onChange: (v: CalView) => void }) {
+function ViewSwitch({
+  value,
+  onChange,
+}: {
+  value: CalView;
+  onChange: (v: CalView) => void;
+}) {
   return (
-    <div role="radiogroup" aria-label="Calendar view" className="flex flex-1 rounded-[8px] bg-hover-soft p-0.5 sm:flex-none">
+    <div
+      role="radiogroup"
+      aria-label="Calendar view"
+      className="flex flex-1 rounded-[8px] bg-hover-soft p-0.5 sm:flex-none"
+    >
       {VIEWS.map((o) => {
         const on = o.value === value;
         return (
@@ -358,9 +576,18 @@ function ViewSwitch({ value, onChange }: { value: CalView; onChange: (v: CalView
             aria-checked={on}
             title={`${o.label} (${o.key})`}
             onClick={() => onChange(o.value)}
-            className={cn("relative h-7 flex-1 rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:flex-none", on ? "text-ink" : "text-muted hover:text-ink-2")}
+            className={cn(
+              "relative h-7 flex-1 rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:flex-none",
+              on ? "text-ink" : "text-muted hover:text-ink-2",
+            )}
           >
-            {on && <motion.span layoutId="calendar-view-pill" transition={springSoft} className="absolute inset-0 rounded-[6px] bg-bg" />}
+            {on && (
+              <motion.span
+                layoutId="calendar-view-pill"
+                transition={springSoft}
+                className="absolute inset-0 rounded-[6px] bg-bg"
+              />
+            )}
             <span className="relative">{o.label}</span>
           </button>
         );
@@ -368,4 +595,3 @@ function ViewSwitch({ value, onChange }: { value: CalView; onChange: (v: CalView
     </div>
   );
 }
-

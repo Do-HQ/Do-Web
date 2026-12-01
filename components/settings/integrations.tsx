@@ -302,7 +302,8 @@ function ToolSheet({
                     </Button>
                   </>
                 ) : (
-                  <Button variant="accent" size="lg" onClick={() => connect.mutate(provider)} disabled={connect.isPending}>
+                  <Button variant="accent" size="lg" className="gap-2" onClick={() => connect.mutate(provider)} disabled={connect.isPending}>
+                    {"brand" in t.mark && <BrandLogo brand={t.mark.brand} size={15} />}
                     {connect.isPending ? "Opening…" : `Continue to ${t.provider}`}
                   </Button>
                 )}

@@ -3,14 +3,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { format, isToday, isWeekend } from "date-fns";
-import { dayKey, isTimed, timeLabel, type CalItem, type TimedItem } from "@/lib/calendar-data";
+import {
+  dayKey,
+  isTimed,
+  timeLabel,
+  type CalItem,
+  type TimedItem,
+} from "@/lib/calendar-data";
 import { CaretDown, MapPin, VideoCamera } from "@/components/ui/icons";
 import { AgentMark } from "@/components/ui/identity";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { springSoft } from "@/lib/motion";
 import { useIsPhone } from "@/hooks/use-media";
 import { cn } from "@/lib/utils";
-import { dragJustEnded, dragSource, landKey, useDrag, type DropFn } from "./drag";
+import {
+  dragJustEnded,
+  dragSource,
+  landKey,
+  useDrag,
+  type DropFn,
+} from "./drag";
 import { ItemChip, tint, type OpenFn } from "./item-chip";
 import { DayList } from "./month-grid";
 import { useNow } from "./use-now";
@@ -22,17 +34,24 @@ type Props = {
   onCreate: (day: Date, startMin?: number) => void;
   onPickDay?: (day: Date) => void;
   onDrop?: DropFn;
-  fullDay: boolean;
   /** Changes when the range changes; drives the slide. */
   rangeKey: string;
   dir: number;
 };
 
-type Placed = { item: TimedItem; col: number; cols: number; top: number; bottom: number };
+type Placed = {
+  item: TimedItem;
+  col: number;
+  cols: number;
+  top: number;
+  bottom: number;
+};
 
 /** Side-by-side columns for overlapping items; clusters that don't overlap get the full width. */
 function layoutDay(list: TimedItem[], start: number, end: number): Placed[] {
-  const sorted = [...list].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+  const sorted = [...list].sort(
+    (a, b) => a.startMin - b.startMin || b.endMin - a.endMin,
+  );
   const out: Placed[] = [];
   let cluster: Placed[] = [];
   let colEnds: number[] = [];
@@ -59,15 +78,27 @@ function layoutDay(list: TimedItem[], start: number, end: number): Placed[] {
   return out;
 }
 
-export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, fullDay, rangeKey, dir }: Props) {
+export function TimeGrid({
+  days,
+  items,
+  onOpen,
+  onCreate,
+  onPickDay,
+  onDrop,
+  rangeKey,
+  dir,
+}: Props) {
   const phone = useIsPhone();
   const hourH = phone ? 44 : 48;
-  const start = fullDay ? 0 : 7 * 60;
-  const end = fullDay ? 24 * 60 : 21 * 60;
-  const hours = (end - start) / 60;
+  // Always the whole day, so nothing early or late gets squeezed in.
+  const start = 0;
+  const end = 24 * 60;
+  const hours = 24;
   const gutter = phone ? 38 : 52;
   const single = days.length === 1;
-  const cols = { gridTemplateColumns: `${gutter}px repeat(${days.length}, minmax(0, 1fr))` };
+  const cols = {
+    gridTemplateColumns: `${gutter}px repeat(${days.length}, minmax(0, 1fr))`,
+  };
 
   const { allDay, timed } = useMemo(() => {
     const allDay = new Map<string, CalItem[]>();
@@ -75,7 +106,10 @@ export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, ful
     for (const d of days) {
       const k = dayKey(d);
       const list = items.filter((i) => dayKey(i.date) === k);
-      allDay.set(k, list.filter((i) => !isTimed(i)));
+      allDay.set(
+        k,
+        list.filter((i) => !isTimed(i)),
+      );
       timed.set(k, layoutDay(list.filter(isTimed), start, end));
     }
     return { allDay, timed };
@@ -85,26 +119,55 @@ export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, ful
   const [expanded, setExpanded] = useState(false);
   const cap = expanded ? Infinity : single ? 6 : 2;
 
-  // Open at the start of the working day.
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = scroller.current;
-    if (el) el.scrollTop = fullDay ? 7 * hourH - 8 : 0;
-  }, [fullDay, hourH]);
-
   const now = useNow();
   const nowDate = now ? new Date(now) : null;
   const nowMin = nowDate ? nowDate.getHours() * 60 + nowDate.getMinutes() : -1;
-  const showNow = nowDate !== null && days.some((d) => isToday(d)) && nowMin >= start && nowMin <= end;
+  const showNow =
+    nowDate !== null &&
+    days.some((d) => isToday(d)) &&
+    nowMin >= start &&
+    nowMin <= end;
   const nowTop = ((nowMin - start) / 60) * hourH;
 
-  const slide = { initial: { opacity: 0, x: dir * 32 }, animate: { opacity: 1, x: 0 }, transition: springSoft };
+  // Open where the day is happening: just before now on today, else at the
+  // first timed item, else at 8:00. Only when the range changes, not on every tick.
+  const scroller = useRef<HTMLDivElement>(null);
+  const hasToday = days.some((d) => isToday(d));
+  const first = Math.min(
+    ...[...timed.values()].flat().map((p) => p.top),
+    8 * 60,
+  );
+  const target = hasToday ? nowMin - 90 : first - 30;
+  const targetRef = useRef(target);
+  useEffect(() => {
+    targetRef.current = target;
+  });
+  const ready = !hasToday || nowMin >= 0;
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !ready) return;
+    el.scrollTop = Math.max(0, (targetRef.current / 60) * hourH);
+  }, [rangeKey, hourH, ready]);
+
+  const slide = {
+    initial: { opacity: 0, x: dir * 32 },
+    animate: { opacity: 1, x: 0 },
+    transition: springSoft,
+  };
 
   return (
-    <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+    <div
+      ref={scroller}
+      className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
+    >
       {/* Sticky header: day names and the all-day / tasks row. */}
       <div className="sticky top-0 z-20 bg-bg">
-        <motion.div key={`h-${rangeKey}`} {...slide} className="grid" style={cols}>
+        <motion.div
+          key={`h-${rangeKey}`}
+          {...slide}
+          className="grid"
+          style={cols}
+        >
           <span />
           {days.map((d) => {
             const today = isToday(d);
@@ -116,12 +179,23 @@ export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, ful
                 onClick={() => onPickDay?.(d)}
                 className={cn(
                   "flex min-w-0 items-baseline gap-1.5 px-2 pb-2 pt-1 text-left transition-colors enabled:hover:text-ink",
-                  single ? "flex-row" : "flex-col items-start gap-0 sm:flex-row sm:items-baseline sm:gap-1.5",
+                  single
+                    ? "flex-row"
+                    : "flex-col items-start gap-0 sm:flex-row sm:items-baseline sm:gap-1.5",
                 )}
               >
-                <span className={cn("text-[12px]", today ? "font-medium text-accent-ink" : "text-faint")}>
-                  <span className="sm:hidden">{format(d, single ? "EEEE" : "EEEEE")}</span>
-                  <span className="hidden sm:inline">{format(d, single ? "EEEE" : "EEE")}</span>
+                <span
+                  className={cn(
+                    "text-[12px]",
+                    today ? "font-medium text-accent-ink" : "text-faint",
+                  )}
+                >
+                  <span className="sm:hidden">
+                    {format(d, single ? "EEEE" : "EEEEE")}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {format(d, single ? "EEEE" : "EEE")}
+                  </span>
                 </span>
                 <span
                   className={cn(
@@ -136,7 +210,12 @@ export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, ful
           })}
         </motion.div>
 
-        <motion.div key={`a-${rangeKey}`} {...slide} className="grid border-y border-rule" style={cols}>
+        <motion.div
+          key={`a-${rangeKey}`}
+          {...slide}
+          className="grid border-y border-rule"
+          style={cols}
+        >
           <div className="flex flex-col items-end gap-0.5 pr-1.5 pt-1.5">
             <span className="text-[11px] text-faint">Tasks</span>
             {maxAllDay > cap || expanded ? (
@@ -146,28 +225,54 @@ export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, ful
                 onClick={() => setExpanded((v) => !v)}
                 className="inline-flex size-5 items-center justify-center rounded-[5px] text-faint transition-colors hover:bg-hover hover:text-ink"
               >
-                <CaretDown size={11} className={cn("transition-transform duration-200", expanded && "rotate-180")} />
+                <CaretDown
+                  size={11}
+                  className={cn(
+                    "transition-transform duration-200",
+                    expanded && "rotate-180",
+                  )}
+                />
               </button>
             ) : null}
           </div>
           {days.map((d) => (
-            <AllDayCell key={d.toISOString()} day={d} list={allDay.get(dayKey(d)) ?? []} cap={cap} onOpen={onOpen} onDrop={onDrop} onCreate={onCreate} />
+            <AllDayCell
+              key={d.toISOString()}
+              day={d}
+              list={allDay.get(dayKey(d)) ?? []}
+              cap={cap}
+              onOpen={onOpen}
+              onDrop={onDrop}
+              onCreate={onCreate}
+            />
           ))}
         </motion.div>
       </div>
 
-      <motion.div key={`b-${rangeKey}`} {...slide} className="relative grid" style={{ ...cols, height: hours * hourH }}>
+      <motion.div
+        key={`b-${rangeKey}`}
+        {...slide}
+        className="relative grid min-h-full"
+        style={{ ...cols, height: hours * hourH }}
+      >
         {/* Hour labels */}
         <div className="relative">
           {Array.from({ length: hours }, (_, h) =>
             h === 0 ? null : (
-              <span key={h} className="absolute right-1.5 -translate-y-1/2 text-[11px] tabular-nums text-faint" style={{ top: h * hourH }}>
+              <span
+                key={h}
+                className="absolute right-1.5 -translate-y-1/2 text-[11px] tabular-nums text-faint"
+                style={{ top: h * hourH }}
+              >
                 {timeLabel(start + h * 60)}
               </span>
             ),
           )}
           {showNow && (
-            <span className="absolute right-1 z-10 -translate-y-1/2 rounded-[4px] bg-bg px-0.5 text-[11px] font-semibold tabular-nums text-accent-ink" style={{ top: nowTop }}>
+            <span
+              className="absolute right-1 z-10 -translate-y-1/2 rounded-[4px] bg-bg px-0.5 text-[11px] font-semibold tabular-nums text-accent-ink"
+              style={{ top: nowTop }}
+            >
               {timeLabel(nowMin)}
             </span>
           )}
@@ -190,16 +295,37 @@ export function TimeGrid({ days, items, onOpen, onCreate, onPickDay, onDrop, ful
         ))}
 
         {showNow && (
-          <div aria-hidden className="pointer-events-none absolute right-0 z-[5] h-px bg-accent/40" style={{ top: nowTop, left: gutter }} />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute right-0 z-[5] h-px bg-accent/40"
+            style={{ top: nowTop, left: gutter }}
+          />
         )}
       </motion.div>
     </div>
   );
 }
 
-function AllDayCell({ day, list, cap, onOpen, onDrop, onCreate }: { day: Date; list: CalItem[]; cap: number; onOpen: OpenFn; onDrop?: DropFn; onCreate: (d: Date) => void }) {
+function AllDayCell({
+  day,
+  list,
+  cap,
+  onOpen,
+  onDrop,
+  onCreate,
+}: {
+  day: Date;
+  list: CalItem[];
+  cap: number;
+  onOpen: OpenFn;
+  onDrop?: DropFn;
+  onCreate: (d: Date) => void;
+}) {
   const key = dayKey(day);
-  const over = useDrag((s) => s.item !== null && s.over?.day === key && s.over.minutes === undefined);
+  const over = useDrag(
+    (s) =>
+      s.item !== null && s.over?.day === key && s.over.minutes === undefined,
+  );
   const shown = list.length > cap ? list.slice(0, cap - 1) : list;
   const extra = list.length - shown.length;
   return (
@@ -220,7 +346,10 @@ function AllDayCell({ day, list, cap, onOpen, onDrop, onCreate }: { day: Date; l
       {extra > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <button type="button" className="h-[22px] rounded-[6px] px-1.5 text-left text-[12px] font-medium text-faint transition-colors hover:bg-hover hover:text-ink-2">
+            <button
+              type="button"
+              className="h-[22px] rounded-[6px] px-1.5 text-left text-[12px] font-medium text-faint transition-colors hover:bg-hover hover:text-ink-2"
+            >
               {extra} more
             </button>
           </PopoverTrigger>
@@ -258,15 +387,21 @@ function DayColumn({
   const today = isToday(day);
   const hours = (end - start) / 60;
   const dragged = useDrag((s) => s.item);
-  const overMin = useDrag((s) => (s.item && s.over?.day === key ? (s.over.minutes ?? -1) : null));
+  const overMin = useDrag((s) =>
+    s.item && s.over?.day === key ? (s.over.minutes ?? -1) : null,
+  );
   const [hover, setHover] = useState<number | null>(null);
   const toY = (m: number) => ((m - start) / 60) * hourH;
   const slotAt = (clientY: number, el: HTMLElement) => {
     const y = clientY - el.getBoundingClientRect().top;
-    return Math.max(start, Math.min(end - 30, start + Math.floor(y / (hourH / 2)) * 30));
+    return Math.max(
+      start,
+      Math.min(end - 30, start + Math.floor(y / (hourH / 2)) * 30),
+    );
   };
 
-  const previewDur = dragged && isTimed(dragged) ? dragged.endMin - dragged.startMin : 60;
+  const previewDur =
+    dragged && isTimed(dragged) ? dragged.endMin - dragged.startMin : 60;
 
   return (
     <div
@@ -294,14 +429,26 @@ function DayColumn({
     >
       {/* Hour and half-hour lines */}
       {Array.from({ length: hours }, (_, h) => (
-        <div key={h} aria-hidden className="pointer-events-none absolute inset-x-0" style={{ top: h * hourH, height: hourH }}>
+        <div
+          key={h}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0"
+          style={{ top: h * hourH, height: hourH }}
+        >
           {h > 0 && <div className="h-px bg-rule" />}
-          <div className="absolute inset-x-0 h-px bg-rule opacity-40" style={{ top: hourH / 2 }} />
+          <div
+            className="absolute inset-x-0 h-px bg-rule opacity-40"
+            style={{ top: hourH / 2 }}
+          />
         </div>
       ))}
 
       {hover !== null && (
-        <div aria-hidden className="pointer-events-none absolute inset-x-1 z-[1] flex items-start rounded-[6px] bg-hover px-1.5 pt-0.5 text-[11px] tabular-nums text-muted" style={{ top: toY(hover) + 1, height: hourH - 2 }}>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-1 z-[1] flex items-start rounded-[6px] bg-hover px-1.5 pt-0.5 text-[11px] tabular-nums text-muted"
+          style={{ top: toY(hover) + 1, height: hourH - 2 }}
+        >
           {timeLabel(hover)}
         </div>
       )}
@@ -310,18 +457,33 @@ function DayColumn({
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-1 z-[3] rounded-[6px] bg-accent-soft/70 px-1.5 pt-0.5 text-[11px] font-medium tabular-nums text-accent-ink transition-[top] duration-100"
-          style={{ top: toY(overMin) + 1, height: Math.max(18, (previewDur / 60) * hourH - 2) }}
+          style={{
+            top: toY(overMin) + 1,
+            height: Math.max(18, (previewDur / 60) * hourH - 2),
+          }}
         >
           {timeLabel(overMin)} – {timeLabel(overMin + previewDur)}
         </div>
       )}
 
       {placed.map((p) => (
-        <TimedBlock key={p.item.id} p={p} toY={toY} onOpen={onOpen} onDrop={onDrop} past={today ? p.item.endMin <= nowMin : false} wide={single} />
+        <TimedBlock
+          key={p.item.id}
+          p={p}
+          toY={toY}
+          onOpen={onOpen}
+          onDrop={onDrop}
+          past={today ? p.item.endMin <= nowMin : false}
+          wide={single}
+        />
       ))}
 
       {today && nowMin >= start && nowMin <= end && (
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[6]" style={{ top: toY(nowMin) }}>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 z-[6]"
+          style={{ top: toY(nowMin) }}
+        >
           <div className="absolute -left-[4px] -top-[4px] size-[9px] rounded-full bg-accent" />
           <div className="h-[2px] -translate-y-1/2 bg-accent" />
         </div>
@@ -362,7 +524,10 @@ function TimedBlock({
       data-chip={key}
       aria-label={`${item.title}, ${item.time} to ${item.end}`}
       initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: landing ? 0 : lifted ? 0.35 : past ? 0.6 : 1, scale: 1 }}
+      animate={{
+        opacity: landing ? 0 : lifted ? 0.35 : past ? 0.6 : 1,
+        scale: 1,
+      }}
       transition={springSoft}
       {...(canDrag ? dragSource(item, onDrop) : {})}
       onClick={(e) => {
@@ -382,11 +547,26 @@ function TimedBlock({
         background: tint(item.color, run ? 6 : 14),
       }}
     >
-      <span aria-hidden className="absolute inset-y-[3px] left-[3px] w-[3px] rounded-full" style={{ background: item.color, opacity: run ? 0.45 : 1 }} />
+      <span
+        aria-hidden
+        className="absolute inset-y-[3px] left-[3px] w-[3px] rounded-full"
+        style={{ background: item.color, opacity: run ? 0.45 : 1 }}
+      />
       <span className="flex min-w-0 items-center gap-1 pl-1 text-[12px] leading-[16px]">
         {run && <AgentMark size={11} />}
-        <span className={cn("truncate font-medium", run ? "text-muted" : "text-ink")}>{item.title}</span>
-        {!roomy && <span className="shrink-0 text-[11px] tabular-nums text-muted">{item.time}</span>}
+        <span
+          className={cn(
+            "truncate font-medium",
+            run ? "text-muted" : "text-ink",
+          )}
+        >
+          {item.title}
+        </span>
+        {!roomy && (
+          <span className="shrink-0 text-[11px] tabular-nums text-muted">
+            {item.time}
+          </span>
+        )}
       </span>
       {roomy && (
         <span className="truncate pl-1 text-[11px] leading-[15px] tabular-nums text-muted">
@@ -400,9 +580,14 @@ function TimedBlock({
           <span className="truncate">{link ? "Video call" : loc}</span>
         </span>
       )}
-      {height >= 76 && wide && item.kind === "event" && item.event.guests.length > 0 && (
-        <span className="truncate pl-1 text-[11px] leading-[15px] text-faint">{item.event.guests.join(", ")}</span>
-      )}
+      {height >= 76 &&
+        wide &&
+        item.kind === "event" &&
+        item.event.guests.length > 0 && (
+          <span className="truncate pl-1 text-[11px] leading-[15px] text-faint">
+            {item.event.guests.join(", ")}
+          </span>
+        )}
     </motion.button>
   );
 }

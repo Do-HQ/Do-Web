@@ -8,11 +8,14 @@ import { Plus, X } from "@/components/ui/icons";
 import { useIsWide } from "@/hooks/use-media";
 import { Sheet, CloseButton } from "@/components/ui/dialog";
 import TextareaAutosize from "react-textarea-autosize";
-import { rise, springLayout, springSoft } from "@/lib/motion";
+import { easeOut, rise, springLayout } from "@/lib/motion";
+import { SplitDetail, SplitList, SplitPage } from "@/components/ui/split";
 import { Button } from "@/components/ui/button";
 import { AgentMark, LiveDot } from "@/components/ui/identity";
 import { AgentLookPicker } from "./agent-look-picker";
 import { AgentTools } from "./agent-tools";
+import { ConnectionPanel, PlatformMark, connectedLine } from "./connected";
+import { useSearchParams } from "next/navigation";
 import { StatusIcon, type TaskStatus } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 import { type } from "@/components/ui/page";
@@ -84,7 +87,10 @@ export function AgentsView() {
   const rules = q.data?.rules ?? [];
   const admin = useIsAdmin();
   const create = useCreateAgent();
-  const [selId, setSelId] = useState<string | null>(null);
+  // ?agent=<id> opens that agent (where "Connect an agent" lands you).
+  const [selId, setSelId] = useState<string | null>(
+    useSearchParams().get("agent"),
+  );
   const [draft, setDraft] = useState("");
   const wide = useIsWide();
   const [sheet, setSheet] = useState(false);
@@ -102,24 +108,20 @@ export function AgentsView() {
   };
 
   return (
-    <main className="flex min-h-svh gap-x-14 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 md:pl-10 md:pr-14 lg:h-svh lg:min-h-0 lg:overflow-hidden lg:pb-0">
-      <section
-        aria-label="All agents"
-        className="flex w-full min-w-0 flex-col gap-3.5 lg:w-[360px] lg:shrink-0 lg:-mx-2.5 lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:px-2.5 lg:pb-16"
+    <SplitPage>
+      <SplitList
+        label="All agents"
+        width={360}
+        header={
+          <motion.div variants={rise} initial="hidden" animate="show">
+            <h1 className={type.title}>Agents</h1>
+            <p className={cn(type.lead, "mt-1.5")}>
+              AI teammates that take on tasks, show their work, and ask before
+              anything important.
+            </p>
+          </motion.div>
+        }
       >
-        <motion.div
-          variants={rise}
-          initial="hidden"
-          animate="show"
-          className="sticky top-12 z-10 -mx-4 -mt-6 bg-bg px-4 pb-2 pt-6 sm:-mx-6 sm:-mt-10 sm:px-6 sm:pt-10 md:top-0 lg:mx-0 lg:mt-0 lg:px-0 lg:pt-0"
-        >
-          <h1 className={type.title}>Agents</h1>
-          <p className={cn(type.lead, "mt-1.5")}>
-            AI teammates that take on tasks, show their work, and ask before
-            anything important.
-          </p>
-        </motion.div>
-
         {q.isPending && <p className="py-6 text-faint">Loading agents…</p>}
         {q.error && <p className="py-6 text-faint">{q.error.message}</p>}
 
@@ -163,6 +165,13 @@ export function AgentsView() {
                       )}
                     >
                       {a.name}
+                      {a.kind === "external" && (
+                        <PlatformMark
+                          platform={a.platform}
+                          size={14}
+                          className="ml-1.5 inline-flex -translate-y-px align-middle"
+                        />
+                      )}
                     </span>
                     <span
                       className={cn(
@@ -189,7 +198,33 @@ export function AgentsView() {
         </div>
 
         {admin && (
-          <div className="flex h-10 items-center gap-2.5">
+          <Link
+            href="/new/agent"
+            className="group -mx-2.5 mt-1 flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-hover-soft"
+          >
+            <span className="flex -space-x-1">
+              {(["n8n", "zapier", "make"] as const).map((p) => (
+                <PlatformMark
+                  key={p}
+                  platform={p}
+                  size={18}
+                  className="ring-2 ring-bg"
+                />
+              ))}
+            </span>
+            <span className="flex flex-col">
+              <span className="text-[13px] font-medium text-ink-2 group-hover:text-ink">
+                Connect an agent
+              </span>
+              <span className="text-[12px] text-faint">
+                One that runs on n8n, Zapier, Make or your own code
+              </span>
+            </span>
+          </Link>
+        )}
+
+        {admin && (
+          <div className="mt-2 flex h-10 items-center gap-2.5">
             <Plus size={14} className="text-ghost" />
             <label htmlFor="new-agent" className="sr-only">
               Describe a new agent
@@ -207,23 +242,18 @@ export function AgentsView() {
             />
           </div>
         )}
-      </section>
+      </SplitList>
 
       {current &&
         (wide ? (
-          <section
-            aria-label="Agent details"
-            className="min-w-0 flex-1 pt-[72px] lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:pb-16"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <AgentDetail
-                key={current.id}
-                agent={current}
-                workspaceRules={rules}
-                admin={admin}
-              />
-            </AnimatePresence>
-          </section>
+          <SplitDetail label="Agent details" resetKey={current.id}>
+            <AgentDetail
+              key={current.id}
+              agent={current}
+              workspaceRules={rules}
+              admin={admin}
+            />
+          </SplitDetail>
         ) : (
           <Sheet open={sheet} onOpenChange={setSheet} title={current.name}>
             <div className="px-5 pb-10 pt-2 sm:px-8">
@@ -239,7 +269,7 @@ export function AgentsView() {
             </div>
           </Sheet>
         ))}
-    </main>
+    </SplitPage>
   );
 }
 
@@ -261,9 +291,12 @@ function AgentDetail({
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: 14 }}
-      animate={{ opacity: 1, x: 0, transition: springSoft }}
-      exit={{ opacity: 0, x: -8, transition: { duration: 0.12 } }}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{
+        opacity: 1,
+        y: 0,
+        transition: { duration: 0.18, ease: easeOut },
+      }}
       className="flex max-w-[600px] flex-col gap-7"
     >
       <div className="flex flex-wrap items-center gap-3.5">
@@ -293,6 +326,12 @@ function AgentDetail({
             {live && <LiveDot className="size-1.5" />}
             {a.paused ? "Paused · it won't start new work" : a.now}
           </span>
+          {a.kind === "external" && (
+            <span className="mt-1 flex items-center gap-1.5 text-[12px] text-faint">
+              <PlatformMark platform={a.platform} size={14} />
+              Connected · {connectedLine(a)}
+            </span>
+          )}
         </div>
         <Button
           variant={a.paused ? "accent" : "ghost"}
@@ -331,7 +370,7 @@ function AgentDetail({
             if (admin && job && job !== a.job) update.mutate({ id: a.id, job });
           }}
           className={cn(
-            "-mx-2.5 resize-none rounded-[10px] bg-transparent px-2.5 py-2 text-[15px] leading-relaxed text-body outline-none transition-colors",
+            "-mx-2.5 resize-none rounded-md bg-transparent px-4 py-2 text-xs leading-relaxed text-body outline-none transition-colors placeholder:text-ghost",
             admin && "hover:bg-hover-soft focus:bg-hover-soft",
           )}
         />
@@ -374,8 +413,14 @@ function AgentDetail({
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="text-[12px] text-faint">Can use</span>
-        <AgentTools agentId={a.id} admin={admin} />
+        <span className="text-[12px] text-faint">
+          {a.kind === "external" ? "Connection" : "Can use"}
+        </span>
+        {a.kind === "external" ? (
+          <ConnectionPanel agent={a} admin={admin} />
+        ) : (
+          <AgentTools agentId={a.id} admin={admin} />
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -477,10 +522,10 @@ function AgentDetail({
             Nothing yet. Give it a task in a project.
           </span>
         ) : (
-          a.recent.map((r) => (
-            <Link
-              key={r.taskId}
-              href={`/p/${r.projectId}`}
+          a.recent.map((r, i) => (
+            <RecentLink
+              key={r.taskId || `${r.title}-${i}`}
+              work={r}
               className="-mx-2 grid min-h-[34px] items-center gap-3 rounded-[8px] px-2 transition-colors hover:bg-hover-soft"
               style={{ gridTemplateColumns: "14px minmax(0,1fr) auto 48px" }}
             >
@@ -500,11 +545,50 @@ function AgentDetail({
               <span className="text-right tabular-nums text-[11px] text-ghost">
                 {when(r.when)}
               </span>
-            </Link>
+            </RecentLink>
           ))
         )}
       </div>
     </motion.div>
+  );
+}
+
+/** A piece of recent work: its project, the link a connected agent gave, or plain text. */
+function RecentLink({
+  work,
+  children,
+  className,
+  style,
+}: {
+  work: ApiAgentWork;
+  children: React.ReactNode;
+  className: string;
+  style: React.CSSProperties;
+}) {
+  if (work.projectId) {
+    return (
+      <Link href={`/p/${work.projectId}`} className={className} style={style}>
+        {children}
+      </Link>
+    );
+  }
+  if (work.url) {
+    return (
+      <a
+        href={work.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        style={style}
+      >
+        {children}
+      </a>
+    );
+  }
+  return (
+    <div className={className} style={style}>
+      {children}
+    </div>
   );
 }
 

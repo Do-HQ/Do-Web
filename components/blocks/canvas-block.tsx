@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { motion } from "motion/react";
-import { ArrowsOut, Check, SlidersHorizontal, X } from "@/components/ui/icons";
+import { ArrowsOut, Check, PencilSimple, Shapes, SlidersHorizontal, X } from "@/components/ui/icons";
 import { useProject } from "@/lib/project-store";
 import type { Block } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,34 @@ export function CanvasBlock({ block }: { block: Block }) {
   const background = dark ? bgDef.dark : bgDef.light;
   const grid = !!p.grid;
   const [full, setFull] = useState(false);
+  // The canvas is a picture until you click it, so scrolling the page over it
+  // scrolls the page. Clicking turns editing on; clicking away or Esc turns it off.
+  const [editing, setEditing] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const empty = !p.elements?.length;
   const save = (elements: readonly unknown[]) => setProps(block.id, { elements });
+
+  useEffect(() => {
+    if (!editing) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      // Excalidraw's own pickers and menus count as inside.
+      if (frame.current?.contains(t) || t?.closest?.(".excalidraw")) return;
+      setEditing(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      // Let Excalidraw use Esc first (to drop a selection or tool); a second Esc finishes.
+      if (e.key !== "Escape") return;
+      const busy = frame.current?.querySelector(".excalidraw textarea, .excalidraw .popover, .excalidraw [role=dialog]");
+      if (!busy) setEditing(false);
+    };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [editing]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -56,6 +83,16 @@ export function CanvasBlock({ block }: { block: Block }) {
           onBlur={(e) => setProps(block.id, { title: e.target.value })}
           className="-mx-1.5 min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-0.5 font-semibold outline-none transition-colors hover:bg-hover-soft focus:bg-hover-soft"
         />
+        {editing && (
+          <motion.span initial={{ opacity: 0, x: 4 }} animate={{ opacity: 1, x: 0 }} className="mr-1 hidden text-[12px] text-faint sm:inline">
+            Editing · Esc to finish
+          </motion.span>
+        )}
+        {editing && (
+          <Button variant="soft" size="sm" onClick={() => setEditing(false)}>
+            Done
+          </Button>
+        )}
         <CanvasSettings height={height} bg={bgDef.key} grid={grid} dark={dark} onChange={(patch) => setProps(block.id, patch)} />
         <Tip label="Full screen">
           <Button variant="ghost" size="icon-sm" aria-label="Open canvas full screen" onClick={() => setFull(true)}>
@@ -65,10 +102,15 @@ export function CanvasBlock({ block }: { block: Block }) {
       </div>
 
       <motion.div
+        ref={frame}
         initial={false}
         animate={{ height: HEIGHTS[height] }}
         transition={springLayout}
-        className="squircle-canvas overflow-hidden rounded-2xl"
+        data-editing={editing}
+        className={cn(
+          "squircle-canvas relative overflow-hidden rounded-2xl ring-inset transition-shadow duration-200",
+          editing ? "ring-2 ring-[color-mix(in_oklab,var(--accent)_45%,transparent)]" : "ring-1 ring-rule",
+        )}
         style={{ background }}
       >
         {/* While full screen is open, the inline copy steps aside so both never edit the same scene. */}
@@ -77,7 +119,33 @@ export function CanvasBlock({ block }: { block: Block }) {
             Editing in full screen
           </button>
         ) : (
-          <CanvasExcalidraw elements={p.elements} background={background} grid={grid} dark={dark} onElements={save} />
+          <>
+            <CanvasExcalidraw elements={p.elements} background={background} grid={grid} dark={dark} onElements={save} />
+            {!editing && (
+              <button
+                type="button"
+                aria-label={`Edit ${p.title ?? "canvas"}`}
+                onClick={() => setEditing(true)}
+                className="group absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-center gap-3 outline-none"
+              >
+                {empty && (
+                  <span className="pointer-events-none flex flex-col items-center gap-2 text-center">
+                    <span className="inline-flex size-10 items-center justify-center rounded-[12px] bg-hover text-muted">
+                      <Shapes size={18} />
+                    </span>
+                    <span className="font-medium text-ink-2">Sketch ideas, flows and layouts</span>
+                    <span className="text-[12px] text-faint">Click to start drawing</span>
+                  </span>
+                )}
+                {!empty && (
+                  <span className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 translate-y-1 items-center gap-1.5 rounded-full bg-float px-3 py-1.5 text-[12px] font-medium text-ink-2 opacity-0 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_rgb(0_0_0/0.08)] transition-[opacity,transform] duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                    <PencilSimple size={12} />
+                    Click to edit
+                  </span>
+                )}
+              </button>
+            )}
+          </>
         )}
       </motion.div>
 

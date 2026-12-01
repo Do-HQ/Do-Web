@@ -1,35 +1,9 @@
 "use client";
 
 import "@excalidraw/excalidraw/index.css";
-import { Excalidraw, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState } from "react";
-
-const STICKIES = [
-  { x: 40, y: 50, text: "Hero: one line,\none button", bg: "#FFF3C4" },
-  { x: 300, y: 130, text: "Pricing: 3 plans,\nFAQ under it", bg: "#DDEBFF" },
-  { x: 560, y: 60, text: "Launch email\nlinks to pricing", bg: "#E3F4E7" },
-];
-
-function seedElements() {
-  return convertToExcalidrawElements([
-    ...STICKIES.map((s) => ({
-      type: "rectangle" as const,
-      x: s.x,
-      y: s.y,
-      width: 180,
-      height: 90,
-      backgroundColor: s.bg,
-      strokeColor: "transparent",
-      fillStyle: "solid" as const,
-      roughness: 0,
-      roundness: { type: 3 as const },
-      label: { text: s.text, fontSize: 16, strokeColor: "#1A1A1A" },
-    })),
-    { type: "arrow" as const, x: 222, y: 100, width: 76, height: 70, strokeColor: "#A3A3A3", strokeStyle: "dashed" as const, roughness: 0 },
-    { type: "arrow" as const, x: 482, y: 170, width: 76, height: -60, strokeColor: "#A3A3A3", strokeStyle: "dashed" as const, roughness: 0 },
-  ]);
-}
 
 /*
   Light and dark mode: drawings are always stored in light-mode colours, and in
@@ -39,9 +13,19 @@ function seedElements() {
   the theme, shows through.
 */
 const INK = "#1A1A1A";
+/** Ink once saved by drawing in dark mode, before drawings were kept in light-mode colours. */
+const OLD_DARK_INK = "#ececea";
+
+/** Old dark-mode ink back to the light-mode ink, so it shows in both themes. */
+function lightInk(els: readonly unknown[]) {
+  return els.map((el) => {
+    const e = el as { strokeColor?: string };
+    return e.strokeColor?.toLowerCase() === OLD_DARK_INK ? { ...e, strokeColor: INK } : el;
+  });
+}
 
 type Props = {
-  /** Saved scene elements; seeded stickies when empty. */
+  /** Saved scene elements (an empty canvas starts blank). */
   elements?: readonly unknown[];
   /** The block's background. Shown by the block itself, behind a transparent canvas. */
   background?: string;
@@ -60,12 +44,25 @@ export default function CanvasExcalidraw({ elements, grid, dark, full, onElement
 
   // Mount-time scene only: later edits flow out through onChange, so this must not change.
   const [initialData] = useState(() => ({
-      elements: (elements?.length ? elements : seedElements()) as ReturnType<typeof seedElements>,
-      appState: { viewBackgroundColor: "transparent", currentItemStrokeColor: INK, currentItemRoughness: 0, currentItemFontFamily: 2, gridModeEnabled: grid },
-      scrollToContent: true,
+      // Excalidraw's element type isn't exported in a usable form; the saved scene is its own output.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      elements: lightInk(elements ?? []) as any,
+      appState: {
+        viewBackgroundColor: "transparent",
+        gridModeEnabled: grid,
+        // Squircle's defaults: clean lines, rounded corners, our ink colour, plain type.
+        currentItemRoughness: 0,
+        currentItemRoundness: "round" as const,
+        // Always the light-mode ink: in dark mode Excalidraw inverts the drawing, so it shows light.
+        currentItemStrokeColor: INK,
+        currentItemStrokeWidth: 1,
+        currentItemFontFamily: 2,
+        currentItemFontSize: 16,
+      },
+      scrollToContent: !!elements?.length,
   }));
 
-  // The grid follows the block settings live. The background is the block's own (see above).
+  // The grid follows the block settings live. The background is the block's own (see below).
   useEffect(() => {
     api?.updateScene({ appState: { viewBackgroundColor: "transparent", gridModeEnabled: grid } });
   }, [api, grid]);
@@ -102,7 +99,7 @@ export default function CanvasExcalidraw({ elements, grid, dark, full, onElement
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <div ref={box} className="h-full w-full">
+    <div ref={box} className={full ? "h-full w-full" : "squircle-canvas--inline h-full w-full"}>
       <Excalidraw
         excalidrawAPI={setApi}
         initialData={initialData}
@@ -128,7 +125,13 @@ export default function CanvasExcalidraw({ elements, grid, dark, full, onElement
           },
           tools: { image: !!full },
         }}
-      />
+      >
+        {/* Only what Squircle needs in the menu (shown in full screen); no Excalidraw links or socials. */}
+        <MainMenu>
+          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.ClearCanvas />
+        </MainMenu>
+      </Excalidraw>
     </div>
   );
 }

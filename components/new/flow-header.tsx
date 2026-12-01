@@ -7,7 +7,7 @@ import { X } from "@/components/ui/icons";
 type Crumb = { label: string; href?: string };
 
 /** Header for the full-screen new-project flow. Every crumb except the current one is a link. */
-export function FlowHeader({ crumbs }: { crumbs: Crumb[] }) {
+export function FlowHeader({ crumbs, closeHref = "/home" }: { crumbs: Crumb[]; closeHref?: string }) {
   const workspace = useWorkspaceName();
   return (
     <header className="flex h-12 items-center gap-1.5 px-3 sm:px-5">
@@ -36,7 +36,7 @@ export function FlowHeader({ crumbs }: { crumbs: Crumb[] }) {
           );
         })}
       </nav>
-      <Link href="/home" aria-label="Close" className="inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover">
+      <Link href={closeHref} aria-label="Close" className="inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover">
         <X size={16} />
       </Link>
     </header>

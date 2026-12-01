@@ -9,6 +9,7 @@ import { spring } from "@/lib/motion";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { getQueryClient } from "@/lib/query-client";
+import { NetworkStatus } from "@/components/system/network-status";
 
 const iconDefaults = { size: 16, weight: "light" as const };
 
@@ -22,6 +23,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <TooltipProvider delayDuration={400}>
             {children}
             <CommandPalette />
+            <NetworkStatus />
             <Toaster
               position="bottom-center"
               gap={8}

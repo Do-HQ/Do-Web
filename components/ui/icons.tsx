@@ -9,7 +9,12 @@
  * change. Each takes the same props: size, weight (light = default stroke,
  * regular a little heavier, bold for small marks like checks), className, style.
  */
-import { createContext, forwardRef, useContext, type CSSProperties } from "react";
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  type CSSProperties,
+} from "react";
 import type * as React from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
@@ -135,14 +140,24 @@ export type Icon = React.ComponentType<IconProps>;
 type Defaults = { size: number; weight: IconWeight };
 
 /** App-wide defaults (set once in providers.tsx). */
-export const IconContext = createContext<Defaults>({ size: 16, weight: "light" });
+export const IconContext = createContext<Defaults>({
+  size: 16,
+  weight: "light",
+});
 
 // Hugeicons are drawn at 24px with a 1.5 stroke. Scale the stroke so small
 // icons stay crisp and the three weights read as clearly different.
-const STROKE: Record<IconWeight, number> = { light: 1.6, regular: 1.9, bold: 2.4 };
+const STROKE: Record<IconWeight, number> = {
+  light: 1.6,
+  regular: 1.9,
+  bold: 2.4,
+};
 
 function make(icon: IconSvgElement, name: string) {
-  const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon({ size, weight, className, style, ...rest }, ref) {
+  const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon(
+    { size, weight, className, style, ...rest },
+    ref,
+  ) {
     const d = useContext(IconContext);
     const px = size ?? d.size;
     return (
@@ -174,7 +189,10 @@ export const ArrowLeft = make(ArrowLeft02Icon, "ArrowLeft");
 export const ArrowRight = make(ArrowRight02Icon, "ArrowRight");
 export const ArrowUp = make(ArrowUp02Icon, "ArrowUp");
 export const ArrowsIn = make(ArrowShrink02Icon, "ArrowsIn");
-export const ArrowsLeftRight = make(ArrowDataTransferHorizontalIcon, "ArrowsLeftRight");
+export const ArrowsLeftRight = make(
+  ArrowDataTransferHorizontalIcon,
+  "ArrowsLeftRight",
+);
 export const ArrowsOut = make(ArrowExpand01Icon, "ArrowsOut");
 export const At = make(AtIcon, "At");
 export const Bell = make(Notification03Icon, "Bell");
@@ -223,7 +241,10 @@ export const List = make(Menu01Icon, "List");
 export const ListBullets = make(LeftToRightListBulletIcon, "ListBullets");
 export const Lock = make(SquareLock02Icon, "Lock");
 export const MagnifyingGlass = make(Search01Icon, "MagnifyingGlass");
-export const MagnifyingGlassMinus = make(ZoomOutAreaIcon, "MagnifyingGlassMinus");
+export const MagnifyingGlassMinus = make(
+  ZoomOutAreaIcon,
+  "MagnifyingGlassMinus",
+);
 export const MagnifyingGlassPlus = make(ZoomInAreaIcon, "MagnifyingGlassPlus");
 export const MapPin = make(Location01Icon, "MapPin");
 export const Microphone = make(Mic01Icon, "Microphone");
@@ -242,7 +263,10 @@ export const ShareFat = make(Share08Icon, "ShareFat");
 export const ShieldCheck = make(Shield01Icon, "ShieldCheck");
 export const SidebarSimple = make(SidebarLeftIcon, "SidebarSimple");
 export const SignOut = make(Logout03Icon, "SignOut");
-export const SlidersHorizontal = make(SlidersHorizontalIcon, "SlidersHorizontal");
+export const SlidersHorizontal = make(
+  SlidersHorizontalIcon,
+  "SlidersHorizontal",
+);
 export const SpeakerHigh = make(VolumeHighIcon, "SpeakerHigh");
 export const Sun = make(Sun03Icon, "Sun");
 export const Table = make(Table01Icon, "Table");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GithubLogo, GoogleLogo } from "@/components/ui/icons";
+import { BrandLogo } from "@/components/integrations/brand-logos";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Provider } from "@/lib/server/oauth";
@@ -23,7 +23,7 @@ export function ProviderLinks({ providers, next, verb = "Sign in" }: { providers
   return (
     <div className="flex flex-col gap-2">
       {providers.map((p) => {
-        const Logo = p === "google" ? GoogleLogo : GithubLogo;
+        const brand = p === "google" ? "google" : "github";
         return (
           <Button
             key={p}
@@ -33,7 +33,7 @@ export function ProviderLinks({ providers, next, verb = "Sign in" }: { providers
             className={cn("h-10 w-full gap-2", leaving && "pointer-events-none", leaving && leaving !== p && "opacity-50")}
           >
             <a href={`/api/auth/oauth/${p}${next ? `?next=${encodeURIComponent(next)}` : ""}`} onClick={() => setLeaving(p)} aria-disabled={leaving ? true : undefined}>
-              <Logo size={15} />
+              <BrandLogo brand={brand} size={15} />
               {leaving === p ? `Opening ${LABEL[p]}…` : `${verb} with ${LABEL[p]}`}
             </a>
           </Button>

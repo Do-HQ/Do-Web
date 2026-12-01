@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/integrations/brand-logos";
 import { useConnected, useSlackChannels } from "@/hooks/api/use-integrations";
 import { integrationService } from "@/services";
 
@@ -24,12 +25,14 @@ export function ShareWork({ taskId, outputId }: { taskId: string; outputId?: str
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {google && (
-        <Button variant="soft" size="sm" onClick={() => docs.mutate()} disabled={docs.isPending}>
+        <Button variant="soft" size="sm" className="gap-2" onClick={() => docs.mutate()} disabled={docs.isPending}>
+          <BrandLogo brand="googleDocs" size={14} />
           {docs.isPending ? "Saving…" : "Save to Google Docs"}
         </Button>
       )}
       {slack && (
-        <Button variant="soft" size="sm" onClick={() => setSlackOpen(true)}>
+        <Button variant="soft" size="sm" className="gap-2" onClick={() => setSlackOpen(true)}>
+          <BrandLogo brand="slack" size={13} />
           Send to Slack
         </Button>
       )}
@@ -96,8 +99,9 @@ function SlackDialog({ open, onOpenChange, taskId, outputId }: { open: boolean; 
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" variant="accent" disabled={!channel || send.isPending}>
-            {send.isPending ? "Sending…" : "Send"}
+          <Button type="submit" variant="accent" className="gap-2" disabled={!channel || send.isPending}>
+            <BrandLogo brand="slack" size={13} />
+            {send.isPending ? "Sending…" : "Send to Slack"}
           </Button>
         </div>
       </form>

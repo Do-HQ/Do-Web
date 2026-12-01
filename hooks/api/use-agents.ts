@@ -129,3 +129,61 @@ export function useDeleteAgent() {
   const refresh = useRefresh();
   return useMutation({ mutationFn: agentService.remove, onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
 }
+
+/* ---------- Connected agents ---------- */
+
+/** Connect an agent that runs elsewhere. The result carries its key (shown once). */
+export function useConnectAgent() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: agentService.connect,
+    onSuccess: refresh,
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** A connected agent's webhook settings (admins). */
+export function useConnection(id: string, enabled: boolean) {
+  return useQuery({ queryKey: ["agents", id, "connection"], queryFn: () => agentService.connection(id), enabled });
+}
+
+export function useUpdateConnection(id: string) {
+  const qc = useQueryClient();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (patch: Parameters<typeof agentService.updateConnection>[1]) => agentService.updateConnection(id, patch),
+    onSuccess: (c) => {
+      qc.setQueryData(["agents", id, "connection"], c);
+      return refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** A new key (and optionally signing secret); the old one stops working at once. */
+export function useRotateKey(id: string) {
+  const qc = useQueryClient();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (secret: boolean) => agentService.rotateKey(id, secret),
+    onSuccess: (c) => {
+      qc.setQueryData(["agents", id, "connection"], { ...c, key: undefined });
+      return refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useTestWebhook(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => agentService.testWebhook(id),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["agents", id, "deliveries"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** The last webhooks sent to a connected agent, and how they went. */
+export function useDeliveries(id: string, enabled: boolean) {
+  return useQuery({ queryKey: ["agents", id, "deliveries"], queryFn: () => agentService.deliveries(id), enabled, refetchInterval: enabled ? 15_000 : false });
+}
