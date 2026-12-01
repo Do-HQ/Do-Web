@@ -21,6 +21,7 @@ import {
   type TaskStatus,
 } from "@/components/ui/status";
 import { DuePicker, OwnerMenu, PriorityMenu } from "./task-fields";
+import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
 
 const ORDER: TaskStatus[] = ["doing", "todo", "done"];
@@ -59,7 +60,11 @@ export function TaskTable() {
   if (tasks.length === 0) {
     return (
       <p className="px-2.5 py-3 text-faint">
-        {filter === "mine" ? "No tasks assigned to you here." : filter === "agents" ? "No tasks with agents here." : "No tasks yet. Add one above, or ask an agent to plan this project."}
+        {filter === "mine"
+          ? "No tasks assigned to you here."
+          : filter === "agents"
+            ? "No tasks with agents here."
+            : "No tasks yet. Add one above, or ask an agent to plan this project."}
       </p>
     );
   }
@@ -105,7 +110,8 @@ function readGroups(projectId: string): OpenGroups {
   if (hit && hit.raw === raw) return hit.value;
   let value = DEFAULT_OPEN;
   try {
-    if (raw) value = { ...DEFAULT_OPEN, ...(JSON.parse(raw) as Partial<OpenGroups>) };
+    if (raw)
+      value = { ...DEFAULT_OPEN, ...(JSON.parse(raw) as Partial<OpenGroups>) };
   } catch {
     /* a bad value: start over */
   }
@@ -114,7 +120,9 @@ function readGroups(projectId: string): OpenGroups {
 }
 
 /** Which status groups are open in this project, remembered in this browser. */
-function useOpenGroups(projectId: string): [OpenGroups, (s: TaskStatus) => void] {
+function useOpenGroups(
+  projectId: string,
+): [OpenGroups, (s: TaskStatus) => void] {
   const open = useSyncExternalStore(
     (cb) => {
       groupListeners.add(cb);
@@ -175,7 +183,9 @@ function GroupHeader({
       >
         {count}
       </motion.span>
-      {!open && count > 0 && <span className="text-[12px] text-faint">Show</span>}
+      {!open && count > 0 && (
+        <span className="text-[12px] text-faint">Show</span>
+      )}
     </motion.button>
   );
 }
@@ -187,119 +197,121 @@ function TaskRow({ task, height }: { task: Task; height: number }) {
   const openTask = useProject((s) => s.openTask);
   const done = task.status === "done";
   return (
-    <motion.div
-      layout="position"
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height }}
-      exit={{
-        opacity: 0,
-        height: 0,
-        transition: { duration: 0.18, ease: "easeIn" },
-      }}
-      transition={springLayout}
-      className={cn(
-        "grid items-center gap-2.5 overflow-hidden rounded-md px-2.5 transition-colors duration-100 hover:bg-hover-soft",
-        GRID,
-      )}
-    >
-      <PriorityMenu task={task}>
-        <button
-          type="button"
-          aria-label="Priority"
-          className={cn(
-            cell,
-            "hidden size-[22px] items-center justify-center @[640px]:inline-flex",
-          )}
-        >
-          <PriorityIcon priority={task.priority} />
-        </button>
-      </PriorityMenu>
-      <span className="hidden tabular-nums text-[11px] text-ghost @[640px]:inline">
-        {task.key}
-      </span>
-      <button
-        type="button"
-        onClick={() => cycle(task.id)}
-        aria-label={`Status: ${STATUS_LABEL[task.status]}. Click to change`}
-        className="inline-flex size-[18px] items-center justify-center rounded-full active:scale-90"
-      >
-        <StatusIcon status={task.status} />
-      </button>
-      <button
-        type="button"
-        onClick={() => openTask(task.id)}
-        className="flex min-w-0 items-center gap-2.5 text-left"
-      >
-        <span
-          className={cn(
-            "truncate font-medium transition-colors duration-300",
-            done ? "text-faint" : "text-ink",
-          )}
-        >
-          {task.title}
-        </span>
-        <AnimatePresence>
-          {task.live && !done && (
-            <motion.span
-              initial={{ opacity: 0, x: -4 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0 }}
-              className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-accent-ink md:inline-flex"
-            >
-              <LiveDot />
-              {task.live}
-            </motion.span>
-          )}
-        </AnimatePresence>
-        {task.live && !done && <LiveDot className="md:hidden" />}
-        {task.flag && (
-          <span className="hidden whitespace-nowrap text-[12px] text-warn-ink @[640px]:inline">
-            {task.flag}
-          </span>
+    <TaskMenu task={task}>
+      <motion.div
+        layout="position"
+        initial={{ opacity: 0, height: 0 }}
+        animate={{ opacity: 1, height }}
+        exit={{
+          opacity: 0,
+          height: 0,
+          transition: { duration: 0.18, ease: "easeIn" },
+        }}
+        transition={springLayout}
+        className={cn(
+          "grid items-center gap-2.5 overflow-hidden rounded-md px-2.5 transition-colors duration-100 hover:bg-hover-soft data-[state=open]:bg-hover",
+          GRID,
         )}
-      </button>
-      <span className="hidden items-center gap-1.5 text-[12px] text-muted @[640px]:flex">
-        {task.label && <span className="size-1.5 rounded-full bg-disabled" />}
-        {task.label}
-      </span>
-      <OwnerMenu task={task}>
-        <button
-          type="button"
-          aria-label={`Owner: ${task.owner.kind === "pending" ? "assigning" : task.owner.name}`}
-          className={cn(cell, "-mx-1 flex min-w-0 items-center px-1 py-1")}
-        >
-          <span className="@[640px]:hidden">
-            {task.owner.kind === "agent" ? (
-              <AgentMark size={16} agent={task.owner} />
-            ) : task.owner.kind === "person" ? (
-              <PersonAvatar
-                user={{
-                  ...task.owner,
-                  name: task.owner.fullName ?? task.owner.name,
-                }}
-                size={20}
-              />
-            ) : (
-              <AgentMark size={16} muted className="animate-pulse-dot" />
+      >
+        <PriorityMenu task={task}>
+          <button
+            type="button"
+            aria-label="Priority"
+            className={cn(
+              cell,
+              "hidden size-[22px] items-center justify-center @[640px]:inline-flex",
             )}
-          </span>
-          <OwnerChip
-            owner={task.owner}
-            className="hidden @[640px]:inline-flex"
-          />
-        </button>
-      </OwnerMenu>
-      <DuePicker task={task}>
+          >
+            <PriorityIcon priority={task.priority} />
+          </button>
+        </PriorityMenu>
+        <span className="hidden tabular-nums text-[11px] text-ghost @[640px]:inline">
+          {task.key}
+        </span>
         <button
           type="button"
-          className={cn(
-            cell,
-            "hidden px-1 py-1 text-right tabular-nums text-[11px] text-ghost @[640px]:block",
-          )}
+          onClick={() => cycle(task.id)}
+          aria-label={`Status: ${STATUS_LABEL[task.status]}. Click to change`}
+          className="inline-flex size-[18px] items-center justify-center rounded-full active:scale-90"
         >
-          {task.due ?? "—"}
+          <StatusIcon status={task.status} />
         </button>
-      </DuePicker>
-    </motion.div>
+        <button
+          type="button"
+          onClick={() => openTask(task.id)}
+          className="flex min-w-0 items-center gap-2.5 text-left"
+        >
+          <span
+            className={cn(
+              "truncate font-medium transition-colors duration-300",
+              done ? "text-faint" : "text-ink",
+            )}
+          >
+            {task.title}
+          </span>
+          <AnimatePresence>
+            {task.live && !done && (
+              <motion.span
+                initial={{ opacity: 0, x: -4 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0 }}
+                className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-accent-ink md:inline-flex"
+              >
+                <LiveDot />
+                {task.live}
+              </motion.span>
+            )}
+          </AnimatePresence>
+          {task.live && !done && <LiveDot className="md:hidden" />}
+          {task.flag && (
+            <span className="hidden whitespace-nowrap text-[12px] text-warn-ink @[640px]:inline">
+              {task.flag}
+            </span>
+          )}
+        </button>
+        <span className="hidden items-center gap-1.5 text-[12px] text-muted @[640px]:flex">
+          {task.label && <span className="size-1.5 rounded-full bg-disabled" />}
+          {task.label}
+        </span>
+        <OwnerMenu task={task}>
+          <button
+            type="button"
+            aria-label={`Owner: ${task.owner.kind === "pending" ? "assigning" : task.owner.name}`}
+            className={cn(cell, "-mx-1 flex min-w-0 items-center px-1 py-1")}
+          >
+            <span className="@[640px]:hidden">
+              {task.owner.kind === "agent" ? (
+                <AgentMark size={16} agent={task.owner} />
+              ) : task.owner.kind === "person" ? (
+                <PersonAvatar
+                  user={{
+                    ...task.owner,
+                    name: task.owner.fullName ?? task.owner.name,
+                  }}
+                  size={20}
+                />
+              ) : (
+                <AgentMark size={16} muted className="animate-pulse-dot" />
+              )}
+            </span>
+            <OwnerChip
+              owner={task.owner}
+              className="hidden @[640px]:inline-flex"
+            />
+          </button>
+        </OwnerMenu>
+        <DuePicker task={task}>
+          <button
+            type="button"
+            className={cn(
+              cell,
+              "hidden px-1 py-1 text-right tabular-nums text-[11px] text-ghost @[640px]:block",
+            )}
+          >
+            {task.due ?? "—"}
+          </button>
+        </DuePicker>
+      </motion.div>
+    </TaskMenu>
   );
 }

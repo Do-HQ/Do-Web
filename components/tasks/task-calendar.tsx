@@ -14,6 +14,8 @@ import { parseDue } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { MonthGrid } from "@/components/calendar/month-grid";
 import { DragLayer, type DropFn } from "@/components/calendar/drag";
+import { ChipWrapContext } from "@/components/calendar/item-chip";
+import { TaskMenu } from "./task-menu";
 import { springSoft } from "@/lib/motion";
 
 /** This project's tasks on a month grid. Drag a task to another day to move its due date. Tasks without a due date are listed below. */
@@ -67,15 +69,20 @@ export function TaskCalendar() {
           {format(month, "MMMM yyyy")}
         </motion.span>
       </div>
-      <MonthGrid month={month} dir={dir} items={items} onOpen={(i) => i.kind === "task" && openTask(i.task.id)} onDrop={drop} />
+      {/* Right-click a task for the same actions as the table and board. */}
+      <ChipWrapContext.Provider value={(i, chip) => (i.kind === "task" ? <TaskMenu task={i.task}>{chip}</TaskMenu> : chip)}>
+        <MonthGrid month={month} dir={dir} items={items} onOpen={(i) => i.kind === "task" && openTask(i.task.id)} onDrop={drop} />
+      </ChipWrapContext.Provider>
       {undated.length > 0 && (
         <p className="text-[12px] text-faint">
           {undated.length} {undated.length === 1 ? "task has" : "tasks have"} no due date:{" "}
           {undated.map((t, i) => (
             <span key={t.id}>
-              <button type="button" onClick={() => openTask(t.id)} className="text-ink-2 underline-offset-2 hover:underline">
-                {t.title}
-              </button>
+              <TaskMenu task={t}>
+                <button type="button" onClick={() => openTask(t.id)} className="text-ink-2 underline-offset-2 hover:underline">
+                  {t.title}
+                </button>
+              </TaskMenu>
               {i < undated.length - 1 ? ", " : ""}
             </span>
           ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { createContext, useContext, type CSSProperties, type ReactElement } from "react";
 import { format } from "date-fns";
 import type { CalItem } from "@/lib/calendar-data";
 import { StatusIcon } from "@/components/ui/status";
@@ -12,6 +12,12 @@ import { dragJustEnded, dragSource, landKey, useDrag, type DropFn } from "./drag
 export const tint = (color: string, pct: number) => `color-mix(in oklab, ${color} ${pct}%, var(--bg))`;
 
 export type OpenFn = (item: CalItem, anchor?: HTMLElement) => void;
+
+/**
+ * Lets a view wrap each chip, e.g. the project calendar adds the task menu on
+ * right-click. Without a provider, chips are as they are.
+ */
+export const ChipWrapContext = createContext<((item: CalItem, chip: ReactElement) => ReactElement) | null>(null);
 
 /** The inside of a chip, shared by the chip itself and the drag ghost. */
 export function ChipBody({ item, dense = true }: { item: CalItem; dense?: boolean }) {
@@ -54,7 +60,8 @@ export function ItemChip({ item, onOpen, dense, onDrop, className }: { item: Cal
   const lifted = useDrag((s) => s.phase === "drag" && s.item?.id === item.id);
   const landing = useDrag((s) => s.phase === "drop" && s.landed === key);
   const canDrag = !!onDrop && item.kind !== "run";
-  return (
+  const wrap = useContext(ChipWrapContext);
+  const chip = (
     <button
       type="button"
       data-chip={key}
@@ -77,4 +84,5 @@ export function ItemChip({ item, onOpen, dense, onDrop, className }: { item: Cal
       <ChipBody item={item} dense={dense} />
     </button>
   );
+  return wrap ? wrap(item, chip) : chip;
 }
