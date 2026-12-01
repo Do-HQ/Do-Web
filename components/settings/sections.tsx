@@ -89,7 +89,7 @@ export function ProfileSettings() {
     <SettingsPage title="Profile" lead="How you appear to your team and to agents.">
       <motion.div
         variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: springSoft } }}
-        className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5"
+        className="flex flex-col items-start gap-4 @[520px]:flex-row @[520px]:items-center @[520px]:gap-5"
       >
         <button type="button" onClick={pick} aria-label="Change photo" className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
           <PersonAvatar user={p} size={64} />

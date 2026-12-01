@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 */
 
 /** Width every text field and wide control shares, so rows line up. */
-export const CONTROL_W = "w-full sm:w-[280px]";
+export const CONTROL_W = "w-full @[520px]:w-[280px]";
 export const DANGER_TEXT = "text-[#B42318] dark:text-[#F97066]";
 
 export function SettingsPage({
@@ -43,7 +43,7 @@ export function SettingsPage({
     >
       <motion.header
         variants={rise}
-        className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+        className="flex flex-col gap-4 @[520px]:flex-row @[520px]:items-end @[520px]:justify-between"
       >
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className={type.title}>{title}</h1>
@@ -114,7 +114,8 @@ export function Row({
     <div
       className={cn(
         "flex min-h-14 gap-x-8 gap-y-2.5 py-2.5",
-        inline ? "items-center" : "flex-col sm:flex-row sm:items-center",
+        // Side by side once the settings column has room (its own width, see SettingsShell).
+        inline ? "items-center" : "flex-col @[520px]:flex-row @[520px]:items-center",
         className,
       )}
     >
@@ -127,7 +128,7 @@ export function Row({
           <span className="font-medium text-ink">{label}</span>
         )}
         {hint && (
-          <span className="text-pretty text-[12px] leading-snug text-faint">
+          <span className="text-pretty text-[12px] leading-snug text-faint [overflow-wrap:anywhere]">
             {hint}
           </span>
         )}
@@ -135,7 +136,7 @@ export function Row({
       <div
         className={cn(
           "flex shrink-0 items-center gap-2",
-          !inline && "sm:justify-end",
+          !inline && "@[520px]:justify-end",
         )}
       >
         {children}

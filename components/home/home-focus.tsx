@@ -15,11 +15,22 @@ import { cn } from "@/lib/utils";
 
 type FocusItem = Awaited<ReturnType<typeof insightService.focus>>[number];
 
-const LEVEL: Record<ApiImpact["level"], { label: string; cls: string }> = {
-  high: { label: "At risk", cls: "bg-[color-mix(in_oklab,var(--warn-ink)_13%,transparent)] text-warn-ink" },
-  medium: { label: "Watch", cls: "bg-accent-soft text-accent-ink" },
-  low: { label: "On track", cls: "bg-hover text-muted" },
+const LEVEL: Record<ApiImpact["level"], { label: string; text: string; dot: string }> = {
+  high: { label: "At risk", text: "text-warn-ink", dot: "bg-warn-ink" },
+  medium: { label: "Watch", text: "text-accent-ink", dot: "bg-accent" },
+  low: { label: "On track", text: "text-faint", dot: "bg-ghost" },
 };
+
+/** How much a slip would cost, as plain words with a dot: no pill, no fill. */
+export function RiskLabel({ level, className }: { level: ApiImpact["level"]; className?: string }) {
+  const l = LEVEL[level];
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium", l.text, className)}>
+      <span aria-hidden className={cn("size-1.5 rounded-full", l.dot)} />
+      {l.label}
+    </span>
+  );
+}
 
 /** When it's due, the way you'd say it. */
 export function dueWords(dueIn: number | null) {
@@ -91,7 +102,6 @@ export function HomeFocus() {
 
 function FocusRow({ item: { task: t, project, impact: im } }: { item: FocusItem }) {
   const [open, setOpen] = useState(false);
-  const level = LEVEL[im.level];
   const late = im.dueIn !== null && im.dueIn < 0;
   return (
     <div className="flex flex-col rounded-[10px] transition-colors hover:bg-hover-soft">
@@ -102,7 +112,7 @@ function FocusRow({ item: { task: t, project, impact: im } }: { item: FocusItem 
         <Link href={`/p/${t.projectId}?task=${t.id}`} className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-medium text-ink">{t.title}</span>
-            <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[11px] font-medium", level.cls)}>{level.label}</span>
+            <RiskLabel level={im.level} />
           </span>
           <span className="line-clamp-2 text-pretty text-[13px] text-muted">{im.headline}</span>
           <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-faint">
@@ -130,7 +140,7 @@ function FocusRow({ item: { task: t, project, impact: im } }: { item: FocusItem 
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={springSoft} className="overflow-hidden">
-            <ImpactPoints impact={im} className="pb-3 pl-[38px] pr-2.5" />
+            <ImpactPoints impact={im} projectId={t.projectId} className="pb-3 pl-[38px] pr-2.5" />
           </motion.div>
         )}
       </AnimatePresence>
@@ -139,7 +149,7 @@ function FocusRow({ item: { task: t, project, impact: im } }: { item: FocusItem 
 }
 
 /** The reasons behind an impact, and the tasks that wait on it. Shared with the task panel. */
-export function ImpactPoints({ impact: im, className }: { impact: ApiImpact; className?: string }) {
+export function ImpactPoints({ impact: im, projectId, className }: { impact: ApiImpact; projectId: string; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <ul className="flex flex-col gap-1 text-[13px] text-ink-2">
@@ -151,14 +161,21 @@ export function ImpactPoints({ impact: im, className }: { impact: ApiImpact; cla
         ))}
       </ul>
       {im.waiting.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {im.waiting.slice(0, 6).map((w) => (
-            <span key={w.id} className="inline-flex max-w-[240px] items-center gap-1.5 rounded-md bg-bg px-2 py-1 text-[12px] text-muted dark:bg-hover">
-              {w.owner.kind === "agent" && <AgentMark size={11} agent={{ id: w.owner.id ?? "", name: w.owner.name ?? "" }} />}
-              <span className="tabular-nums text-ghost">{w.key}</span>
-              <span className="truncate">{w.title}</span>
-            </span>
-          ))}
+        <div className="flex flex-col">
+          <span className="pb-1 text-[12px] text-faint">Waiting on it</span>
+          <div className="-mx-2 flex flex-col">
+            {im.waiting.slice(0, 6).map((w) => (
+              <Link
+                key={w.id}
+                href={`/p/${projectId}?task=${w.id}`}
+                className="flex h-8 min-w-0 items-center gap-2.5 rounded-[8px] px-2 text-[13px] transition-colors hover:bg-hover-soft"
+              >
+                <span className="w-11 shrink-0 tabular-nums text-[11px] text-ghost">{w.key}</span>
+                <span className="min-w-0 flex-1 truncate text-ink-2">{w.title}</span>
+                {w.owner.kind === "agent" && <AgentMark size={12} agent={{ id: w.owner.id ?? "", name: w.owner.name ?? "" }} />}
+              </Link>
+            ))}
+          </div>
         </div>
       )}
     </div>

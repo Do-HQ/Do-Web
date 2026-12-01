@@ -168,7 +168,7 @@ function TaskBody({ task }: { task: Task }) {
         </div>
       </motion.div>
 
-      <TaskImpact taskId={task.id} done={task.status === "done"} />
+      <TaskImpact taskId={task.id} projectId={task.projectId} done={task.status === "done"} />
 
       {isAgent && (
         <motion.section variants={rise}>

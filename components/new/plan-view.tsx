@@ -350,7 +350,7 @@ function PlanDates({ plan, deadline, onMove }: { plan: Plan; deadline: string; o
   const tight = !!deadline && !!plan.suggestedDue && plan.suggestedDue > plan.due;
   const suggested = !deadline;
   return (
-    <div className="mt-3 flex max-w-[640px] flex-col gap-1.5 rounded-xl bg-hover-soft px-3.5 py-3">
+    <div className="mt-2 flex max-w-[640px] flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <CalendarBlank size={14} className="text-muted" />
         <span className="font-medium text-ink">{day(plan.start)}</span>
@@ -372,7 +372,7 @@ function PlanDates({ plan, deadline, onMove }: { plan: Plan; deadline: string; o
           </PopoverContent>
         </Popover>
         {plan.workdays > 0 && <span className="text-faint">· about {plan.workdays} working days</span>}
-        {suggested && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] font-medium text-accent-ink">Suggested</span>}
+        {suggested && <span className="text-[12px] font-medium text-accent-ink">· Suggested</span>}
       </div>
       {plan.dateNote && <p className={cn("text-pretty text-[13px]", tight ? "text-warn-ink" : "text-muted")}>{plan.dateNote}</p>}
       {tight && (

@@ -415,7 +415,7 @@ function TaskWeek({
             <span key={d.toISOString()} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 px-2">
               <span className={cn("text-[12px]", isToday(d) ? "font-medium text-accent-ink" : isWeekend(d) ? "text-ghost" : "text-faint")}>{format(d, "EEE")}</span>
               <span className={cn("text-[15px] font-semibold tabular-nums", isToday(d) ? "text-accent-ink" : "text-ink")}>{format(d, "d")}</span>
-              {isDeadline && <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-semibold text-accent-ink">Deadline</span>}
+              {isDeadline && <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-accent-ink">Deadline</span>}
             </span>
           );
         })}

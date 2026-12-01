@@ -39,11 +39,13 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <PageBar crumbs={[{ label: "Settings", href: "/settings" }, { label: active.label }]} />
-      <div className="px-4 pb-28 pt-4 sm:px-6 sm:pt-8 md:px-10 lg:px-16">
-        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 md:flex-row md:gap-12 lg:gap-16">
+      {/* Laid out by the space it actually has (the app sidebar and chat take some), not the window's width:
+          the section list sits beside the content only when both have room. */}
+      <div className="@container px-4 pb-28 pt-4 sm:px-6 sm:pt-8 md:px-10 lg:px-16">
+        <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 @[860px]:flex-row @[860px]:gap-12 @[1000px]:gap-16">
           <PhonePicker active={active} groups={groups} />
 
-          <nav aria-label="Settings" className="hidden w-[208px] shrink-0 md:block">
+          <nav aria-label="Settings" className="hidden w-[208px] shrink-0 @[860px]:block">
             <div className="sticky top-6 flex flex-col gap-6">
               {groups.map((group) => (
                 <div key={group} className="flex flex-col gap-px">
@@ -75,7 +77,7 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
             </div>
           </nav>
 
-          <main className="min-w-0 max-w-[720px] flex-1">{children}</main>
+          <main className="@container min-w-0 max-w-[720px] flex-1">{children}</main>
         </div>
       </div>
     </>
@@ -86,7 +88,7 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
 function PhonePicker({ active, groups }: { active: (typeof SECTIONS)[number]; groups: readonly (typeof GROUPS)[number][] }) {
   const router = useRouter();
   return (
-    <div className="md:hidden">
+    <div className="@[860px]:hidden">
       <Menu>
         <MenuTrigger asChild>
           <button

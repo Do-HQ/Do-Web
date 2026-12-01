@@ -217,7 +217,7 @@ function DayCell({
       </div>
 
       {decor?.label && (
-        <span className="mx-0.5 mb-px truncate rounded-[5px] bg-accent-soft px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.04em] text-accent-ink">{decor.label}</span>
+        <span className="mx-1 mb-px truncate text-[10px] font-semibold uppercase tracking-[0.04em] text-accent-ink">{decor.label}</span>
       )}
 
       {/* Phones: colored dots; tap for the day's list. */}
