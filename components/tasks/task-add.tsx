@@ -1,7 +1,8 @@
 "use client";
 
 import { useTaskActions } from "@/hooks/api/use-tasks";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAccount } from "@/hooks/api/use-auth";
 import { Plus } from "@/components/ui/icons";
 import { useProject } from "@/lib/project-store";
 import { Kbd } from "@/components/ui/kbd";
@@ -13,6 +14,11 @@ export function TaskAdd({ inputId }: { inputId: string }) {
   const { add: addTask } = useTaskActions();
   const auto = useProject((s) => s.autoAssign);
   const setAuto = useProject((s) => s.setAutoAssign);
+  // Simple mode (no AI): tasks you add are yours, and there's no agent toggle.
+  const nonAi = !!useAccount().data?.user.prefs?.nonAi;
+  useEffect(() => {
+    if (nonAi && auto) setAuto(false);
+  }, [nonAi, auto, setAuto]);
 
   return (
     <div className="flex h-[38px] items-center gap-2.5 rounded-[9px] px-2.5 transition-colors focus-within:bg-hover-soft">
@@ -30,20 +36,26 @@ export function TaskAdd({ inputId }: { inputId: string }) {
             setValue("");
           }
         }}
-        placeholder={auto ? "Add a task and press Enter. An agent will pick it up." : "Add a task and press Enter. It will be assigned to you."}
+        placeholder={
+          auto && !nonAi
+            ? "Add a task and press Enter. An agent will pick it up."
+            : "Add a task and press Enter. It will be assigned to you."
+        }
         className="h-9 min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none"
       />
-      <button
-        type="button"
-        aria-pressed={auto}
-        onClick={() => setAuto(!auto)}
-        className={cn(
-          "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 text-[12px] font-medium transition-colors duration-200",
-          auto ? "bg-accent-soft text-accent-ink" : "bg-hover text-muted",
-        )}
-      >
-        {auto ? "Auto-assign" : "Assign to me"}
-      </button>
+      {!nonAi && (
+        <button
+          type="button"
+          aria-pressed={auto}
+          onClick={() => setAuto(!auto)}
+          className={cn(
+            "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 text-[12px] font-medium transition-colors duration-200",
+            auto ? "bg-accent-soft text-accent-ink" : "bg-hover text-muted",
+          )}
+        >
+          {auto ? "Auto-assign" : "Assign to me"}
+        </button>
+      )}
       <Kbd>↵</Kbd>
     </div>
   );

@@ -385,7 +385,7 @@ function PlanDates({ plan, deadline, onMove }: { plan: Plan; deadline: string; o
 }
 
 /** When a task starts and is due, worked out from the project's dates; click to move either. */
-function DraftDates({ start, due, onChange }: { start: string; due: string; onChange: (patch: { start?: string; due?: string }) => void }) {
+export function DraftDates({ start, due, onChange }: { start: string; due: string; onChange: (patch: { start?: string; due?: string }) => void }) {
   const [open, setOpen] = useState(false);
   const [edge, setEdge] = useState<"start" | "due">("due");
   const s = start ? parseISO(start) : undefined;

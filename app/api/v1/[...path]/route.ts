@@ -56,6 +56,8 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["GET", new RegExp(`^projects/${ID}/messages$`)],
   ["POST", new RegExp(`^projects/${ID}/messages$`)],
   ["GET", new RegExp(`^tasks/${ID}$`)],
+  ["GET", new RegExp(`^tasks/${ID}/impact$`)],
+  ["GET", /^me\/focus$/],
   ["PATCH", new RegExp(`^tasks/${ID}$`)],
   ["DELETE", new RegExp(`^tasks/${ID}$`)],
   ["PUT", new RegExp(`^tasks/${ID}/steps$`)],

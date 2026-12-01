@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell } from "@/components/ui/icons";
-import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useInbox, useUpdateInbox } from "@/hooks/api/use-inbox";
 import type { ApiNotification } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { VERB, href, when } from "./inbox-view";
+import { NotificationFace, NotificationLine, href, when } from "./inbox-view";
 
 /** The bell: unread count, and the latest notifications in a popup. "View all" opens the full inbox. */
 export function InboxBell({ className, align = "start" }: { className?: string; align?: "start" | "end" }) {
@@ -68,7 +67,6 @@ export function InboxBell({ className, align = "start" }: { className?: string; 
           ) : (
             items.map((n) => {
               const unreadItem = !n.readAt;
-              const name = n.actor.name || "Someone";
               return (
                 <button
                   key={n.id}
@@ -77,15 +75,11 @@ export function InboxBell({ className, align = "start" }: { className?: string; 
                   className="flex w-full items-start gap-2.5 rounded-[9px] px-2 py-2 text-left transition-colors hover:bg-float-item"
                 >
                   <span className="mt-px inline-flex size-6 shrink-0 items-center justify-center">
-                    {n.actor.kind === "agent" ? (
-                      <AgentMark size={20} agent={{ id: n.actor.id, name: n.actor.name }} />
-                    ) : (
-                      <PersonAvatar user={{ id: n.actor.id, name, avatarVersion: n.actor.avatarVersion }} size={22} />
-                    )}
+                    <NotificationFace n={n} size={22} />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className={cn("line-clamp-2 text-[13px]", unreadItem ? "text-ink" : "text-muted")}>
-                      <span className={unreadItem ? "font-semibold" : "font-medium"}>{name}</span> {VERB[n.kind]} {n.taskKey ? `${n.taskKey} ${n.task ?? ""}` : n.project}
+                      <NotificationLine n={n} unread={unreadItem} />
                     </span>
                     {n.snippet && <span className="line-clamp-1 text-[12px] text-faint">{n.snippet}</span>}
                   </span>

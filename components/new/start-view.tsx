@@ -12,6 +12,8 @@ import { rise, stagger } from "@/lib/motion";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar, formatDue, parseDue } from "@/components/ui/calendar";
+import { useAccount } from "@/hooks/api/use-auth";
+import { SimpleStart } from "./simple-start";
 
 const STARTERS: Record<string, string> = {
   "Launch a product": "Launch our new product to existing customers next month, with a landing page, an announcement email and a short demo video.",
@@ -21,6 +23,12 @@ const STARTERS: Record<string, string> = {
 };
 
 export function StartView() {
+  // Simple mode (no AI) starts from a name, dates and your own breakdown.
+  const nonAi = !!useAccount().data?.user.prefs?.nonAi;
+  return nonAi ? <SimpleStart /> : <AiStart />;
+}
+
+function AiStart() {
   const router = useRouter();
   const { goal, setGoal, due, setDue } = useDraft();
   const [dueOpen, setDueOpen] = useState(false);

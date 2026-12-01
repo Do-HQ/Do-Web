@@ -17,8 +17,11 @@ export type ApiRole = "admin" | "member" | "guest";
 export type ApiBlock = { id: string; type: "brief" | "tasks" | "note" | "canvas" | "agent" | "files" | "thread" | "chart"; position: number; props: Record<string, unknown> };
 export type ApiKnowledgeItem = { id: string; kind: "link" | "doc"; title: string; url: string; chars: number; status: "reading" | "ready" | "failed"; error: string; addedBy: string; createdAt: string };
 export type ApiKnowledge = { about: string; voice: string; items: ApiKnowledgeItem[] };
-export type ApiEmailPrefs = { off?: boolean; assigned?: boolean; mentioned?: boolean; commented?: boolean; completed?: boolean };
-export type ApiPrefs = { timezone?: string; workStart?: string; workEnd?: string; workdays?: string[]; reduceMotion?: boolean; email?: ApiEmailPrefs };
+export type ApiEmailPrefs = { off?: boolean; assigned?: boolean; mentioned?: boolean; commented?: boolean; completed?: boolean; reminders?: boolean };
+/** Reminders before your tasks are due: off, or how many days ahead (0 is the morning it's due; 1 if unset). */
+export type ApiReminderPrefs = { off?: boolean; daysBefore?: number };
+/** nonAi is Simple mode: projects start from a name, dates and your own breakdown, without AI. */
+export type ApiPrefs = { timezone?: string; workStart?: string; workEnd?: string; workdays?: string[]; reduceMotion?: boolean; email?: ApiEmailPrefs; reminders?: ApiReminderPrefs; nonAi?: boolean };
 /** You, with what only you see. */
 export type ApiProfile = ApiUser & { title: string; avatar: string; prefs: ApiPrefs };
 export type ApiAgentWork = { taskId: string; projectId: string; title: string; project: string; state: "live" | "waiting" | "queued" | "done" | "failed"; when: string };
@@ -267,7 +270,7 @@ export function decisionResult(d: ApiDecision): string | undefined {
 /** One item in your inbox: something someone (or an agent) did that involves you. */
 export type ApiNotification = {
   id: string;
-  kind: "assigned" | "mentioned" | "commented" | "completed" | "replied";
+  kind: "assigned" | "mentioned" | "commented" | "completed" | "replied" | "due_soon" | "overdue";
   actor: ApiOwner;
   projectId: string;
   project: string;

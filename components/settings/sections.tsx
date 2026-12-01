@@ -203,6 +203,12 @@ export function ProfileSettings() {
           />
         </Row>
         <ToggleRow
+          label="Simple mode"
+          hint="No AI: new projects start from a name, dates and your own breakdown, like a regular project tool, and tasks you add are yours. Agents you already have keep working."
+          checked={!!stored.nonAi}
+          onChange={(nonAi) => update.mutate({ prefs: { ...stored, ...prefs, nonAi } })}
+        />
+        <ToggleRow
           label="Reduce motion"
           hint="Turns off movement and slide animations on every device you sign in on. Your device setting is also respected."
           checked={prefs.reduceMotion}
@@ -259,6 +265,10 @@ export function NotificationSettings() {
   const email = stored.email ?? {};
   const on = (k: EmailKind) => email[k] !== false;
   const setEmail = (patch: ApiEmailPrefs) => update.mutate({ prefs: { ...stored, email: { ...email, ...patch } } });
+  const reminders = stored.reminders ?? {};
+  const remindersOn = !reminders.off;
+  const lead = reminders.daysBefore ?? 1;
+  const setReminders = (patch: { off?: boolean; daysBefore?: number }) => update.mutate({ prefs: { ...stored, reminders: { ...reminders, ...patch } } });
 
   return (
     <SettingsPage title="Notifications" lead="Your inbox shows everything that involves you. Choose what also comes by email.">
@@ -271,20 +281,57 @@ export function NotificationSettings() {
               <ToggleRow label="Someone mentions me" hint="Including when an agent answers something you asked it." checked={on("mentioned")} onChange={(mentioned) => setEmail({ mentioned })} />
               <ToggleRow label="Someone comments on my task" checked={on("commented")} onChange={(commented) => setEmail({ commented })} />
               <ToggleRow label="Someone else finishes my task" checked={on("completed")} onChange={(completed) => setEmail({ completed })} />
+              <ToggleRow
+                label="Reminders about my tasks"
+                hint="Before they're due and when they're overdue, with what a slip would hold up."
+                checked={on("reminders") && remindersOn}
+                onChange={(reminders) => setEmail({ reminders })}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Section>
+      <Section title="Reminders">
+        <ToggleRow
+          label="Remind me before my tasks are due"
+          hint="A reminder in your Inbox (and by email, if it's on) saying when it's due and what waits on it. Once more if it goes overdue."
+          checked={remindersOn}
+          onChange={(v) => setReminders({ off: !v })}
+        />
+        <AnimatePresence initial={false}>
+          {remindersOn && (
+            <motion.div {...reveal}>
+              <Row label="When" hint="From 8:00, your time.">
+                <SelectMenu
+                  label="When"
+                  value={String(lead)}
+                  options={LEADS}
+                  onChange={(v) => setReminders({ daysBefore: Number(v) })}
+                  className={CONTROL_W}
+                />
+              </Row>
             </motion.div>
           )}
         </AnimatePresence>
       </Section>
       <Section title="In the app">
         <p className="text-muted">
-          Assignments, mentions and comments go to your Inbox. Decisions agents need from you go to Needs you. Both show a count in the sidebar.
+          Assignments, mentions, comments and reminders go to your Inbox. Decisions agents need from you go to Needs you. Both show a count in the sidebar.
         </p>
       </Section>
     </SettingsPage>
   );
 }
 
-type EmailKind = "assigned" | "mentioned" | "commented" | "completed";
+type EmailKind = "assigned" | "mentioned" | "commented" | "completed" | "reminders";
+
+const LEADS = [
+  { value: "0", label: "The morning it's due" },
+  { value: "1", label: "A day before" },
+  { value: "2", label: "Two days before" },
+  { value: "3", label: "Three days before" },
+  { value: "7", label: "A week before" },
+];
 
 /* ---------------- Workspace ---------------- */
 

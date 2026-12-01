@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { qk } from "@/lib/query-client";
+import { focusKey } from "@/hooks/api/use-insights";
 import { toTask, type ApiTask, type ApiProject } from "@/lib/api/types";
 import type { UiTask } from "@/services";
 
@@ -68,6 +69,9 @@ export function useLiveUpdates(projectId?: string) {
             return { ...old, tasks };
           });
           qc.invalidateQueries({ queryKey: qk.task(t.id) });
+          // A task's dates, owner or status change what's pressing, and what waits on what.
+          qc.invalidateQueries({ queryKey: focusKey });
+          qc.invalidateQueries({ queryKey: ["impact"] });
           break;
         }
         case "task.deleted":

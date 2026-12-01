@@ -20,6 +20,7 @@ import { DuePicker, OwnerMenu, PriorityMenu, StartPicker, StatusMenu } from "./t
 import { TaskSteps } from "./task-steps";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
+import { TaskImpact } from "./task-impact";
 import { Mentions } from "@/lib/mentions";
 import type { Output } from "@/lib/outputs";
 import { OutputCard } from "@/components/outputs/output-card";
@@ -166,6 +167,8 @@ function TaskBody({ task }: { task: Task }) {
           )}
         </div>
       </motion.div>
+
+      <TaskImpact taskId={task.id} done={task.status === "done"} />
 
       {isAgent && (
         <motion.section variants={rise}>

@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { PageBar, PageBody, PageHeader, type } from "@/components/ui/page";
 import { ProjectList } from "@/components/projects/project-list";
 import { HomeInsights } from "./home-insights";
+import { HomeFocus, useFocusSummary } from "./home-focus";
 
 
 function greeting() {
@@ -38,6 +39,10 @@ export function HomeView() {
   const allClear = shown.every((d) => resolved[d.id]);
 
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  // The greeting says how your week looks: your tasks first, then decisions waiting on you.
+  const focus = useFocusSummary();
+  const decisionsLine = open === 0 ? "" : `${open} ${open === 1 ? "thing needs" : "things need"} a decision from you.`;
+  const lead = focus ? [focus, decisionsLine].filter(Boolean).join(" ") : decisionsLine || "Nothing needs you right now. Agents keep working and only come back for decisions.";
 
   return (
     <>
@@ -50,10 +55,8 @@ export function HomeView() {
           title={`${greeting()}${first ? `, ${first}` : ""}.`}
           lead={
             <AnimatePresence mode="wait" initial={false}>
-              <motion.p key={open} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}>
-                {open === 0
-                  ? "Nothing needs you right now. Agents keep working and only come back for decisions."
-                  : `${open} ${open === 1 ? "thing needs" : "things need"} a decision from you.`}
+              <motion.p key={lead} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} className="text-pretty">
+                {lead}
               </motion.p>
             </AnimatePresence>
           }
@@ -66,6 +69,8 @@ export function HomeView() {
           <Kbd>⌘K</Kbd>
         </Link>
       </motion.section>
+
+      <HomeFocus />
 
       <motion.section variants={rise} aria-labelledby="needs-h" className="flex flex-col">
         <div className="mb-2 flex items-baseline gap-2">

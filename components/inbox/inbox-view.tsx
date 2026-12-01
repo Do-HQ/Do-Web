@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { differenceInMinutes, format, isToday, differenceInDays, parseISO } from "date-fns";
-import { Archive, Envelope, EnvelopeOpen } from "@/components/ui/icons";
+import { Archive, Clock, Envelope, EnvelopeOpen } from "@/components/ui/icons";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { ProjectDot } from "@/components/ui/project-dot";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,43 @@ export const VERB: Record<ApiNotification["kind"], string> = {
   commented: "commented on",
   completed: "finished",
   replied: "replied to you in",
+  due_soon: "is due soon",
+  overdue: "is overdue",
 };
+
+/** Reminders come from Squircle itself: the task leads, then "is due soon" or "is overdue". */
+export const isReminder = (n: ApiNotification) => n.kind === "due_soon" || n.kind === "overdue";
+
+/** Who or what a notification is from: their face, or a clock for a reminder. */
+export function NotificationFace({ n, size = 24 }: { n: ApiNotification; size?: number }) {
+  if (isReminder(n))
+    return (
+      <span
+        className={cn("inline-flex items-center justify-center rounded-full", n.kind === "overdue" ? "bg-[color-mix(in_oklab,var(--warn-ink)_14%,transparent)] text-warn-ink" : "bg-accent-soft text-accent-ink")}
+        style={{ width: size, height: size }}
+      >
+        <Clock size={Math.round(size * 0.6)} />
+      </span>
+    );
+  if (n.actor.kind === "agent") return <AgentMark size={size - 2} agent={{ id: n.actor.id, name: n.actor.name }} />;
+  return <PersonAvatar user={{ id: n.actor.id, name: n.actor.name || "Someone", avatarVersion: n.actor.avatarVersion }} size={size} />;
+}
+
+/** The line itself: "Ada assigned you SQ-4 Book venue", or "SQ-4 Book venue is due soon". */
+export function NotificationLine({ n, unread }: { n: ApiNotification; unread: boolean }) {
+  const target = n.taskKey ? `${n.taskKey} ${n.task ?? ""}` : n.project;
+  if (isReminder(n))
+    return (
+      <>
+        <span className={cn(unread ? "font-semibold" : "font-medium")}>{target}</span> <span className={n.kind === "overdue" ? "text-warn-ink" : undefined}>{VERB[n.kind]}</span>
+      </>
+    );
+  return (
+    <>
+      <span className={cn(unread ? "font-semibold" : "font-medium")}>{n.actor.name || "Someone"}</span> {VERB[n.kind]} <span className={cn(unread && "font-medium")}>{target}</span>
+    </>
+  );
+}
 
 export function when(iso: string) {
   const d = parseISO(iso);
@@ -89,7 +125,7 @@ export function InboxView() {
           <motion.div variants={rise} initial="hidden" animate="show" className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1">
               <h1 className={type.title}>Inbox</h1>
-              <p className={cn(type.lead, "mt-1.5")}>When someone assigns you a task, mentions you or comments on your work.</p>
+              <p className={cn(type.lead, "mt-1.5")}>When someone assigns you a task, mentions you or comments on your work, and reminders before your tasks are due.</p>
             </div>
             <Button variant="ghost" size="sm" disabled={unread === 0} onClick={() => update.mutate({ all: true, read: true })}>
               Mark all read
@@ -164,8 +200,6 @@ function Row({
   onArchive: () => void;
 }) {
   const unread = !n.readAt;
-  const name = n.actor.name || "Someone";
-  const target = n.taskKey ? `${n.taskKey} ${n.task ?? ""}` : n.project;
   return (
     <div className={cn("group relative flex items-start gap-3 rounded-[10px] p-2.5 transition-colors hover:bg-hover-soft", selected && "bg-hover")}>
       <button
@@ -176,16 +210,11 @@ function Row({
         className="flex min-w-0 flex-1 items-start gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-[8px]"
       >
         <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center">
-          {n.actor.kind === "agent" ? (
-            <AgentMark size={22} agent={{ id: n.actor.id, name: n.actor.name }} />
-          ) : (
-            <PersonAvatar user={{ id: n.actor.id, name, avatarVersion: n.actor.avatarVersion }} size={24} />
-          )}
+          <NotificationFace n={n} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={cn("line-clamp-2 text-pretty", unread ? "text-ink" : "text-muted")}>
-            <span className={cn(unread ? "font-semibold" : "font-medium")}>{name}</span> {VERB[n.kind]}{" "}
-            <span className={cn(unread && "font-medium")}>{target}</span>
+            <NotificationLine n={n} unread={unread} />
           </span>
           {n.snippet && <span className="line-clamp-2 text-[13px] text-faint">{n.snippet}</span>}
           <span className="flex items-center gap-1.5 text-[12px] text-faint">
