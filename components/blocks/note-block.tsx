@@ -3,6 +3,8 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { NoteToolbar } from "./note-toolbar";
 import { useProject } from "@/lib/project-store";
 import type { Block } from "@/lib/types";
 
@@ -12,7 +14,13 @@ export function NoteBlock({ block }: { block: Block }) {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        // Links open with Cmd/Ctrl-click or from the toolbar, so clicking one still edits the text.
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "heading" ? "Heading" : "Write something, or press / for blocks…"),
       }),
@@ -21,5 +29,10 @@ export function NoteBlock({ block }: { block: Block }) {
     editorProps: { attributes: { class: "squircle-prose outline-none" } },
     onUpdate: ({ editor: e }) => setProps(block.id, { html: e.getHTML() }),
   });
-  return <EditorContent editor={editor} className="max-w-[680px]" />;
+  return (
+    <>
+      {editor && <NoteToolbar editor={editor} />}
+      <EditorContent editor={editor} className="max-w-[680px]" />
+    </>
+  );
 }

@@ -189,6 +189,80 @@
 .squircle-prose ol { list-style: decimal; padding-left: 1.25em; }
 .squircle-prose a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
 .squircle-prose code { font-size: 0.95em; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+.squircle-prose strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.squircle-prose blockquote {
+  padding: 2px 0 2px 16px;
+  color: var(--muted);
+  font-style: italic;
+  box-shadow: inset 3px 0 0 var(--accent-soft-hover, var(--ghost));
+}
+.squircle-prose pre {
+  background: var(--hover-soft);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.squircle-prose pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+.squircle-prose ul li > p,
+.squircle-prose ol li > p {
+  margin: 0;
+}
+/* To-do lists: a round check, done items quieter. */
+.squircle-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.squircle-prose ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.squircle-prose ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 0.3em;
+  user-select: none;
+}
+.squircle-prose ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.squircle-prose ul[data-type="taskList"] input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 5px;
+  background: var(--hover);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.squircle-prose ul[data-type="taskList"] input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+.squircle-prose ul[data-type="taskList"] input[type="checkbox"]:checked::after {
+  content: "";
+  width: 8px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 0 1.75px 1.75px;
+  transform: rotate(-45deg);
+}
+.squircle-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--faint);
+  text-decoration: line-through;
+}
 .squircle-prose .is-empty::before { content: attr(data-placeholder); color: var(--ghost); float: left; height: 0; pointer-events: none; }
 
 /* Canvas block: let Excalidraw sit flat on the page. */

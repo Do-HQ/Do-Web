@@ -31,6 +31,7 @@
     "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "^3.13.0",
     "@tiptap/core": "3.33.1",
+    "@tiptap/extension-list": "3.33.1",
     "@tiptap/extension-mention": "3.33.1",
     "@tiptap/extensions": "3.33.1",
     "@tiptap/pm": "3.33.1",

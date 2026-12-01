@@ -55,7 +55,8 @@ export function PlanView() {
 
   const run = () => {
     asked.current = goal;
-    draft.mutate({ goal, due }, { onSuccess: (d) => setPlan(goal, d) });
+    // The planner lays tasks out up to the deadline; it reads dates as YYYY-MM-DD.
+    draft.mutate({ goal, due: dueToISO(due) }, { onSuccess: (d) => setPlan(goal, d) });
   };
 
   // No goal (say, after a reload): back to the start.

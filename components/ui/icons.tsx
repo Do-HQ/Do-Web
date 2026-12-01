@@ -106,6 +106,17 @@ import {
   VolumeHighIcon,
   ZoomInAreaIcon,
   ZoomOutAreaIcon,
+  TextUnderlineIcon,
+  TextStrikethroughIcon,
+  SourceCodeIcon,
+  LeftToRightListNumberIcon,
+  CheckListIcon,
+  QuoteDownIcon,
+  Heading01Icon,
+  Heading02Icon,
+  Heading03Icon,
+  TextIcon,
+  CodeSquareIcon,
 } from "@hugeicons/core-free-icons";
 
 export type IconWeight = "light" | "regular" | "bold";
@@ -238,6 +249,18 @@ export const Table = make(Table01Icon, "Table");
 export const TextAa = make(TextFontIcon, "TextAa");
 export const TextB = make(TextBoldIcon, "TextB");
 export const TextItalic = make(TextItalicIcon, "TextItalic");
+// Text formatting (the note toolbar).
+export const TextUnderline = make(TextUnderlineIcon, "TextUnderline");
+export const TextStrikethrough = make(TextStrikethroughIcon, "TextStrikethrough");
+export const CodeInline = make(SourceCodeIcon, "CodeInline");
+export const CodeBlock = make(CodeSquareIcon, "CodeBlock");
+export const ListNumbers = make(LeftToRightListNumberIcon, "ListNumbers");
+export const ListChecks = make(CheckListIcon, "ListChecks");
+export const Quotes = make(QuoteDownIcon, "Quotes");
+export const TextHOne = make(Heading01Icon, "TextHOne");
+export const TextHTwo = make(Heading02Icon, "TextHTwo");
+export const TextHThree = make(Heading03Icon, "TextHThree");
+export const TextT = make(TextIcon, "TextT");
 export const Trash = make(Delete02Icon, "Trash");
 export const Tray = make(InboxIcon, "Tray");
 export const Upload = make(Upload04Icon, "Upload");

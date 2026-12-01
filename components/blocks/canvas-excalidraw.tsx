@@ -31,10 +31,20 @@ function seedElements() {
   ]);
 }
 
+/*
+  Light and dark mode: drawings are always stored in light-mode colours, and in
+  dark mode Excalidraw inverts the drawing so it reads on a dark page. That
+  inversion would also flip the page colour, so Excalidraw draws no background
+  of its own ("transparent") and the block's background, which already follows
+  the theme, shows through.
+*/
+const INK = "#1A1A1A";
+
 type Props = {
   /** Saved scene elements; seeded stickies when empty. */
   elements?: readonly unknown[];
-  background: string;
+  /** The block's background. Shown by the block itself, behind a transparent canvas. */
+  background?: string;
   grid: boolean;
   dark: boolean;
   /** Full toolbar and menus (fullscreen) vs. a quieter inline canvas. */
@@ -42,7 +52,7 @@ type Props = {
   onElements: (elements: readonly unknown[]) => void;
 };
 
-export default function CanvasExcalidraw({ elements, background, grid, dark, full, onElements }: Props) {
+export default function CanvasExcalidraw({ elements, grid, dark, full, onElements }: Props) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const lastVersion = useRef(-1);
@@ -51,14 +61,14 @@ export default function CanvasExcalidraw({ elements, background, grid, dark, ful
   // Mount-time scene only: later edits flow out through onChange, so this must not change.
   const [initialData] = useState(() => ({
       elements: (elements?.length ? elements : seedElements()) as ReturnType<typeof seedElements>,
-      appState: { viewBackgroundColor: background, currentItemRoughness: 0, currentItemFontFamily: 2, gridModeEnabled: grid },
+      appState: { viewBackgroundColor: "transparent", currentItemStrokeColor: INK, currentItemRoughness: 0, currentItemFontFamily: 2, gridModeEnabled: grid },
       scrollToContent: true,
   }));
 
-  // Background and grid follow the block settings live.
+  // The grid follows the block settings live. The background is the block's own (see above).
   useEffect(() => {
-    api?.updateScene({ appState: { viewBackgroundColor: background, gridModeEnabled: grid } });
-  }, [api, background, grid]);
+    api?.updateScene({ appState: { viewBackgroundColor: "transparent", gridModeEnabled: grid } });
+  }, [api, grid]);
 
   /*
     Excalidraw caches where its canvas sits on the screen. When the page
