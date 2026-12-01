@@ -53,20 +53,20 @@ export function OnboardingTools() {
   if (!offered.length) return <p className="text-muted">No tools are set up on this Squircle server yet. You can skip this step.</p>;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="-mx-2.5 flex flex-col">
+    <div className="flex flex-col gap-6">
+      <div className="-mx-3 flex flex-col gap-1.5">
         {offered.map((p) => {
           const t = TOOLS[p];
           const on = connected.has(p);
           return (
-            <div key={p} className="flex min-h-[60px] items-center gap-3 rounded-[12px] px-2.5 py-1.5">
+            <div key={p} className="flex min-h-[72px] items-center gap-4 rounded-[12px] px-3 py-3 transition-colors hover:bg-hover-soft">
               <MarkTile mark={t.mark} />
-              <span className="flex min-w-0 flex-1 flex-col gap-px">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-baseline gap-2">
                   <span className="font-medium">{t.name}</span>
                   <span className="text-[11px] text-faint">{personal.has(p) ? "Your account" : "Workspace"}</span>
                 </span>
-                <span className="text-[12px] text-muted">{t.what}</span>
+                <span className="text-pretty text-[12px] leading-relaxed text-muted">{t.what}</span>
               </span>
               {on ? (
                 <span className="shrink-0 px-2 text-[12px] text-success-ink">Connected</span>
@@ -79,8 +79,8 @@ export function OnboardingTools() {
           );
         })}
       </div>
-      <p className="flex items-start gap-2 text-[12px] text-faint">
-        <ShieldCheck size={14} className="mt-px shrink-0" />
+      <p className="flex items-start gap-2 text-pretty text-[12px] leading-relaxed text-faint">
+        <ShieldCheck size={14} className="mt-0.5 shrink-0" />
         You can connect or remove any of these later in Settings → Connections.
       </p>
     </div>
@@ -96,8 +96,8 @@ export function OnboardingTeam({ value, onChange }: { value: TeamChoice; onChang
   if (!agents) return <p className="text-faint">Loading…</p>;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="-mx-2.5 flex flex-col">
+    <div className="flex flex-col gap-6">
+      <div className="-mx-3 flex flex-col gap-1.5">
         {agents.map((a) => {
           const on = !value.remove.includes(a.id);
           const uses = USES[a.name] ?? [];
@@ -109,14 +109,14 @@ export function OnboardingTeam({ value, onChange }: { value: TeamChoice; onChang
               ? `Can use ${have.join(" and ")}${missing.length ? ` · connect ${missing.join(" or ")} for more` : ""}`
               : `Drafts only for now · connect ${missing.join(" or ")} to let it act`;
           return (
-            <div key={a.id} className="flex min-h-[64px] items-center gap-3 rounded-[12px] px-2.5 py-1.5">
+            <div key={a.id} className="flex min-h-[76px] items-center gap-4 rounded-[12px] px-3 py-3 transition-colors hover:bg-hover-soft">
               <motion.span animate={{ opacity: on ? 1 : 0.4 }}>
                 <AgentMark size={38} agent={a} />
               </motion.span>
-              <span className="flex min-w-0 flex-1 flex-col gap-px">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="font-medium">{a.name}</span>
-                <span className="text-[12px] text-muted">{a.job}</span>
-                <span className={cn("text-[12px]", have.length || !uses.length ? "text-faint" : "text-accent-ink")}>{can}</span>
+                <span className="text-pretty text-[12px] leading-relaxed text-muted">{a.job}</span>
+                <span className={cn("text-pretty text-[12px] leading-relaxed", have.length || !uses.length ? "text-faint" : "text-accent-ink")}>{can}</span>
               </span>
               <button
                 type="button"
@@ -132,7 +132,7 @@ export function OnboardingTeam({ value, onChange }: { value: TeamChoice; onChang
           );
         })}
       </div>
-      <p className="text-[12px] text-faint">
+      <p className="text-pretty text-[12px] leading-relaxed text-faint">
         Every agent asks a person before it publishes, emails someone outside the workspace, or spends money. Change what each may do on the Agents page.
       </p>
     </div>

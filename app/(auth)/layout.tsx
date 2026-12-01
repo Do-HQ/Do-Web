@@ -3,12 +3,13 @@ import { BrandLogo } from "@/components/marketing/logo";
 
 /**
  * Sign-in screens: one calm centered column on the app's plain background,
- * with the logo on top and the terms line at the foot.
+ * with the logo on top and the terms line at the foot. Sign-in forms keep
+ * themselves narrow (AuthStack, 360px); onboarding takes a wider column.
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col items-center bg-bg px-4">
-      <main className="flex w-full max-w-[360px] flex-1 flex-col justify-center py-12">
+      <main className="flex w-full max-w-[600px] flex-1 flex-col justify-center py-12">
         <div className="mb-7 flex justify-center">
           <BrandLogo size="lg" />
         </div>

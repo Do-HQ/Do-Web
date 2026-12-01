@@ -182,7 +182,8 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
     goal: "One sentence is enough. Squircle will draft a plan you can change before anything starts.",
   };
   return (
-    <div className="mx-auto w-full max-w-[480px]">
+    // Wider than the sign-in forms (they're 360px): room for tools, agents and kinds of work to breathe.
+    <div className="mx-auto w-full max-w-[560px]">
       {/* Progress */}
       <div className="mb-10 flex items-center gap-3">
         <div className="flex gap-1.5" aria-hidden>
@@ -209,7 +210,7 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
             </h1>
             <p className={`mt-2 text-pretty ${type.lead}`}>{leads[step]}</p>
 
-            <div className="mt-8">
+            <div className="mt-9">
               {step === "name" && (
                 <TextField
                   id="name"
@@ -297,9 +298,9 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
                 />
               )}
               {step === "workspace" && (
-                <fieldset className="mt-6 flex flex-col">
-                  <legend className="mb-1.5 text-[12px] font-medium text-ink-2">What kind of work does your team do?</legend>
-                  <div role="radiogroup" className="-mx-2.5 flex flex-col gap-0.5">
+                <fieldset className="mt-8 flex flex-col">
+                  <legend className="mb-3 text-[12px] font-medium text-ink-2">What kind of work does your team do?</legend>
+                  <div role="radiogroup" className="-mx-3 flex flex-col gap-1">
                     {KINDS.map((k) => {
                       const on = kind === k.id;
                       return (
@@ -312,12 +313,12 @@ function Flow({ steps: initialSteps, initialName }: { steps: Step[]; initialName
                             setKind(k.id);
                             if (wsError) setWsError(null);
                           }}
-                          className={cn("flex min-h-12 items-center gap-3 rounded-[10px] px-2.5 py-1.5 text-left transition-colors", on ? "bg-hover" : "hover:bg-hover-soft")}
+                          className={cn("flex min-h-14 items-center gap-3.5 rounded-[12px] px-3 py-2.5 text-left transition-colors", on ? "bg-hover" : "hover:bg-hover-soft")}
                         >
                           <span className={cn("inline-flex size-4 shrink-0 items-center justify-center rounded-full", on ? "bg-accent-soft" : "bg-hover")}>
                             <motion.span animate={{ scale: on ? 1 : 0 }} transition={springLayout} className="size-[7px] rounded-full bg-accent" />
                           </span>
-                          <span className="flex flex-col">
+                          <span className="flex flex-col gap-0.5">
                             <span className="font-medium">{k.label}</span>
                             <span className="text-[12px] text-faint">{k.sub}</span>
                           </span>
