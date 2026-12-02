@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTheme } from "next-themes";
 import {
   CalendarBlank,
+  CaretDown,
   CaretUpDown,
   Gear,
   House,
@@ -210,6 +211,90 @@ function ProfileMenu({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+/** How many projects show before "Show more". */
+const PROJECTS_SHOWN = 4;
+
+/**
+ * The sidebar's projects: the first four, then "Show N more" to open the rest.
+ * The project you're in always shows, even when it's past the first four.
+ * Open or closed is remembered on this device (lib/ui-store).
+ */
+function SidebarProjects({
+  projects,
+  collapsed,
+  layoutGroup,
+  is,
+}: {
+  projects: { id: string; name: string }[];
+  collapsed: boolean;
+  layoutGroup: string;
+  is: (p: string) => boolean;
+}) {
+  const open = useUi((s) => s.projectsOpen);
+  const setOpen = useUi((s) => s.setProjectsOpen);
+  const toggle = () => setOpen(!open);
+
+  const first = projects.slice(0, PROJECTS_SHOWN);
+  const rest = projects.slice(PROJECTS_SHOWN);
+  // When closed, the current project stays visible even if it's further down the list.
+  const current = rest.find((p) => is(`/p/${p.id}`));
+  const item = (p: { id: string; name: string }) => (
+    <NavItem
+      collapsed={collapsed}
+      layoutGroup={layoutGroup}
+      key={p.id}
+      href={`/p/${p.id}`}
+      active={is(`/p/${p.id}`)}
+      icon={<ProjectMark projectId={p.id} />}
+      label={p.name}
+    />
+  );
+  const more = rest.length - (current ? 1 : 0);
+
+  const button = rest.length > 0 && (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-expanded={open}
+      aria-label={collapsed ? (open ? "Show fewer projects" : `Show ${more} more projects`) : undefined}
+      className={cn(
+        "flex h-8 items-center gap-2.5 rounded-[8px] px-2.5 text-left text-muted transition-colors duration-150 hover:bg-hover hover:text-ink",
+        collapsed && "justify-center",
+      )}
+    >
+      <span className="inline-flex w-4 shrink-0 justify-center">
+        <CaretDown size={13} className={cn("transition-transform duration-200", open && "rotate-180")} />
+      </span>
+      <Label collapsed={collapsed} className="flex-1">
+        {open ? "Show less" : `Show ${more} more`}
+      </Label>
+    </button>
+  );
+
+  return (
+    <>
+      {first.map(item)}
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.div
+            key="rest"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={springSoft}
+            className="flex flex-col gap-px overflow-hidden"
+          >
+            {rest.map(item)}
+          </motion.div>
+        ) : (
+          current && item(current)
+        )}
+      </AnimatePresence>
+      {button && (collapsed ? <Tip label={open ? "Show less" : `Show ${more} more`} side="right">{button}</Tip> : button)}
+    </>
+  );
+}
+
 /** Sidebar contents, shared by the desktop rail and the mobile drawer. */
 export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onToggle }: { layoutGroup?: string; collapsed?: boolean; onToggle?: () => void }) {
   const pathname = usePathname();
@@ -317,17 +402,7 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
         </Link>
       )}
       <div className="flex flex-col gap-px">
-        {projects.map((p) => (
-          <NavItem
-            collapsed={collapsed}
-            layoutGroup={layoutGroup}
-            key={p.id}
-            href={`/p/${p.id}`}
-            active={is(`/p/${p.id}`)}
-            icon={<ProjectMark projectId={p.id} />}
-            label={p.name}
-          />
-        ))}
+        <SidebarProjects projects={projects} collapsed={collapsed} layoutGroup={layoutGroup} is={is} />
         {!guest && <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/new" active={false} icon={<Plus size={14} className="text-muted" />} label="New project" />}
       </div>
 
