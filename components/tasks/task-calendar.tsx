@@ -30,7 +30,8 @@ import { MonthGrid, type DayDecor } from "@/components/calendar/month-grid";
 import { DragLayer, dragJustEnded, dragSource, useDrag, type DropFn } from "@/components/calendar/drag";
 import { ChipWrapContext, isOverdue, tint } from "@/components/calendar/item-chip";
 import { AgentMark, LiveDot, OwnerChip, PersonAvatar } from "@/components/ui/identity";
-import { PriorityIcon, PRIORITY_LABEL, StatusIcon, STATUS_LABEL } from "@/components/ui/status";
+import { PriorityIcon, PRIORITY_LABEL, StatusIcon, statusOf } from "@/components/ui/status";
+import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsPhone } from "@/hooks/use-media";
 import { springSoft } from "@/lib/motion";
@@ -251,6 +252,7 @@ function TaskPreview({ task: t, children, ...pass }: { task: DatedTask; children
   const due = dueOf(t);
   const start = startOf(t);
   const late = isOverdue({ kind: "task", id: t.id, date: due ?? new Date(), title: t.title, color: "", projectId: t.projectId, task: t });
+  const status = statusOf(t, useProjectStatuses());
   return (
     <Tooltip delayDuration={450}>
       <TooltipTrigger asChild {...pass}>
@@ -260,7 +262,7 @@ function TaskPreview({ task: t, children, ...pass }: { task: DatedTask; children
         <span className="flex items-center gap-2 text-[11px] text-faint">
           <span className="tabular-nums">{t.key}</span>
           <StatusIcon status={t.status} size={11} />
-          {STATUS_LABEL[t.status]}
+          <span className="max-w-[110px] truncate">{status.name}</span>
           {t.priority > 0 && (
             <>
               <PriorityIcon priority={t.priority} />
@@ -269,6 +271,12 @@ function TaskPreview({ task: t, children, ...pass }: { task: DatedTask; children
           )}
         </span>
         <p className="mt-1.5 text-pretty font-medium leading-snug text-ink">{t.title}</p>
+        {t.label && (
+          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+            <span className="size-1.5 shrink-0 rounded-full bg-disabled" />
+            <span className="truncate">{t.label}</span>
+          </p>
+        )}
         {t.live && t.status !== "done" && (
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-accent-ink">
             <LiveDot />

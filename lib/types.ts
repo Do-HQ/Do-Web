@@ -5,6 +5,9 @@
  */
 import type { Priority, TaskStatus } from "@/components/ui/status";
 
+/** One column of a project's board. Its kind is what the rest of the app reads (open or done). */
+export type ProjectStatus = { id: string; name: string; kind: TaskStatus };
+
 export type Id = string;
 
 export type Person = { id: Id; name: string };
@@ -24,6 +27,8 @@ export type Project = {
   status: "on-track" | "at-risk" | "paused";
   /** The project's own fields ("Budget: $4,000"). */
   properties?: { id: string; name: string; value: string }[];
+  /** Task statuses in board order (the built-ins plus the project's own). */
+  statuses?: ProjectStatus[];
 };
 
 export type Task = {
@@ -31,7 +36,10 @@ export type Task = {
   key: string;
   projectId: Id;
   title: string;
+  /** The kind of status: to do, doing or done. */
   status: TaskStatus;
+  /** Which of the project's statuses, when it isn't the built-in for its kind. */
+  statusId?: string;
   priority: Priority;
   owner: Owner;
   due?: string;

@@ -161,7 +161,9 @@ export function Sheet({
                 {bottom && <span aria-hidden className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-track" />}
                 <Head title={title} hideTitle={hideTitle} description={description} />
                 {header}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" onPointerDownCapture={(e) => e.stopPropagation()}>
+                {/* Stop presses here before the sheet's drag-to-dismiss sees them, but after the content has
+                    (in the capture phase it would also swallow menus, which open on pointer down). */}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" onPointerDown={(e) => e.stopPropagation()}>
                   {children}
                 </div>
                 {footer && <div className="shrink-0">{footer}</div>}

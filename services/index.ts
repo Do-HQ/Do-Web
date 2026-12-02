@@ -124,7 +124,17 @@ export const projectService = {
       tasks: (r.tasks ?? []).map(toTask),
       blocks: r.blocks ?? [],
     })),
-  update: (id: string, patch: { name?: string; color?: string; status?: string; due?: Date | string; properties?: { id: string; name: string; value: string }[] }) =>
+  update: (
+    id: string,
+    patch: {
+      name?: string;
+      color?: string;
+      status?: string;
+      due?: Date | string;
+      properties?: { id: string; name: string; value: string }[];
+      statuses?: { id: string; name: string; kind: TaskStatus }[];
+    },
+  ) =>
     request<ApiProject>(`projects/${e(id)}`, {
       method: "PATCH",
       body: { ...patch, due: patch.due === undefined ? undefined : toISODate(patch.due) },
@@ -135,6 +145,8 @@ export const projectService = {
 export type TaskChange = {
   title?: string;
   status?: TaskStatus;
+  /** One of the project's statuses (with `status` set to its kind). */
+  statusId?: string;
   priority?: Priority;
   due?: Date | string | null;
   start?: Date | string | null;

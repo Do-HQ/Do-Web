@@ -15,8 +15,9 @@ import { Close as DialogClose } from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentMark, LiveDot, OwnerChip, PersonAvatar } from "@/components/ui/identity";
-import { PRIORITY_LABEL, PriorityIcon, StatusIcon, STATUS_LABEL } from "@/components/ui/status";
-import { DuePicker, OwnerMenu, PriorityMenu, StartPicker, StatusMenu } from "./task-fields";
+import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf } from "@/components/ui/status";
+import { DuePicker, OwnerMenu, PriorityMenu, SectionIcon, SectionPicker, StartPicker, StatusMenu } from "./task-fields";
+import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { TaskSteps } from "./task-steps";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
@@ -62,6 +63,7 @@ function TaskBody({ task }: { task: Task }) {
   const outputs = detail?.outputs ?? NO_OUTPUTS;
   const projectId = useProject((s) => s.projectId);
   const projectName = useProjectData(projectId).data?.project.name ?? "Project";
+  const status = statusOf(task, useProjectStatuses());
   const [change, setChange] = useState("");
   const isAgent = task.owner.kind === "agent";
   const waiting = task.status !== "done" && !!actions.openDecisionFor(task.id);
@@ -129,7 +131,7 @@ function TaskBody({ task }: { task: Task }) {
           <StatusMenu task={task}>
             <button type="button" className={cn(field, task.status === "doing" && "text-accent-ink")}>
               <StatusIcon status={task.status} size={13} />
-              {STATUS_LABEL[task.status]}
+              <span className="max-w-[160px] truncate">{status.name}</span>
             </button>
           </StatusMenu>
           <OwnerMenu task={task}>
@@ -143,6 +145,12 @@ function TaskBody({ task }: { task: Task }) {
               {PRIORITY_LABEL[task.priority]}
             </button>
           </PriorityMenu>
+          <SectionPicker task={task} tip={task.label && task.label.length > 22 ? task.label : undefined}>
+            <button type="button" className={cn(field, !task.label && "text-faint")}>
+              <SectionIcon size={13} className={task.label ? "text-muted" : undefined} />
+              <span className="max-w-[160px] truncate">{task.label || "Section"}</span>
+            </button>
+          </SectionPicker>
           <StartPicker task={task}>
             <button type="button" className={cn(field, !(task as { startDate?: string }).startDate && "text-faint")}>
               {(task as { startDate?: string }).startDate ? `Starts ${format(parseISO((task as { startDate?: string }).startDate!), "MMM d")}` : "Start date"}

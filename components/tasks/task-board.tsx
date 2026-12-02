@@ -10,7 +10,7 @@ import {
   useDragControls,
   type PanInfo,
 } from "motion/react";
-import { CalendarBlank, Plus } from "@/components/ui/icons";
+import { ArrowLeft, ArrowRight, CalendarBlank, DotsThree, PencilSimple, Plus, Trash } from "@/components/ui/icons";
 import { useProject } from "@/lib/project-store";
 import { springLayout } from "@/lib/motion";
 import type { Task } from "@/lib/types";
@@ -20,19 +20,22 @@ import {
   PriorityIcon,
   PRIORITY_LABEL,
   StatusIcon,
-  STATUS_LABEL,
-  type TaskStatus,
+  statusOf,
+  type StatusDef,
 } from "@/components/ui/status";
-import { DuePicker, OwnerMenu, PriorityMenu } from "./task-fields";
+import { isBuiltin, useProjectStatuses, useStatusActions } from "@/hooks/api/use-statuses";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Modal } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { DuePicker, OwnerMenu, PriorityMenu, SectionPicker } from "./task-fields";
+import { StatusEditor } from "./status-editor";
 import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
 
-const ORDER: TaskStatus[] = ["todo", "doing", "done"];
-
-/** Which column (if any) is under a viewport point. */
-function columnAt(x: number, y: number): TaskStatus | null {
+/** Which column (a status ID), if any, is under a viewport point. */
+function columnAt(x: number, y: number): string | null {
   for (const el of document.elementsFromPoint(x, y)) {
-    const s = (el as HTMLElement).dataset?.column as TaskStatus | undefined;
+    const s = (el as HTMLElement).dataset?.column;
     if (s) return s;
   }
   return null;
@@ -47,38 +50,50 @@ function columnAt(x: number, y: number): TaskStatus | null {
  */
 export function TaskBoard({ scope }: { scope: string }) {
   const tasks = useVisibleTasks();
+  const statuses = useProjectStatuses();
   const { setStatus } = useTaskActions();
-  const [hover, setHover] = useState<TaskStatus | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const canDrag = useMedia("(pointer: fine)");
+
 
   return (
     <LayoutGroup id={`board-${scope}`}>
       {/* Lanes sit side by side once there's room for three readable ones (by the board's own width,
           not the window's, so the sidebar and chat are counted); until then they scroll sideways. */}
       <div className="@container">
-        <div className="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:px-0 @[780px]:grid @[780px]:snap-none @[780px]:grid-cols-3 @[780px]:overflow-visible">
-          {ORDER.map((status) => {
-            const cards = tasks.filter((t) => t.status === status);
+        {/* Lanes share the width down to a readable 232px each; past that the board scrolls sideways. */}
+        <div
+          style={{ "--lanes": statuses.length } as React.CSSProperties}
+          className={cn(
+            "-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:px-0 @[780px]:grid @[780px]:snap-none @[780px]:grid-cols-[repeat(var(--lanes),minmax(232px,1fr))_auto]",
+            // Three lanes always fit: let a dragged card float free of the board's edges.
+            statuses.length <= 3 && "@[780px]:overflow-visible",
+          )}
+        >
+          {statuses.map((status, i) => {
+            const cards = tasks.filter((t) => statusOf(t, statuses).id === status.id);
             return (
               <section
-                key={status}
-                data-column={status}
-                aria-label={`${STATUS_LABEL[status]}, ${cards.length} tasks`}
+                key={status.id}
+                data-column={status.id}
+                aria-label={`${status.name}, ${cards.length} tasks`}
                 className={cn(
-                  "flex w-[272px] max-w-[85vw] shrink-0 snap-start flex-col gap-1.5 rounded-[14px] p-1.5 transition-colors duration-200 @[780px]:w-auto @[780px]:max-w-none",
-                  hover === status
+                  "group/lane flex w-[272px] max-w-[85vw] shrink-0 snap-start flex-col gap-1.5 rounded-[14px] p-1.5 transition-colors duration-200 @[780px]:w-auto @[780px]:max-w-none",
+                  hover === status.id
                     ? "bg-accent-soft/60"
                     : "bg-float/70 dark:bg-hover-soft",
                 )}
               >
-                <header className="flex h-8 items-center gap-2 px-2">
-                  <StatusIcon status={status} size={13} />
-                  <span className="font-medium text-ink">
-                    {STATUS_LABEL[status]}
+                <header className="flex h-8 items-center gap-2 pl-2 pr-1">
+                  <StatusIcon status={status.kind} size={13} />
+                  <span className="min-w-0 truncate font-medium text-ink" title={status.name}>
+                    {status.name}
                   </span>
                   <span className="tabular-nums text-[12px] text-faint">
                     {cards.length}
                   </span>
+                  <LaneMenu status={status} count={cards.length} first={i === 0} last={i === statuses.length - 1} />
                 </header>
                 <AnimatePresence initial={false}>
                   {cards.map((t) => (
@@ -88,9 +103,11 @@ export function TaskBoard({ scope }: { scope: string }) {
                       scope={scope}
                       draggable={canDrag}
                       onHover={setHover}
+                      status={status}
                       onDrop={(to) => {
                         setHover(null);
-                        if (to && to !== t.status) setStatus(t.id, to);
+                        const next = statuses.find((s) => s.id === to);
+                        if (next && next.id !== status.id) setStatus(t.id, next);
                       }}
                     />
                   ))}
@@ -104,8 +121,17 @@ export function TaskBoard({ scope }: { scope: string }) {
               </section>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="flex h-11 w-[200px] shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-[14px] px-3 text-[13px] text-faint transition-colors hover:bg-hover-soft hover:text-ink-2 @[780px]:w-auto"
+          >
+            <Plus size={13} />
+            Add status
+          </button>
         </div>
       </div>
+      <StatusEditor open={adding} onOpenChange={setAdding} />
     </LayoutGroup>
   );
 }
@@ -123,14 +149,16 @@ function Card({
   task: t,
   scope,
   draggable,
+  status,
   onHover,
   onDrop,
 }: {
   task: Task;
   scope: string;
   draggable: boolean;
-  onHover: (s: TaskStatus | null) => void;
-  onDrop: (s: TaskStatus | null) => void;
+  status: StatusDef;
+  onHover: (s: string | null) => void;
+  onDrop: (s: string | null) => void;
 }) {
   const openTask = useProject((s) => s.openTask);
   const { cycleStatus: cycle } = useTaskActions();
@@ -197,7 +225,7 @@ function Card({
         }
         role="button"
         tabIndex={0}
-        aria-label={`${t.key} ${t.title}, ${STATUS_LABEL[t.status]}. Open task`}
+        aria-label={`${t.key} ${t.title}, ${status.name}. Open task`}
         className={cn(
           "group/card relative select-none rounded-[11px] outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
           draggable && "cursor-grab",
@@ -223,12 +251,29 @@ function Card({
               </button>
             </PriorityMenu>
             <span className="tabular-nums text-[11px] text-ghost">{t.key}</span>
-            {t.label && (
-              <span className="ml-auto inline-flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
-                <span className="size-1.5 shrink-0 rounded-full bg-disabled" />
-                <span className="truncate">{t.label}</span>
-              </span>
-            )}
+            <SectionPicker task={t} align="end" tip={t.label}>
+              <button
+                type="button"
+                {...own}
+                aria-label={t.label ? `Section: ${t.label}. Change` : "Add to a section"}
+                className={cn(
+                  chip,
+                  "-mr-1 ml-auto h-5 min-w-0 max-w-[60%] text-[11px]",
+                  t.label
+                    ? "text-muted"
+                    : "text-ghost opacity-0 focus-visible:opacity-100 group-hover/card:opacity-100 max-sm:hidden",
+                )}
+              >
+                {t.label ? (
+                  <>
+                    <span className="size-1.5 shrink-0 rounded-full bg-disabled" />
+                    <span className="truncate">{t.label}</span>
+                  </>
+                ) : (
+                  "Section"
+                )}
+              </button>
+            </SectionPicker>
           </div>
 
           <div className="flex items-start gap-2">
@@ -239,7 +284,7 @@ function Card({
                 e.stopPropagation();
                 cycle(t.id);
               }}
-              aria-label={`Status: ${STATUS_LABEL[t.status]}. Click to change`}
+              aria-label={`Status: ${status.name}. Click to change`}
               className="mt-[2px] inline-flex shrink-0 rounded-full active:scale-90"
             >
               <StatusIcon status={t.status} />
@@ -303,7 +348,7 @@ function Card({
 }
 
 /** "New task" at the bottom of a lane: type, press Enter, and it lands in this status. */
-function LaneAdd({ status }: { status: TaskStatus }) {
+function LaneAdd({ status }: { status: StatusDef }) {
   const { add } = useTaskActions();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
@@ -322,11 +367,11 @@ function LaneAdd({ status }: { status: TaskStatus }) {
   }
   return (
     <div className="rounded-[11px] bg-bg p-2 dark:bg-hover">
-      <label className="sr-only" htmlFor={`lane-add-${status}`}>
-        New task in {STATUS_LABEL[status]}
+      <label className="sr-only" htmlFor={`lane-add-${status.id}`}>
+        New task in {status.name}
       </label>
       <input
-        id={`lane-add-${status}`}
+        id={`lane-add-${status.id}`}
         autoFocus
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -345,5 +390,78 @@ function LaneAdd({ status }: { status: TaskStatus }) {
         className="h-7 w-full bg-transparent px-1 text-[16px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-ghost sm:text-[13px]"
       />
     </div>
+  );
+}
+
+/** A lane's own menu: edit its name and kind, move it, or remove it (not the built-ins). */
+function LaneMenu({ status, count, first, last }: { status: StatusDef; count: number; first: boolean; last: boolean }) {
+  const a = useStatusActions();
+  const statuses = useProjectStatuses();
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const builtin = isBuiltin(status.id);
+  const fallback = statuses.find((s) => s.id === status.kind)?.name ?? "its kind";
+  return (
+    <>
+      <Menu>
+        <MenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${status.name} options`}
+            className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint opacity-0 transition-[opacity,background-color] hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/lane:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100"
+          >
+            <DotsThree size={16} />
+          </button>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuItem icon={<PencilSimple size={13} />} onSelect={() => setEditing(true)}>
+            Edit status
+          </MenuItem>
+          {!first && (
+            <MenuItem icon={<ArrowLeft size={13} />} onSelect={() => a.move(status.id, -1)}>
+              Move left
+            </MenuItem>
+          )}
+          {!last && (
+            <MenuItem icon={<ArrowRight size={13} />} onSelect={() => a.move(status.id, 1)}>
+              Move right
+            </MenuItem>
+          )}
+          {!builtin && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={<Trash size={13} />} danger onSelect={() => (count ? setConfirm(true) : a.remove(status.id))}>
+                Delete status
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      <StatusEditor open={editing} onOpenChange={setEditing} status={status} />
+      <Modal
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={`Delete “${status.name}”?`}
+        description={`Its ${count} ${count === 1 ? "task moves" : "tasks move"} to ${fallback}. Nothing else changes.`}
+        className="sm:w-[min(400px,calc(100vw-32px))]"
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="soft"
+            size="sm"
+            className="text-[#B42318] dark:text-[#F97066]"
+            onClick={() => {
+              setConfirm(false);
+              a.remove(status.id);
+            }}
+          >
+            Delete status
+          </Button>
+        </div>
+      </Modal>
+    </>
   );
 }

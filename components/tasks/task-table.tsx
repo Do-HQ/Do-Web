@@ -17,21 +17,24 @@ import {
 import {
   PriorityIcon,
   StatusIcon,
-  STATUS_LABEL,
+  statusOf,
+  type StatusDef,
   type TaskStatus,
 } from "@/components/ui/status";
-import { DuePicker, OwnerMenu, PriorityMenu } from "./task-fields";
+import { useProjectStatuses } from "@/hooks/api/use-statuses";
+import { DuePicker, OwnerMenu, PriorityMenu, SectionPicker } from "./task-fields";
 import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
 
-const ORDER: TaskStatus[] = ["doing", "todo", "done"];
+// Groups run in progress, then not started, then done; a project's own statuses sit with their kind.
+const KIND_ORDER: TaskStatus[] = ["doing", "todo", "done"];
 
 // Phone: status · title · owner avatar. sm+: the full Linear-style row.
 const GRID =
-  "grid-cols-[18px_minmax(0,1fr)_auto] @[640px]:grid-cols-[18px_52px_18px_minmax(0,1fr)_84px_140px_50px]";
+  "grid-cols-[18px_minmax(0,1fr)_auto] @[640px]:grid-cols-[18px_52px_18px_minmax(0,1fr)_136px_140px_50px]";
 
 type Item =
-  | { kind: "header"; status: TaskStatus; count: number }
+  | { kind: "header"; status: StatusDef; count: number }
   | { kind: "row"; task: Task };
 
 /**
@@ -44,18 +47,21 @@ export function TaskTable() {
   const filter = useContext(TaskFilterContext);
   const density = useProject((s) => s.ui.density);
   const projectId = useProject((s) => s.projectId);
-  const [open, toggle] = useOpenGroups(projectId);
+  const statuses = useProjectStatuses();
+  const [stored, toggle] = useOpenGroups(projectId);
+  const isOpen = (s: StatusDef) => stored[s.id] ?? s.kind !== "done";
   const rowH = density === "comfy" ? 38 : 32;
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    for (const status of ORDER) {
-      const rows = tasks.filter((t) => t.status === status);
+    const groups = KIND_ORDER.flatMap((k) => statuses.filter((s) => s.kind === k));
+    for (const status of groups) {
+      const rows = tasks.filter((t) => statusOf(t, statuses).id === status.id);
       out.push({ kind: "header", status, count: rows.length });
-      if (open[status]) rows.forEach((task) => out.push({ kind: "row", task }));
+      if (stored[status.id] ?? status.kind !== "done") rows.forEach((task) => out.push({ kind: "row", task }));
     }
     return out;
-  }, [tasks, open]);
+  }, [tasks, stored, statuses]);
 
   if (tasks.length === 0) {
     return (
@@ -77,14 +83,14 @@ export function TaskTable() {
         {items.map((it) =>
           it.kind === "header" ? (
             <GroupHeader
-              key={`h-${it.status}`}
+              key={`h-${it.status.id}`}
               status={it.status}
               count={it.count}
-              open={open[it.status]}
-              onToggle={() => toggle(it.status)}
+              open={isOpen(it.status)}
+              onToggle={() => toggle(it.status.id, !isOpen(it.status))}
             />
           ) : (
-            <TaskRow key={it.task.id} task={it.task} height={rowH} />
+            <TaskRow key={it.task.id} task={it.task} height={rowH} status={statusOf(it.task, statuses)} />
           ),
         )}
       </AnimatePresence>
@@ -92,8 +98,9 @@ export function TaskTable() {
   );
 }
 
-type OpenGroups = Record<TaskStatus, boolean>;
-const DEFAULT_OPEN: OpenGroups = { doing: true, todo: true, done: false };
+/** Open or closed, by status ID; a status not in here is open unless it's a done one. */
+type OpenGroups = Record<string, boolean>;
+const DEFAULT_OPEN: OpenGroups = {};
 const groupKey = (projectId: string) => `sq.taskGroups.${projectId}`;
 const groupListeners = new Set<() => void>();
 // One cached object per stored value, so React sees a stable snapshot.
@@ -111,7 +118,7 @@ function readGroups(projectId: string): OpenGroups {
   let value = DEFAULT_OPEN;
   try {
     if (raw)
-      value = { ...DEFAULT_OPEN, ...(JSON.parse(raw) as Partial<OpenGroups>) };
+      value = { ...DEFAULT_OPEN, ...(JSON.parse(raw) as OpenGroups) };
   } catch {
     /* a bad value: start over */
   }
@@ -122,7 +129,7 @@ function readGroups(projectId: string): OpenGroups {
 /** Which status groups are open in this project, remembered in this browser. */
 function useOpenGroups(
   projectId: string,
-): [OpenGroups, (s: TaskStatus) => void] {
+): [OpenGroups, (id: string, open: boolean) => void] {
   const open = useSyncExternalStore(
     (cb) => {
       groupListeners.add(cb);
@@ -131,8 +138,8 @@ function useOpenGroups(
     () => readGroups(projectId),
     () => DEFAULT_OPEN,
   );
-  const toggle = (status: TaskStatus) => {
-    const next = { ...open, [status]: !open[status] };
+  const toggle = (id: string, next_: boolean) => {
+    const next = { ...open, [id]: next_ };
     try {
       localStorage.setItem(groupKey(projectId), JSON.stringify(next));
     } catch {
@@ -149,7 +156,7 @@ function GroupHeader({
   open,
   onToggle,
 }: {
-  status: TaskStatus;
+  status: StatusDef;
   count: number;
   open: boolean;
   onToggle?: () => void;
@@ -173,8 +180,8 @@ function GroupHeader({
       >
         <CaretRight size={10} weight="bold" />
       </motion.span>
-      <StatusIcon status={status} size={12} />
-      <span className="font-medium">{STATUS_LABEL[status]}</span>
+      <StatusIcon status={status.kind} size={12} />
+      <span className="truncate font-medium">{status.name}</span>
       <motion.span
         key={count}
         initial={{ opacity: 0, y: -3 }}
@@ -192,7 +199,7 @@ function GroupHeader({
 
 const cell = "rounded-md transition-colors hover:bg-hover";
 
-function TaskRow({ task, height }: { task: Task; height: number }) {
+function TaskRow({ task, height, status }: { task: Task; height: number; status: StatusDef }) {
   const { cycleStatus: cycle } = useTaskActions();
   const openTask = useProject((s) => s.openTask);
   const done = task.status === "done";
@@ -231,7 +238,7 @@ function TaskRow({ task, height }: { task: Task; height: number }) {
         <button
           type="button"
           onClick={() => cycle(task.id)}
-          aria-label={`Status: ${STATUS_LABEL[task.status]}. Click to change`}
+          aria-label={`Status: ${status.name}. Click to change`}
           className="inline-flex size-[18px] items-center justify-center rounded-full active:scale-90"
         >
           <StatusIcon status={task.status} />
@@ -269,10 +276,28 @@ function TaskRow({ task, height }: { task: Task; height: number }) {
             </span>
           )}
         </button>
-        <span className="hidden items-center gap-1.5 text-[12px] text-muted @[640px]:flex">
-          {task.label && <span className="size-1.5 rounded-full bg-disabled" />}
-          {task.label}
-        </span>
+        <SectionPicker task={task} tip={task.label}>
+          <button
+            type="button"
+            aria-label={task.label ? `Section: ${task.label}. Change` : "Add to a section"}
+            className={cn(
+              cell,
+              "group/section -mx-1 hidden min-w-0 items-center gap-1.5 px-1 py-1 text-left text-[12px] @[640px]:flex",
+              task.label ? "text-muted" : "text-ghost",
+            )}
+          >
+            {task.label ? (
+              <>
+                <span className="size-1.5 shrink-0 rounded-full bg-disabled" />
+                <span className="min-w-0 truncate whitespace-nowrap">{task.label}</span>
+              </>
+            ) : (
+              <span className="opacity-0 transition-opacity group-hover/section:opacity-100 group-focus-visible/section:opacity-100">
+                Add section
+              </span>
+            )}
+          </button>
+        </SectionPicker>
         <OwnerMenu task={task}>
           <button
             type="button"

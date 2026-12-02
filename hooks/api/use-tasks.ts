@@ -7,7 +7,7 @@ import { qk } from "@/lib/query-client";
 import { guessAgent, useProject } from "@/lib/project-store";
 import type { Owner } from "@/lib/types";
 import type { PickChoice } from "@/components/ui/people-picker";
-import { NEXT_STATUS, type Priority, type TaskStatus } from "@/components/ui/status";
+import { NEXT_STATUS, type Priority, type StatusDef, type TaskStatus } from "@/components/ui/status";
 import { formatDue } from "@/components/ui/calendar";
 import { useProjectData } from "./use-projects";
 import { useAgents, useMe, useMembers } from "./use-workspace";
@@ -70,7 +70,7 @@ export function useTaskActions() {
   });
 
   const create = useMutation({
-    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: TaskStatus; dates?: Dates; tempId: string }) =>
+    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: StatusDef; dates?: Dates; tempId: string }) =>
       taskService.create(projectId, title, agentId),
     onMutate: async ({ title, tempId, status, agentId, dates }) => {
       await qc.cancelQueries({ queryKey: key });
@@ -80,7 +80,8 @@ export function useTaskActions() {
         key: "…",
         projectId,
         title,
-        status: status ?? "todo",
+        status: status?.kind ?? "todo",
+        statusId: status && status.id !== status.kind ? status.id : undefined,
         priority: 0,
         owner: agent ? { kind: "agent", id: agent.id, name: agent.name } : { kind: "person", id: "", name: "Unassigned" },
         ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}),
@@ -101,14 +102,17 @@ export function useTaskActions() {
       });
       // Status and dates aren't part of creating a task; they follow in one update.
       const change: TaskChange = {};
-      if (status && status !== "todo") change.status = status;
+      if (status && status.id !== "todo") {
+        change.status = status.kind;
+        change.statusId = status.id;
+      }
       if (dates?.due) change.due = dates.due;
       if (dates?.start) change.start = dates.start;
       if (Object.keys(change).length) {
         update.mutate({
           id: task.id,
           change,
-          optimistic: { status: change.status ?? task.status, ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}), ...(dates?.start ? { startDate: iso(dates.start) } : {}) },
+          optimistic: { status: change.status ?? task.status, statusId: status && status.id !== status.kind ? status.id : undefined, ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}), ...(dates?.start ? { startDate: iso(dates.start) } : {}) },
         });
       }
     },
@@ -153,10 +157,20 @@ export function useTaskActions() {
   const agentId = (name: string) => agents?.find((a) => a.name === name || `${a.name} agent` === name)?.id;
 
   return {
-    setStatus: (id: string, status: TaskStatus) => update.mutate({ id, change: { status }, optimistic: { status } }),
+    /** A built-in status (its kind) or one of the project's own. */
+    setStatus: (id: string, to: TaskStatus | StatusDef) => {
+      const s: StatusDef = typeof to === "string" ? { id: to, name: to, kind: to } : to;
+      const own = s.id !== s.kind ? s.id : undefined;
+      update.mutate({ id, change: { status: s.kind, statusId: s.id }, optimistic: { status: s.kind, statusId: own } });
+    },
     cycleStatus: (id: string) => {
       const t = tasks.find((x) => x.id === id);
-      if (t) update.mutate({ id, change: { status: NEXT_STATUS[t.status] }, optimistic: { status: NEXT_STATUS[t.status] } });
+      if (t) update.mutate({ id, change: { status: NEXT_STATUS[t.status] }, optimistic: { status: NEXT_STATUS[t.status], statusId: undefined } });
+    },
+    /** The task's section; "" takes it out of one. */
+    setLabel: (id: string, label: string) => {
+      const clean = label.trim().slice(0, 40);
+      update.mutate({ id, change: { label: clean }, optimistic: { label: clean || undefined } });
     },
     setPriority: (id: string, priority: Priority) => update.mutate({ id, change: { priority }, optimistic: { priority } }),
     setDue: (id: string, date: Date | null) =>
@@ -195,7 +209,8 @@ export function useTaskActions() {
 
     /** Add a task. With auto-assign on, the best-fit agent picks it up. */
     /** Add a task, optionally straight into a status (board lanes) or onto dates (the calendar). */
-    add: (title: string, status?: TaskStatus, dates?: Dates) => {
+    add: (title: string, to?: TaskStatus | StatusDef, dates?: Dates) => {
+      const status: StatusDef | undefined = typeof to === "string" ? { id: to, name: to, kind: to } : to;
       const aid = autoAssign ? agentId(guessAgent(title)) : undefined;
       create.mutate({ title, status, dates, agentId: aid, tempId: `temp-${Date.now()}` });
     },

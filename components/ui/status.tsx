@@ -8,6 +8,21 @@ export type TaskStatus = "todo" | "doing" | "done";
 export const STATUS_LABEL: Record<TaskStatus, string> = { todo: "To do", doing: "Doing", done: "Done" };
 export const NEXT_STATUS: Record<TaskStatus, TaskStatus> = { todo: "doing", doing: "done", done: "todo" };
 
+/** A project's status: a column on its board. Kind is one of the three above. */
+export type StatusDef = { id: string; name: string; kind: TaskStatus };
+export const BUILTIN_STATUSES: StatusDef[] = [
+  { id: "todo", name: "To do", kind: "todo" },
+  { id: "doing", name: "Doing", kind: "doing" },
+  { id: "done", name: "Done", kind: "done" },
+];
+export const KIND_LABEL: Record<TaskStatus, string> = { todo: "Not started", doing: "In progress", done: "Done" };
+
+/** The status a task is in: its own, or the project's status for its kind (agents only change the kind). */
+export function statusOf(task: { status: TaskStatus; statusId?: string }, statuses: StatusDef[]): StatusDef {
+  const own = task.statusId ? statuses.find((s) => s.id === task.statusId && s.kind === task.status) : undefined;
+  return own ?? statuses.find((s) => s.id === task.status) ?? statuses.find((s) => s.kind === task.status) ?? BUILTIN_STATUSES.find((s) => s.id === task.status)!;
+}
+
 /** Outline status glyphs: empty ring, half-filled ring, ring with a dot. Pops when it changes. */
 export function StatusIcon({ status, size = 14, className }: { status: TaskStatus; size?: number; className?: string }) {
   return (

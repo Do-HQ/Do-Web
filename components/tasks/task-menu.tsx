@@ -24,7 +24,9 @@ import { Calendar, parseDue } from "@/components/ui/calendar";
 import { PeopleCommand } from "@/components/ui/people-picker";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PRIORITY_LABEL, PriorityIcon, StatusIcon, STATUS_LABEL, type Priority, type TaskStatus } from "@/components/ui/status";
+import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf, type Priority } from "@/components/ui/status";
+import { useProjectStatuses } from "@/hooks/api/use-statuses";
+import { SectionCommand, SectionIcon } from "./task-fields";
 import { cn } from "@/lib/utils";
 
 const surface = "float-surface z-[60] min-w-[224px] rounded-xl bg-float p-1.5 outline-none";
@@ -72,6 +74,8 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
   const openTask = useProject((s) => s.openTask);
   const projectId = useProject((s) => s.projectId);
   const [confirm, setConfirm] = useState(false);
+  const statuses = useProjectStatuses();
+  const status = statusOf(task, statuses);
 
   const dueISO = (task as { dueDate?: string }).dueDate;
   const startISO = (task as { startDate?: string }).startDate;
@@ -102,12 +106,25 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
             </Item>
             <Sep />
 
-            <Sub icon={<StatusIcon status={task.status} size={13} />} label="Status" value={STATUS_LABEL[task.status]}>
-              {(["todo", "doing", "done"] as TaskStatus[]).map((s) => (
-                <Item key={s} icon={<StatusIcon status={s} size={13} />} checked={task.status === s} onSelect={() => a.setStatus(task.id, s)}>
-                  {STATUS_LABEL[s]}
+            <Sub icon={<StatusIcon status={task.status} size={13} />} label="Status" value={status.name}>
+              {statuses.map((s) => (
+                <Item key={s.id} icon={<StatusIcon status={s.kind} size={13} />} checked={status.id === s.id} onSelect={() => a.setStatus(task.id, s)}>
+                  {s.name}
                 </Item>
               ))}
+            </Sub>
+
+            <Sub icon={<SectionIcon size={14} />} label="Section" value={task.label} className="w-auto">
+              {/* The box keeps its keys; the menu's own type-to-jump would take them otherwise. */}
+              <div onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
+                <SectionCommand
+                  value={task.label}
+                  onPick={(l) => {
+                    if (l !== (task.label ?? "")) a.setLabel(task.id, l);
+                    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+                  }}
+                />
+              </div>
             </Sub>
 
             <Sub icon={<PriorityIcon priority={task.priority} />} label="Priority" value={task.priority ? PRIORITY_LABEL[task.priority] : undefined}>

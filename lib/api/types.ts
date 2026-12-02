@@ -8,7 +8,7 @@ import type { Decision } from "@/lib/workspace-store";
 import type { Output, OutputContent } from "@/lib/outputs";
 import type { Step } from "@/lib/agent-steps";
 import type { Comment } from "@/lib/project-store";
-import type { Priority } from "@/components/ui/status";
+import { BUILTIN_STATUSES, type Priority } from "@/components/ui/status";
 
 export type ApiOwner = { kind: "agent" | "person" | "none"; id?: string; name?: string; avatarVersion?: string };
 /** avatarVersion is set when they have a photo (see PersonAvatar / avatarUrl). */
@@ -111,9 +111,13 @@ export type ApiProject = {
   status: "on-track" | "at-risk" | "off-track" | "paused" | "done";
   due: string | null;
   properties?: { id: string; name: string; value: string }[];
+  /** Task statuses in board order; always includes the built-ins todo, doing and done. */
+  statuses?: ApiTaskStatus[];
   createdAt: string;
   stats?: { tasks: number; done: number; agentsWorking: number; waiting: number };
 };
+
+export type ApiTaskStatus = { id: string; name: string; kind: "todo" | "doing" | "done" };
 
 export type ApiTask = {
   id: string;
@@ -121,6 +125,8 @@ export type ApiTask = {
   key: string;
   title: string;
   status: "todo" | "doing" | "done";
+  /** One of the project's own statuses; null means the built-in for `status`. */
+  statusId?: string | null;
   priority: number;
   owner: ApiOwner;
   due: string | null;
@@ -204,6 +210,7 @@ export function toTask(t: ApiTask): Task & { dueDate?: string; startDate?: strin
     projectId: t.projectId,
     title: t.title,
     status: t.status,
+    statusId: t.statusId ?? undefined,
     priority: Math.min(4, Math.max(0, t.priority)) as Priority,
     owner: toOwner(t.owner),
     due: dueLabel(t.due),
@@ -231,6 +238,7 @@ export function toProject(p: ApiProject): Project & { progress?: ProjectProgress
     due: dueLabel(p.due) ?? "—",
     status: p.status === "paused" ? "paused" : p.status === "at-risk" || p.status === "off-track" ? "at-risk" : "on-track",
     properties: p.properties ?? [],
+    statuses: p.statuses?.length ? p.statuses : BUILTIN_STATUSES,
   };
 }
 
