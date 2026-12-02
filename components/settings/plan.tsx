@@ -146,7 +146,8 @@ export function PlanSettings() {
   const elapsed = Math.max(1, days.filter((d) => d.date <= today).length);
   const projected = Math.round((u.runs / elapsed) * days.length);
   const peak = Math.max(4, ...days.map((d) => d.runs));
-  const top = u.byAgent[0]?.runs || 1;
+  const byAgent = u.byAgent ?? []; // older servers send null when no agent ran
+  const top = byAgent[0]?.runs || 1;
   const tokens = u.inputTokens + u.outputTokens;
 
   return (
@@ -198,11 +199,11 @@ export function PlanSettings() {
       </Section>
 
       <Section title="By agent">
-        {u.byAgent.length === 0 ? (
+        {byAgent.length === 0 ? (
           <p className="pt-1 text-muted">No agent has finished anything this month.</p>
         ) : (
           <div className="flex flex-col gap-1 pt-1">
-            {u.byAgent.map((a, i) => (
+            {byAgent.map((a, i) => (
               <div key={a.agentId} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-1 sm:grid-cols-[180px_minmax(0,1fr)_72px]">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <AgentMark size={16} agent={{ id: a.agentId, name: a.name }} />
