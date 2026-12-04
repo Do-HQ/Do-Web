@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backendFetch } from "@/lib/server/backend";
-import { activeWorkspace, SESSION_COOKIE, sessionToken } from "@/lib/server/session";
+import { activeWorkspace, clearSessionCookies, sessionToken } from "@/lib/server/session";
 
 /**
  * The browser's only door to the API. It forwards an allowlisted set of
@@ -158,7 +158,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
       headers: { ...noStore, "Content-Type": "application/json", ...(res.headers.get("retry-after") ? { "Retry-After": res.headers.get("retry-after")! } : {}) },
     });
     // An expired or revoked session: drop the cookie so the next page load goes to sign-in.
-    if (res.status === 401 && session) out.cookies.delete(SESSION_COOKIE);
+    if (res.status === 401 && session) clearSessionCookies(out, "session");
     return out;
   } catch {
     return error(502, "api_unreachable", "Squircle can't reach its server right now. Try again in a moment.");

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
 
 /**
  * The session lives in one cookie that page JavaScript can't read (httpOnly),
@@ -31,4 +32,14 @@ export async function activeWorkspace(): Promise<string | null> {
 export async function sessionToken(): Promise<string | null> {
   const jar = await cookies();
   return jar.get(SESSION_COOKIE)?.value ?? null;
+}
+
+/**
+ * Removes the session and workspace cookies. A plain cookies.delete() leaves
+ * out Secure, and browsers refuse to change a __Host- cookie without it, so
+ * in production the cookie stayed and signing out didn't stick.
+ */
+export function clearSessionCookies(res: NextResponse, which: "session" | "both" = "both") {
+  res.cookies.set(SESSION_COOKIE, "", sessionCookieOptions(new Date(0)));
+  if (which === "both") res.cookies.set(WORKSPACE_COOKIE, "", { ...workspaceCookieOptions, maxAge: 0 });
 }

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backendFetch } from "@/lib/server/backend";
-import { SESSION_COOKIE, sessionToken, WORKSPACE_COOKIE } from "@/lib/server/session";
+import { clearSessionCookies, sessionToken } from "@/lib/server/session";
 import { jsonError, noStore, readJSON, sameOrigin } from "@/lib/server/auth-route";
 
 /** Delete the signed-in account for good, then drop this browser's cookies. */
@@ -14,7 +14,6 @@ export async function POST(req: NextRequest) {
   if (!res) return jsonError(502, "api_unreachable", "Squircle can't reach its server right now. Try again in a moment.");
   if (!res.ok) return NextResponse.json(await res.json().catch(() => null), { status: res.status, headers: noStore });
   const out = new NextResponse(null, { status: 204, headers: noStore });
-  out.cookies.delete(SESSION_COOKIE);
-  out.cookies.delete(WORKSPACE_COOKIE);
+  clearSessionCookies(out);
   return out;
 }
