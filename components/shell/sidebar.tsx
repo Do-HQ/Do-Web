@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTheme } from "next-themes";
 import {
   CalendarBlank,
+  UsersThree,
   CaretDown,
   CaretUpDown,
   Gear,
@@ -389,6 +390,7 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
             ) : undefined
           }
         />
+        <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/team" active={is("/team")} icon={<UsersThree size={16} />} label="Team" />
         <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/calendar" active={is("/calendar")} icon={<CalendarBlank size={16} />} label="Calendar" />
           </>
         )}

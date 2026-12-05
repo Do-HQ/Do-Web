@@ -19,6 +19,8 @@ import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf } from "@/components
 import { DuePicker, OwnerMenu, PriorityMenu, SectionIcon, SectionPicker, StartPicker, StatusMenu } from "./task-fields";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { TaskSteps } from "./task-steps";
+import { TaskTimeline } from "./task-timeline";
+import { TaskRelay, useRelayedAgent } from "./task-relay";
 import { TeamChip } from "./task-team";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
@@ -67,6 +69,8 @@ function TaskBody({ task }: { task: Task }) {
   const status = statusOf(task, useProjectStatuses());
   const [change, setChange] = useState("");
   const isAgent = task.owner.kind === "agent";
+  // A tool someone runs by hand is started from its relay panel, not by the agent runner.
+  const relayed = !!useRelayedAgent(task);
   const waiting = task.status !== "done" && !!actions.openDecisionFor(task.id);
   const working = !!task.live && !waiting;
 
@@ -162,7 +166,7 @@ function TaskBody({ task }: { task: Task }) {
               {task.due && task.due !== "—" ? `Due ${task.due}` : "Set due date"}
             </button>
           </DuePicker>
-          {isAgent && task.status !== "done" && !waiting && !working && (
+          {isAgent && !relayed && task.status !== "done" && !waiting && !working && (
             <Button variant="ghost" size="sm" className="ml-1 text-accent-ink" onClick={() => actions.run(task.id)}>
               <Play size={12} />
               Start agent
@@ -179,11 +183,22 @@ function TaskBody({ task }: { task: Task }) {
 
       <TaskImpact taskId={task.id} projectId={task.projectId} done={task.status === "done"} />
 
-      {isAgent && (
+      {relayed && (
+        <motion.section variants={rise} className="empty:hidden">
+          <TaskRelay task={task} />
+        </motion.section>
+      )}
+
+      {isAgent && !relayed && (
         <motion.section variants={rise}>
           <TaskSteps task={task} />
         </motion.section>
       )}
+
+      {/* Any agent's runs on it, including ones from before it changed hands. */}
+      <motion.section variants={rise} className="empty:hidden">
+        <TaskTimeline taskId={task.id} />
+      </motion.section>
 
       {outputs.length > 0 && (
         <motion.section variants={rise} className="flex flex-col gap-6">

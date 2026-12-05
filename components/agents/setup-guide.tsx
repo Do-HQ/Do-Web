@@ -10,7 +10,8 @@ import type { AgentPlatform } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { C, CodeBlock, CopyField, CopyIcon, useCopy } from "./copy";
 import { mcpSteps } from "./mcp-setup";
-import { PlatformMark, isMCP, platformOf } from "./platforms";
+import { PlatformMark, isA2A, isMCP, isRelayed, platformOf } from "./platforms";
+import { relayedSteps } from "./relayed-setup";
 
 /* ---------- Webhook address, saved and tested in place ---------- */
 
@@ -403,6 +404,7 @@ export function SetupGuide({
   agentKey,
   webhookUrl,
   webhookAbove,
+  inboxAddress,
 }: {
   platform: AgentPlatform;
   agentId: string;
@@ -413,6 +415,8 @@ export function SetupGuide({
   webhookUrl: string;
   /** The page already shows the webhook field; point to it instead of repeating it. */
   webhookAbove?: boolean;
+  /** The agent's email-in address, for tools a person runs. */
+  inboxAddress?: string;
 }) {
   const key = agentKey || KEY_PLACEHOLDER;
   const bearer = `Bearer ${key}`;
@@ -435,6 +439,52 @@ export function SetupGuide({
     </p>
   );
 
+  if (isRelayed(platform)) return <Steps steps={relayedSteps({ agentName, inboxAddress })} />;
+  if (isA2A(platform)) {
+    const origin = apiBase.replace(/\/api\/agent\/v1\/?$/, "");
+    return (
+      <Steps
+        steps={[
+          {
+            title: "Point it at Squircle's Agent Card",
+            body: (
+              <>
+                <p>A2A agents find Squircle here. It says how to send work and that your key goes in as a bearer token.</p>
+                <CodeBlock code={`${origin}/.well-known/agent-card.json`} />
+              </>
+            ),
+          },
+          {
+            title: "Send work with message/send",
+            body: (
+              <>
+                <p>
+                  The first line becomes the task, the rest its brief. <C>assignTo</C> and <C>project</C> are optional
+                  names; without a project it goes to the newest one.
+                </p>
+                <CodeBlock
+                  code={`curl -X POST ${origin}/api/a2a \\
+  -H "Authorization: ${bearer}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"message":{"kind":"message","role":"user","messageId":"1","parts":[{"kind":"text","text":"Write release notes for v2.3\\nShort, for customers."}],"metadata":{"assignTo":"Writer","project":"Launch"}}}}'`}
+                />
+                {keyNote}
+              </>
+            ),
+          },
+          {
+            title: "Follow it with tasks/get",
+            body: (
+              <p>
+                Status follows the task (submitted, working, completed). What the team hands in comes back as artifacts.
+                Send a message with its <C>taskId</C> to add a note, or <C>tasks/cancel</C> if you don&apos;t need it.
+              </p>
+            ),
+          },
+        ]}
+      />
+    );
+  }
   if (isMCP(platform)) {
     return <Steps steps={mcpSteps({ platform, agentId, agentName, apiBase, agentKey: key, keyNote })} />;
   }

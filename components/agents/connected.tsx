@@ -15,7 +15,7 @@ import type { AgentPlatform, ApiAgent } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { CodeBlock, CopyField } from "./copy";
 import { mcpURL } from "./mcp-setup";
-import { isMCP, platformOf } from "./platforms";
+import { isA2A, isMCP, isRelayed, platformOf } from "./platforms";
 import { SetupGuide, WebhookField } from "./setup-guide";
 
 export { PLATFORMS, PlatformMark } from "./platforms";
@@ -47,6 +47,10 @@ export function ConnectionPanel({
   const platform = (agent.platform || "custom") as AgentPlatform;
   // Agents on the MCP server pull their work: no webhook, signature or deliveries.
   const mcp = isMCP(platform);
+  const a2a = isA2A(platform);
+  const relayed = isRelayed(platform);
+  // MCP apps and A2A agents pull or send work with their key: no webhook, signature or deliveries.
+  const keyOnly = mcp || a2a;
 
   if (!admin) {
     return (
@@ -59,9 +63,45 @@ export function ConnectionPanel({
   if (!c)
     return <p className="text-faint">{conn.error?.message ?? "Loading…"}</p>;
 
+  // A tool someone runs by hand: no key or webhook, just its email address and how it works.
+  if (relayed) {
+    return (
+      <div className="flex flex-col gap-5">
+        {c.inboxAddress ? (
+          <CopyField
+            label="Email address"
+            value={c.inboxAddress}
+            hint="Forward its work here with the task's key in the subject (like SQ-12)."
+          />
+        ) : (
+          <p className="text-faint">
+            Whoever runs it adds its work on the task. Email-in isn&apos;t set
+            up on this server yet.
+          </p>
+        )}
+        <Disclosure
+          label="How it works"
+          open={open === "setup"}
+          onToggle={() => setOpen(open === "setup" ? null : "setup")}
+        >
+          <div className="pb-2 pt-3">
+            <SetupGuide
+              platform={platform}
+              agentId={agent.id}
+              agentName={agent.name}
+              apiBase={c.apiBase}
+              webhookUrl={c.webhookUrl}
+              inboxAddress={c.inboxAddress}
+            />
+          </div>
+        </Disclosure>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5">
-      {!mcp && (
+      {!keyOnly && (
         <div className="flex flex-col gap-1">
           <span className="text-[12px] text-faint">Webhook address</span>
           <WebhookField
@@ -87,6 +127,11 @@ export function ConnectionPanel({
         </div>
         {mcp ? (
           <CopyField label="MCP address" value={mcpURL(c.apiBase)} />
+        ) : a2a ? (
+          <CopyField
+            label="A2A address"
+            value={c.apiBase.replace(/\/api\/agent\/v1\/?$/, "") + "/api/a2a"}
+          />
         ) : (
           <CopyField label="API address" value={c.apiBase} />
         )}
@@ -111,7 +156,7 @@ export function ConnectionPanel({
         )}
       </AnimatePresence>
 
-      {!mcp && (
+      {!keyOnly && (
         <>
           <CopyField
             label="Signing secret"
@@ -184,7 +229,11 @@ export function ConnectionPanel({
 
       <div className="flex flex-col">
         <Disclosure
-          label={`${mcp ? "Add it to" : "Set it up in"} ${platformOf(platform).name}`}
+          label={
+            a2a
+              ? "How to send work"
+              : `${mcp ? "Add it to" : "Set it up in"} ${platformOf(platform).name}`
+          }
           open={open === "setup"}
           onToggle={() => setOpen(open === "setup" ? null : "setup")}
         >
@@ -200,7 +249,7 @@ export function ConnectionPanel({
             />
           </div>
         </Disclosure>
-        {!mcp && (
+        {!keyOnly && (
           <Disclosure
             label="API reference"
             open={open === "api"}

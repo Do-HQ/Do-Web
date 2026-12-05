@@ -26,7 +26,8 @@ import {
   useUpdateAgent,
 } from "@/hooks/api/use-agents";
 import { useIsAdmin } from "@/hooks/api/use-workspace";
-import type { ApiAgentActivity, ApiAgentWork } from "@/lib/api/types";
+import type { ApiAgentActivity, ApiAgentStats, ApiAgentWork } from "@/lib/api/types";
+import { duration } from "@/components/tasks/task-timeline";
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -357,6 +358,8 @@ function AgentDetail({
         )}
       </p>
 
+      <AgentStats stats={a.stats} />
+
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`job-${a.id}`} className="text-[12px] text-faint">
           Its job, in plain words
@@ -645,5 +648,34 @@ function NameField({
         />
       </span>
     </span>
+  );
+}
+
+/**
+ * How an agent has worked over the last 30 days, from its runs' timelines:
+ * tasks finished, the usual time working and waiting on people, questions
+ * asked, and approvals passed without changes.
+ */
+function AgentStats({ stats }: { stats?: ApiAgentStats }) {
+  if (!stats || (!stats.finished && !stats.questions && !stats.reviewed)) return null;
+  const items: [string, string][] = [
+    ["Finished", String(stats.finished)],
+    ["Usually works", stats.finished ? duration(stats.avgWorkingMs) : "–"],
+    ["Waits on people", stats.finished ? duration(stats.avgWaitingMs) : "–"],
+    ["Questions", String(stats.questions)],
+  ];
+  if (stats.reviewed) items.push(["Approved first time", `${Math.round((stats.firstTry / stats.reviewed) * 100)}%`]);
+  return (
+    <section className="-mt-1 flex flex-col gap-2">
+      <span className="text-[12px] text-faint">Last 30 days</span>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(92px,1fr))]">
+        {items.map(([label, value]) => (
+          <div key={label} className="flex flex-col gap-0.5">
+            <dt className="text-[12px] text-faint">{label}</dt>
+            <dd className="text-[15px] font-semibold tabular-nums tracking-[-0.01em] text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

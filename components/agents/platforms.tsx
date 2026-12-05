@@ -27,6 +27,14 @@ const OPENAI = "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0
 const PLUG =
   "M9 2a1 1 0 0 1 1 1v3h4V3a1 1 0 1 1 2 0v3h1a1 1 0 0 1 1 1v4a6 6 0 0 1-5 5.92V21a1 1 0 1 1-2 0v-4.08A6 6 0 0 1 6 11V7a1 1 0 0 1 1-1h1V3a1 1 0 0 1 1-1z";
 
+// Two arrows passing, for agents handing work to each other.
+const ARROWS =
+  "M16.3 3.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 1 1-1.4-1.4L18.6 9H4a1 1 0 1 1 0-2h14.6l-2.3-2.3a1 1 0 0 1 0-1.4zm-8.6 8a1 1 0 0 1 0 1.4L5.4 15H20a1 1 0 1 1 0 2H5.4l2.3 2.3a1 1 0 1 1-1.4 1.4l-4-4a1 1 0 0 1 0-1.4l4-4a1 1 0 0 1 1.4 0z";
+
+// A hand, for tools a person runs.
+const HAND =
+  "M9 3a1.5 1.5 0 0 1 1.5 1.5V11h.5V3.5a1.5 1.5 0 0 1 3 0V11h.5V5a1.5 1.5 0 0 1 3 0v8.5A7.5 7.5 0 0 1 10 21a6.5 6.5 0 0 1-5.6-3.2L2.3 14.2a1.4 1.4 0 0 1 2.2-1.7L7.5 15V4.5A1.5 1.5 0 0 1 9 3z";
+
 const CODE =
   "M8.7 7.3a1 1 0 0 1 0 1.4L5.42 12l3.3 3.3a1 1 0 1 1-1.42 1.4l-4-4a1 1 0 0 1 0-1.4l4-4a1 1 0 0 1 1.42 0zm6.6 0a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 1 1-1.4-1.4l3.29-3.3-3.3-3.3a1 1 0 0 1 0-1.4z";
 
@@ -49,6 +57,20 @@ export const PLATFORMS: Record<AgentPlatform, Platform> = {
     bg: "#14120B",
     path: CODE,
     scale: 0.62,
+  },
+  relayed: {
+    name: "A tool you run",
+    blurb: "Writing, image, any AI tool",
+    bg: "#7A5AF8",
+    path: HAND,
+    scale: 0.58,
+  },
+  a2a: {
+    name: "Another agent",
+    blurb: "Sends work in over A2A",
+    bg: "#0E9384",
+    path: ARROWS,
+    scale: 0.56,
   },
   mcp: {
     name: "Any MCP app",
@@ -123,6 +145,8 @@ export const PICKABLE: AgentPlatform[] = [
   "codex",
   "cursor",
   "mcp",
+  "relayed",
+  "a2a",
   "n8n",
   "zapier",
   "make",
@@ -136,6 +160,10 @@ export const PICKABLE: AgentPlatform[] = [
 /** Platforms that connect to Squircle's MCP server and pull their work (no webhook). */
 export const MCP_PLATFORMS: AgentPlatform[] = ["claude-code", "codex", "cursor", "mcp"];
 export const isMCP = (p?: string | null) => MCP_PLATFORMS.includes(p as AgentPlatform);
+/** A tool a person runs by hand: no key or webhook, its work is relayed or emailed in. */
+export const isRelayed = (p?: string | null) => p === "relayed";
+/** Another agent that sends work in over A2A with its key. */
+export const isA2A = (p?: string | null) => p === "a2a";
 
 export function platformOf(p?: string | null) {
   return PLATFORMS[(p || "custom") as AgentPlatform] ?? PLATFORMS.custom;

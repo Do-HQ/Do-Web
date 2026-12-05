@@ -48,6 +48,8 @@ export function TaskSteps({ task }: { task: Task }) {
   };
 
   const heading = task.status === "todo" ? "Plan" : task.status === "done" ? "What the agent did" : "Steps";
+  // A finished task with no plan: the timeline below says what happened.
+  if (!isPending && task.status === "done" && steps.length === 0) return null;
 
   return (
     <div className="flex flex-col">

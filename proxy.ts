@@ -37,6 +37,8 @@ export const config = {
     "/inbox",
     "/needs",
     "/agents",
+    "/team",
+    "/oauth/:path*",
     "/projects",
     "/calendar",
     "/settings/:path*",

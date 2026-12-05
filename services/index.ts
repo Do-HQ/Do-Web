@@ -24,6 +24,7 @@ import {
   type ApiStep,
   type ApiTask,
   type ApiTaskDetail,
+  type ApiTeamMember,
   type ApiUser,
   type ApiMember,
   type ApiInvite,
@@ -51,6 +52,25 @@ const e = encodeURIComponent;
 
 export type UiTask = ReturnType<typeof toTask>;
 export type UiProject = ReturnType<typeof toProject>;
+
+/** Approving an MCP app that signs in with OAuth. */
+export const oauthService = {
+  client: (id: string) => request<{ client_id: string; client_name: string; redirect_uris: string[] }>(`oauth/clients/${e(id)}`),
+  authorize: (body: {
+    clientId: string;
+    redirectUri: string;
+    codeChallenge: string;
+    codeChallengeMethod: string;
+    agentId?: string;
+    agentName?: string;
+    agentPlatform?: string;
+  }) => request<{ code: string; agentId: string }>("oauth/authorize", { method: "POST", body }),
+};
+
+/** People and agents side by side. */
+export const teamService = {
+  team: () => request<{ members: ApiTeamMember[]; weeks: number }>("team"),
+};
 
 export const workspaceService = {
   me: () => request<{ user: ApiUser; workspaceId: string }>("me"),
@@ -174,6 +194,7 @@ export const taskService = {
       steps: (r.steps ?? []).map(toStep),
       outputs: (r.outputs ?? []).map(toOutput),
       comments: (r.comments ?? []).map(toComment),
+      timeline: r.timeline ?? { events: [], runs: [] },
     })),
   saveSteps: (id: string, steps: Step[]) =>
     request<{ steps: ApiStep[] }>(`tasks/${e(id)}/steps`, {
@@ -187,6 +208,9 @@ export const taskService = {
       body: { title: o.title, kind: o.content.kind, content: o.content, note: o.note, newVersion: o.newVersion },
     }).then((r) => (r.outputs ?? []).map(toOutput)),
   run: (id: string) => request<ApiRun>(`tasks/${e(id)}/run`, { method: "POST", body: {} }),
+  /** For a tool someone runs by hand: start, add what it made, or finish. */
+  relay: (id: string, body: { action: "start" | "output" | "done"; content?: string; url?: string; title?: string; text?: string }) =>
+    request<{ ok: boolean }>(`tasks/${e(id)}/relay`, { method: "POST", body }),
 };
 
 export const chatService = {

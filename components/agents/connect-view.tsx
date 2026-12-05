@@ -13,7 +13,14 @@ import type { AgentPlatform, ApiConnection } from "@/lib/api/types";
 import { rise, spring, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { CopyField } from "./copy";
-import { PICKABLE, PLATFORMS, PlatformMark, isMCP } from "./platforms";
+import {
+  PICKABLE,
+  PLATFORMS,
+  PlatformMark,
+  isA2A,
+  isMCP,
+  isRelayed,
+} from "./platforms";
 import { SetupGuide } from "./setup-guide";
 
 /**
@@ -111,8 +118,8 @@ function ConnectForm({
         <h1 className={type.title}>Connect an agent</h1>
         <p className="max-w-[560px] text-pretty text-[15px] leading-relaxed text-muted">
           For agents that run somewhere else, like Claude Code or an n8n
-          workflow. They pick up their tasks here, the team sees what they
-          do, and they ask here before anything risky.
+          workflow. They pick up their tasks here, the team sees what they do,
+          and they ask here before anything risky.
         </p>
       </motion.header>
 
@@ -228,6 +235,10 @@ function Setup({ conn }: { conn: ApiConnection }) {
   const noCode =
     platform === "n8n" || platform === "zapier" || platform === "make";
   const mcp = isMCP(platform);
+  // MCP apps and A2A agents only need their key; no webhook or signing secret.
+  const keyOnly = mcp || isA2A(platform);
+  // A tool someone runs by hand needs no key: its work is relayed or emailed in.
+  const relayed = isRelayed(platform);
   return (
     <>
       <motion.header variants={rise} className="flex items-center gap-4">
@@ -257,59 +268,72 @@ function Setup({ conn }: { conn: ApiConnection }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className={cn(type.title, "truncate")}>{a.name} is connected</h1>
           <p className="text-pretty text-[15px] leading-relaxed text-muted">
-            {mcp
-              ? `Now add Squircle to ${p.name}. It takes a minute.`
-              : `Now set it up in ${p.name}. It takes a couple of minutes.`}
+            {relayed
+              ? "Here's how its work gets into Squircle."
+              : isA2A(platform)
+                ? "Now point it at Squircle. It sends work in with this key."
+                : mcp
+                  ? `Now add Squircle to ${p.name}. It takes a minute.`
+                  : `Now set it up in ${p.name}. It takes a couple of minutes.`}
           </p>
         </div>
       </motion.header>
 
-      <motion.section
-        variants={rise}
-        className="flex flex-col gap-4 rounded-[16px] bg-hover-soft p-4 sm:p-5"
-      >
-        <div className="flex items-start gap-2.5">
-          <Key size={15} className="mt-px shrink-0 text-ink-2" />
-          <p className="text-sm leading-relaxed text-ink-2">
-            <span className="font-medium text-ink">Copy the key now.</span> For
-            your security it&apos;s only shown once; you can make a new one any
-            time.
-            {(noCode || mcp) && " It's already filled into the steps below."}
-          </p>
-        </div>
-        {mcp ? (
-          <CopyField
-            label="Agent key"
-            value={conn.key ?? ""}
-            className="[&>div]:bg-bg"
-          />
-        ) : (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <CopyField
-                label="Agent key"
-                value={conn.key ?? ""}
-                className="[&>div]:bg-bg"
-              />
-              <CopyField
-                label="Signing secret"
-                value={conn.webhookSecret}
-                secret
-                className="[&>div]:bg-bg"
-              />
-            </div>
+      {!relayed && (
+        <motion.section
+          variants={rise}
+          className="flex flex-col gap-4 rounded-[16px] bg-hover-soft p-4 sm:p-5"
+        >
+          <div className="flex items-start gap-2.5">
+            <Key size={15} className="mt-px shrink-0 text-ink-2" />
+            <p className="text-sm leading-relaxed text-ink-2">
+              <span className="font-medium text-ink">Copy the key now.</span>{" "}
+              For your security it&apos;s only shown once; you can make a new
+              one any time.
+              {(noCode || keyOnly) &&
+                " It's already filled into the steps below."}
+            </p>
+          </div>
+          {keyOnly ? (
             <CopyField
-              label="API address"
-              value={conn.apiBase}
+              label="Agent key"
+              value={conn.key ?? ""}
               className="[&>div]:bg-bg"
             />
-          </>
-        )}
-      </motion.section>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CopyField
+                  label="Agent key"
+                  value={conn.key ?? ""}
+                  className="[&>div]:bg-bg"
+                />
+                <CopyField
+                  label="Signing secret"
+                  value={conn.webhookSecret}
+                  secret
+                  className="[&>div]:bg-bg"
+                />
+              </div>
+              <CopyField
+                label="API address"
+                value={conn.apiBase}
+                className="[&>div]:bg-bg"
+              />
+            </>
+          )}
+        </motion.section>
+      )}
 
       <motion.section variants={rise} className="flex flex-col gap-5">
         <h2 className={type.section}>
-          {mcp ? `Add it to ${p.name}` : `Set it up in ${p.name}`}
+          {relayed
+            ? "How it works"
+            : isA2A(platform)
+              ? "How to send work"
+              : mcp
+                ? `Add it to ${p.name}`
+                : `Set it up in ${p.name}`}
         </h2>
         <SetupGuide
           platform={platform}
@@ -318,6 +342,7 @@ function Setup({ conn }: { conn: ApiConnection }) {
           apiBase={conn.apiBase}
           agentKey={conn.key}
           webhookUrl={conn.webhookUrl}
+          inboxAddress={conn.inboxAddress}
         />
       </motion.section>
 

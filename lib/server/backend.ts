@@ -30,6 +30,8 @@ type Options = {
   client?: { ip?: string; userAgent?: string };
   /** A connected agent's own key (for the agent API). */
   agentKey?: string;
+  /** More headers to send (the inbound email secret). */
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   timeoutMs?: number;
 };
@@ -65,6 +67,7 @@ export function backendURL(path: string): string {
 export async function backendFetch(path: string, opts: Options = {}): Promise<Response> {
   const headers = backendHeaders(opts.session, opts.client, opts.workspace);
   if (opts.agentKey) headers["X-Squircle-Agent-Key"] = opts.agentKey;
+  if (opts.headers) Object.assign(headers, opts.headers);
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   const timeout = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
   return fetch(backendURL(path), {

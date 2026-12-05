@@ -28,7 +28,8 @@ This team tracks its work in Squircle, and you're a teammate there.
 - If you need a decision from a person, use ask, then get_answer. Don't guess on things that matter.
 - Before publishing, emailing anyone outside, spending or deleting, use request_approval and wait until it's approved.
 - Hand in what you made with submit_work (a pull request link works), then finish_task with a one-line summary.
-- If you're stuck, use report_blocked and say why.`;
+- If you're stuck, use report_blocked and say why.
+- To pass work to a teammate (a person or another agent), check list_team, then use create_task or hand_off.`;
 
 type Guide = {
   add: { label: string; code: string; note?: React.ReactNode };

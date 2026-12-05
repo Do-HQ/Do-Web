@@ -39,9 +39,21 @@ export type ApiAgentWork = {
 export type AgentPlatform =
   | "n8n" | "zapier" | "make" | "langgraph" | "crewai" | "openai" | "claude" | "relevance" | "custom"
   // MCP clients: they connect to Squircle's MCP server and pull their work.
-  | "claude-code" | "codex" | "cursor" | "mcp";
+  | "claude-code" | "codex" | "cursor" | "mcp"
+  // A tool a person runs by hand; its work is relayed on the task or emailed in.
+  | "relayed"
+  // Another agent that sends work in over A2A.
+  | "a2a";
 /** A connected agent's setup. The key is only present right after connecting or making a new one. */
-export type ApiConnection = { agent: ApiAgent; key?: string; webhookUrl: string; webhookSecret: string; apiBase: string };
+export type ApiConnection = {
+  agent: ApiAgent;
+  key?: string;
+  webhookUrl: string;
+  webhookSecret: string;
+  apiBase: string;
+  /** The agent's email-in address; "" when email-in isn't set up on the server. */
+  inboxAddress?: string;
+};
 export type ApiDelivery = {
   id: string;
   event: string;
@@ -62,6 +74,17 @@ export type ApiAgentActivity = ApiAgent & {
   reviewed: number;
   tokensWeek: number;
   recent: ApiAgentWork[];
+  /** The last 30 days, from its runs' timelines. */
+  stats?: ApiAgentStats;
+};
+export type ApiAgentStats = {
+  finished: number;
+  avgWorkingMs: number;
+  avgWaitingMs: number;
+  questions: number;
+  /** Approvals answered, and how many were approved without changes first. */
+  reviewed: number;
+  firstTry: number;
 };
 /** A plan drafted from a goal; nothing is saved until the project is created. */
 /**
@@ -180,7 +203,28 @@ export type ApiDecision = {
 };
 
 export type ApiRun = { id: string; status: string; taskId: string | null };
-export type ApiTaskDetail = { task: ApiTask; steps: ApiStep[]; outputs: ApiOutput[]; comments: ApiMessage[] };
+export type ApiTaskDetail = { task: ApiTask; steps: ApiStep[]; outputs: ApiOutput[]; comments: ApiMessage[]; timeline?: ApiTimeline };
+
+/** What happened on a task's agent runs, oldest first, and how long each run took. */
+export type ApiTimelineEvent = {
+  kind: "started" | "progress" | "step" | "asked" | "answered" | "output" | "done" | "failed";
+  text: string;
+  at: string;
+  agent: ApiOwner;
+  /** Who answered (answered events). */
+  by: string | null;
+};
+export type ApiRunSpan = {
+  runId: string;
+  agent: ApiOwner;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  workingMs: number;
+  waitingMs: number;
+  questions: number;
+};
+export type ApiTimeline = { events: ApiTimelineEvent[]; runs: ApiRunSpan[] };
 
 // ---------- dates ----------
 
@@ -346,3 +390,23 @@ export type ApiNotification = {
   createdAt: string;
 };
 export type InboxPatch = { ids?: string[]; all?: boolean; read?: boolean; archived?: boolean };
+
+/** One person or agent in the team view. Counts are the last 30 days. */
+export type ApiTeamMember = {
+  kind: "person" | "agent";
+  id: string;
+  name: string;
+  title?: string;
+  role?: string;
+  avatarVersion?: string;
+  platform?: AgentPlatform | "";
+  paused?: boolean;
+  finished: number;
+  open: number;
+  overdue: number;
+  /** Tasks finished per week, oldest first, ending this week. */
+  trend: number[];
+  agent?: ApiAgentStats;
+  answered: number;
+  avgAnswerMs: number;
+};

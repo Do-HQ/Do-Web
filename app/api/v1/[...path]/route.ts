@@ -22,6 +22,10 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["GET", /^agents$/],
   ["POST", /^agents$/],
   ["GET", /^agents\/activity$/],
+  ["GET", /^team$/],
+  // Approving an MCP app that signs in with OAuth (the consent page).
+  ["GET", /^oauth\/clients\/sqc_[A-Za-z0-9_-]{10,40}$/],
+  ["POST", /^oauth\/authorize$/],
   ["PATCH", new RegExp(`^agents/${ID}$`)],
   ["DELETE", new RegExp(`^agents/${ID}$`)],
   ["GET", new RegExp(`^agents/${ID}/permissions$`)],
@@ -80,6 +84,7 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["POST", new RegExp(`^tasks/${ID}/comments$`)],
   ["POST", new RegExp(`^tasks/${ID}/outputs$`)],
   ["POST", new RegExp(`^tasks/${ID}/run$`)],
+  ["POST", new RegExp(`^tasks/${ID}/relay$`)],
   ["GET", /^integrations$/],
   ["POST", /^integrations\/(google|slack|gmail)\/start$/],
   ["DELETE", /^integrations\/(google|slack|gmail)$/],
