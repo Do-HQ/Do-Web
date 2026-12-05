@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, DotsThree, PencilSimple, Trash } from "@/components/ui/icons";
 import { KIND_LABEL, StatusIcon, type StatusDef, type TaskStatus } from "@/components/ui/status";
-import { isBuiltin, useStatusActions } from "@/hooks/api/use-statuses";
+import { isBuiltin, useProjectStatuses, useStatusActions } from "@/hooks/api/use-statuses";
 import { cn } from "@/lib/utils";
 
 const KINDS: TaskStatus[] = ["todo", "doing", "done"];
@@ -109,5 +111,99 @@ function Form({ status, defaultKind, onCreated, close }: { status?: StatusDef; d
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * A status's own menu, on its board column and its table group: edit its name
+ * and kind, move it, or delete it (not the built-ins). `horizontal` says
+ * "left/right" (board columns) instead of "up/down" (table groups).
+ */
+export function StatusOptions({
+  status,
+  count,
+  first,
+  last,
+  horizontal = false,
+  className,
+}: {
+  status: StatusDef;
+  count: number;
+  first: boolean;
+  last: boolean;
+  horizontal?: boolean;
+  className?: string;
+}) {
+  const a = useStatusActions();
+  const statuses = useProjectStatuses();
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const builtin = isBuiltin(status.id);
+  const fallback = statuses.find((s) => s.id === status.kind)?.name ?? "its kind";
+  return (
+    <>
+      <Menu>
+        <MenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${status.name} options`}
+            className={cn(
+              "inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint transition-[opacity,background-color] hover:bg-hover hover:text-ink",
+              className,
+            )}
+          >
+            <DotsThree size={16} />
+          </button>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuItem icon={<PencilSimple size={13} />} onSelect={() => setEditing(true)}>
+            Edit status
+          </MenuItem>
+          {!first && (
+            <MenuItem icon={horizontal ? <ArrowLeft size={13} /> : <ArrowUp size={13} />} onSelect={() => a.move(status.id, -1)}>
+              {horizontal ? "Move left" : "Move up"}
+            </MenuItem>
+          )}
+          {!last && (
+            <MenuItem icon={horizontal ? <ArrowRight size={13} /> : <ArrowDown size={13} />} onSelect={() => a.move(status.id, 1)}>
+              {horizontal ? "Move right" : "Move down"}
+            </MenuItem>
+          )}
+          {!builtin && (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={<Trash size={13} />} danger onSelect={() => (count ? setConfirm(true) : a.remove(status.id))}>
+                Delete status
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+      <StatusEditor open={editing} onOpenChange={setEditing} status={status} />
+      <Modal
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={`Delete “${status.name}”?`}
+        description={`Its ${count} ${count === 1 ? "task moves" : "tasks move"} to ${fallback}. Nothing else changes.`}
+        className="sm:w-[min(400px,calc(100vw-32px))]"
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="soft"
+            size="sm"
+            className="text-[#B42318] dark:text-[#F97066]"
+            onClick={() => {
+              setConfirm(false);
+              a.remove(status.id);
+            }}
+          >
+            Delete status
+          </Button>
+        </div>
+      </Modal>
+    </>
   );
 }

@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf, type Priority } from "@/components/ui/status";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { SectionCommand, SectionIcon } from "./task-fields";
+import { useTeamPick } from "./task-team";
 import { cn } from "@/lib/utils";
 
 const surface = "float-surface z-[60] min-w-[224px] rounded-xl bg-float p-1.5 outline-none";
@@ -75,6 +76,7 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
   const projectId = useProject((s) => s.projectId);
   const [confirm, setConfirm] = useState(false);
   const statuses = useProjectStatuses();
+  const team = useTeamPick(task);
   const status = statusOf(task, statuses);
 
   const dueISO = (task as { dueDate?: string }).dueDate;
@@ -135,15 +137,21 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
               ))}
             </Sub>
 
-            <Sub icon={<User size={14} />} label="Assign" value={owner || undefined} className="w-[260px]">
+            <Sub
+              icon={<User size={14} />}
+              label="Assign"
+              value={owner ? owner + (team.helpers.length ? ` +${team.helpers.length}` : "") : undefined}
+              className="w-[260px]"
+            >
               {/* The search box keeps its keys; the menu's own type-to-jump would take them otherwise. */}
               <div onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
+                {/* The first pick leads; later ones help, and picking a helper again takes them off. */}
                 <PeopleCommand
-                  selected={[owner]}
-                  unassign
-                  placeholder="Assign to…"
+                  selected={team.selected}
+                  unassign={!!team.lead}
+                  placeholder={team.lead ? "Add someone to help…" : "Assign to…"}
                   onPick={(c) => {
-                    a.setOwner(task.id, c);
+                    team.pick(c);
                     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
                   }}
                 />

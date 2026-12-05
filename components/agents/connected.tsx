@@ -14,7 +14,8 @@ import {
 import type { AgentPlatform, ApiAgent } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { CodeBlock, CopyField } from "./copy";
-import { platformOf } from "./platforms";
+import { mcpURL } from "./mcp-setup";
+import { isMCP, platformOf } from "./platforms";
 import { SetupGuide, WebhookField } from "./setup-guide";
 
 export { PLATFORMS, PlatformMark } from "./platforms";
@@ -44,6 +45,8 @@ export function ConnectionPanel({
   const [open, setOpen] = useState<"setup" | "api" | null>(null);
   const c = conn.data;
   const platform = (agent.platform || "custom") as AgentPlatform;
+  // Agents on the MCP server pull their work: no webhook, signature or deliveries.
+  const mcp = isMCP(platform);
 
   if (!admin) {
     return (
@@ -58,14 +61,16 @@ export function ConnectionPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <span className="text-[12px] text-faint">Webhook address</span>
-        <WebhookField
-          agentId={agent.id}
-          initial={c.webhookUrl}
-          placeholder="https://… (empty: it only reports here)"
-        />
-      </div>
+      {!mcp && (
+        <div className="flex flex-col gap-1">
+          <span className="text-[12px] text-faint">Webhook address</span>
+          <WebhookField
+            agentId={agent.id}
+            initial={c.webhookUrl}
+            placeholder="https://… (empty: it only reports here)"
+          />
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
@@ -80,7 +85,11 @@ export function ConnectionPanel({
             </Button>
           </div>
         </div>
-        <CopyField label="API address" value={c.apiBase} />
+        {mcp ? (
+          <CopyField label="MCP address" value={mcpURL(c.apiBase)} />
+        ) : (
+          <CopyField label="API address" value={c.apiBase} />
+        )}
       </div>
 
       <AnimatePresence>
@@ -102,76 +111,80 @@ export function ConnectionPanel({
         )}
       </AnimatePresence>
 
-      <CopyField
-        label="Signing secret"
-        value={c.webhookSecret}
-        secret
-        hint="Each webhook's Squircle-Signature is an HMAC-SHA256 of the timestamp and body with this secret."
-      />
+      {!mcp && (
+        <>
+          <CopyField
+            label="Signing secret"
+            value={c.webhookSecret}
+            secret
+            hint="Each webhook's Squircle-Signature is an HMAC-SHA256 of the timestamp and body with this secret."
+          />
 
-      <div className="flex flex-col">
-        <span className="mb-1 text-[12px] text-faint">Recent webhooks</span>
-        {!deliveries.data?.length ? (
-          <span className="text-ghost">
-            {c.webhookUrl
-              ? "None yet. Give it a task to send it work (tests aren't listed here)."
-              : "Add a webhook address to send it work."}
-          </span>
-        ) : (
-          deliveries.data.slice(0, 8).map((d) => (
-            <div
-              key={d.id}
-              className="grid min-h-[32px] items-center gap-3 text-[12px]"
-              style={{ gridTemplateColumns: "8px minmax(0,1fr) auto 64px" }}
-            >
-              <span
-                className={cn(
-                  "size-2 rounded-full",
-                  d.status === "sent"
-                    ? "bg-[#12B76A]"
-                    : d.status === "failed"
-                      ? "bg-[#F04438]"
-                      : "bg-[#F79009]",
-                )}
-                title={d.status}
-              />
-              <span className="truncate">
-                <span className="font-medium text-ink-2">{d.event}</span>
-                {d.status === "queued" && d.attempts > 0 && (
-                  <span className="text-faint">
-                    {" "}
-                    · retrying{" "}
-                    {formatDistanceToNowStrict(new Date(d.nextAt), {
-                      addSuffix: true,
+          <div className="flex flex-col">
+            <span className="mb-1 text-[12px] text-faint">Recent webhooks</span>
+            {!deliveries.data?.length ? (
+              <span className="text-ghost">
+                {c.webhookUrl
+                  ? "None yet. Give it a task to send it work (tests aren't listed here)."
+                  : "Add a webhook address to send it work."}
+              </span>
+            ) : (
+              deliveries.data.slice(0, 8).map((d) => (
+                <div
+                  key={d.id}
+                  className="grid min-h-[32px] items-center gap-3 text-[12px]"
+                  style={{ gridTemplateColumns: "8px minmax(0,1fr) auto 64px" }}
+                >
+                  <span
+                    className={cn(
+                      "size-2 rounded-full",
+                      d.status === "sent"
+                        ? "bg-[#12B76A]"
+                        : d.status === "failed"
+                          ? "bg-[#F04438]"
+                          : "bg-[#F79009]",
+                    )}
+                    title={d.status}
+                  />
+                  <span className="truncate">
+                    <span className="font-medium text-ink-2">{d.event}</span>
+                    {d.status === "queued" && d.attempts > 0 && (
+                      <span className="text-faint">
+                        {" "}
+                        · retrying{" "}
+                        {formatDistanceToNowStrict(new Date(d.nextAt), {
+                          addSuffix: true,
+                        })}
+                      </span>
+                    )}
+                    {d.status === "failed" && (
+                      <span className="text-faint">
+                        {" "}
+                        · gave up after {d.attempts} tries
+                      </span>
+                    )}
+                    {d.lastError && d.status !== "sent" && (
+                      <span className="text-faint"> · {d.lastError}</span>
+                    )}
+                  </span>
+                  <span className="tabular-nums text-faint">
+                    {d.responseCode ?? ""}
+                  </span>
+                  <span className="text-right tabular-nums text-ghost">
+                    {formatDistanceToNowStrict(new Date(d.createdAt), {
+                      addSuffix: false,
                     })}
                   </span>
-                )}
-                {d.status === "failed" && (
-                  <span className="text-faint">
-                    {" "}
-                    · gave up after {d.attempts} tries
-                  </span>
-                )}
-                {d.lastError && d.status !== "sent" && (
-                  <span className="text-faint"> · {d.lastError}</span>
-                )}
-              </span>
-              <span className="tabular-nums text-faint">
-                {d.responseCode ?? ""}
-              </span>
-              <span className="text-right tabular-nums text-ghost">
-                {formatDistanceToNowStrict(new Date(d.createdAt), {
-                  addSuffix: false,
-                })}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
 
       <div className="flex flex-col">
         <Disclosure
-          label={`Set it up in ${platformOf(platform).name}`}
+          label={`${mcp ? "Add it to" : "Set it up in"} ${platformOf(platform).name}`}
           open={open === "setup"}
           onToggle={() => setOpen(open === "setup" ? null : "setup")}
         >
@@ -181,18 +194,21 @@ export function ConnectionPanel({
               agentId={agent.id}
               agentName={agent.name}
               apiBase={c.apiBase}
+              agentKey={newKey ?? undefined}
               webhookUrl={c.webhookUrl}
               webhookAbove
             />
           </div>
         </Disclosure>
-        <Disclosure
-          label="API reference"
-          open={open === "api"}
-          onToggle={() => setOpen(open === "api" ? null : "api")}
-        >
-          <ApiReference base={c.apiBase} />
-        </Disclosure>
+        {!mcp && (
+          <Disclosure
+            label="API reference"
+            open={open === "api"}
+            onToggle={() => setOpen(open === "api" ? null : "api")}
+          >
+            <ApiReference base={c.apiBase} />
+          </Disclosure>
+        )}
       </div>
 
       <Confirm

@@ -29,6 +29,8 @@ type CommandProps = {
   exclude?: string[];
   className?: string;
   autoFocus?: boolean;
+  /** Empty the search after each pick, for adding several in a row. */
+  clearOnPick?: boolean;
 };
 
 /**
@@ -37,15 +39,20 @@ type CommandProps = {
  */
 export function PeopleCommand({
   selected = [],
-  onPick,
   agents = true,
   unassign = false,
   placeholder = "Search people and agents…",
   exclude = [],
   className,
   autoFocus = true,
+  clearOnPick = false,
+  onPick: pickOne,
 }: CommandProps) {
   const [q, setQ] = useState("");
+  const onPick = (c: PickChoice) => {
+    pickOne(c);
+    if (clearOnPick) setQ("");
+  };
   const dir = useDirectory();
   const allAgents = dir.agents;
   const query = q.trim().toLowerCase();

@@ -152,6 +152,7 @@ export type TaskChange = {
   start?: Date | string | null;
   label?: string;
   owner?: ApiOwner;
+  helpers?: ApiOwner[];
 };
 
 export const taskService = {
@@ -177,7 +178,7 @@ export const taskService = {
   saveSteps: (id: string, steps: Step[]) =>
     request<{ steps: ApiStep[] }>(`tasks/${e(id)}/steps`, {
       method: "PUT",
-      body: { steps: steps.filter((s) => s.state !== "done").map((s) => ({ title: s.title, needsApproval: !!s.needsApproval })) },
+      body: { steps: steps.filter((s) => s.state !== "done").map((s) => ({ title: s.title, needsApproval: !!s.needsApproval, agentId: s.agentId })) },
     }).then((r) => (r.steps ?? []).map(toStep)),
   comment: (id: string, body: string) => request<ApiMessage>(`tasks/${e(id)}/comments`, { method: "POST", body: { body } }).then(toComment),
   saveOutput: (id: string, o: { title: string; content: OutputContent; note?: string; newVersion?: boolean }) =>

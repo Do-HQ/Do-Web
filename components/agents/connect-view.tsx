@@ -13,7 +13,7 @@ import type { AgentPlatform, ApiConnection } from "@/lib/api/types";
 import { rise, spring, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { CopyField } from "./copy";
-import { PICKABLE, PLATFORMS, PlatformMark } from "./platforms";
+import { PICKABLE, PLATFORMS, PlatformMark, isMCP } from "./platforms";
 import { SetupGuide } from "./setup-guide";
 
 /**
@@ -26,7 +26,7 @@ export function ConnectView() {
   const params = useSearchParams();
   const first = params.get("platform") as AgentPlatform | null;
   const [platform, setPlatform] = useState<AgentPlatform>(
-    first && PICKABLE.includes(first) ? first : "n8n",
+    first && PICKABLE.includes(first) ? first : "claude-code",
   );
   const [done, setDone] = useState<ApiConnection | null>(null);
 
@@ -110,8 +110,9 @@ function ConnectForm({
       <motion.header variants={rise} className="flex flex-col gap-2">
         <h1 className={type.title}>Connect an agent</h1>
         <p className="max-w-[560px] text-pretty text-[15px] leading-relaxed text-muted">
-          For agents that run somewhere else. Squircle sends them work, shows
-          what they do, and they ask here before anything risky.
+          For agents that run somewhere else, like Claude Code or an n8n
+          workflow. They pick up their tasks here, the team sees what they
+          do, and they ask here before anything risky.
         </p>
       </motion.header>
 
@@ -226,6 +227,7 @@ function Setup({ conn }: { conn: ApiConnection }) {
   const p = PLATFORMS[platform] ?? PLATFORMS.custom;
   const noCode =
     platform === "n8n" || platform === "zapier" || platform === "make";
+  const mcp = isMCP(platform);
   return (
     <>
       <motion.header variants={rise} className="flex items-center gap-4">
@@ -255,7 +257,9 @@ function Setup({ conn }: { conn: ApiConnection }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className={cn(type.title, "truncate")}>{a.name} is connected</h1>
           <p className="text-pretty text-[15px] leading-relaxed text-muted">
-            Now set it up in {p.name}. It takes a couple of minutes.
+            {mcp
+              ? `Now add Squircle to ${p.name}. It takes a minute.`
+              : `Now set it up in ${p.name}. It takes a couple of minutes.`}
           </p>
         </div>
       </motion.header>
@@ -270,31 +274,43 @@ function Setup({ conn }: { conn: ApiConnection }) {
             <span className="font-medium text-ink">Copy the key now.</span> For
             your security it&apos;s only shown once; you can make a new one any
             time.
-            {noCode && " It's already filled into the steps below."}
+            {(noCode || mcp) && " It's already filled into the steps below."}
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        {mcp ? (
           <CopyField
             label="Agent key"
             value={conn.key ?? ""}
             className="[&>div]:bg-bg"
           />
-          <CopyField
-            label="Signing secret"
-            value={conn.webhookSecret}
-            secret
-            className="[&>div]:bg-bg"
-          />
-        </div>
-        <CopyField
-          label="API address"
-          value={conn.apiBase}
-          className="[&>div]:bg-bg"
-        />
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CopyField
+                label="Agent key"
+                value={conn.key ?? ""}
+                className="[&>div]:bg-bg"
+              />
+              <CopyField
+                label="Signing secret"
+                value={conn.webhookSecret}
+                secret
+                className="[&>div]:bg-bg"
+              />
+            </div>
+            <CopyField
+              label="API address"
+              value={conn.apiBase}
+              className="[&>div]:bg-bg"
+            />
+          </>
+        )}
       </motion.section>
 
       <motion.section variants={rise} className="flex flex-col gap-5">
-        <h2 className={type.section}>Set it up in {p.name}</h2>
+        <h2 className={type.section}>
+          {mcp ? `Add it to ${p.name}` : `Set it up in ${p.name}`}
+        </h2>
         <SetupGuide
           platform={platform}
           agentId={a.id}

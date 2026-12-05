@@ -14,6 +14,10 @@ import { useAgents, useMe, useMembers } from "./use-workspace";
 import { useDecisions } from "./use-decisions";
 
 const NO_TASKS: UiTask[] = [];
+const UNASSIGNED: Owner = { kind: "person", id: "", name: "Unassigned" };
+
+/** The same person or agent. */
+export const same = (a: Owner, b: Owner) => a.kind !== "pending" && b.kind !== "pending" && a.kind === b.kind && a.id === b.id && !!a.id;
 
 type ProjectCache = Awaited<ReturnType<typeof import("@/services").projectService.get>>;
 
@@ -70,9 +74,9 @@ export function useTaskActions() {
   });
 
   const create = useMutation({
-    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: StatusDef; dates?: Dates; tempId: string }) =>
+    mutationFn: ({ title, agentId }: { title: string; agentId?: string; status?: StatusDef; dates?: Dates; tempId: string; mine?: Owner }) =>
       taskService.create(projectId, title, agentId),
-    onMutate: async ({ title, tempId, status, agentId, dates }) => {
+    onMutate: async ({ title, tempId, status, agentId, dates, mine }) => {
       await qc.cancelQueries({ queryKey: key });
       const agent = agents?.find((a) => a.id === agentId);
       const temp: UiTask = {
@@ -83,7 +87,7 @@ export function useTaskActions() {
         status: status?.kind ?? "todo",
         statusId: status && status.id !== status.kind ? status.id : undefined,
         priority: 0,
-        owner: agent ? { kind: "agent", id: agent.id, name: agent.name } : { kind: "person", id: "", name: "Unassigned" },
+        owner: agent ? { kind: "agent", id: agent.id, name: agent.name } : (mine ?? { kind: "person", id: "", name: "Unassigned" }),
         ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}),
         ...(dates?.start ? { startDate: iso(dates.start) } : {}),
       };
@@ -93,7 +97,7 @@ export function useTaskActions() {
       qc.setQueryData<ProjectCache>(key, (old) => old && { ...old, tasks: old.tasks.filter((t) => t.id !== tempId) });
       toast.error(err.message);
     },
-    onSuccess: (task, { tempId, status, dates }) => {
+    onSuccess: (task, { tempId, status, dates, mine }) => {
       qc.setQueryData<ProjectCache>(key, (old) => {
         if (!old) return old;
         // The live update may already have added it.
@@ -108,11 +112,13 @@ export function useTaskActions() {
       }
       if (dates?.due) change.due = dates.due;
       if (dates?.start) change.start = dates.start;
+      // "Assign to me": creating a task doesn't take an owner, so it follows here too.
+      if (mine && mine.kind === "person" && task.owner.kind === "person" && !task.owner.id) change.owner = { kind: "person", id: mine.id };
       if (Object.keys(change).length) {
         update.mutate({
           id: task.id,
           change,
-          optimistic: { status: change.status ?? task.status, statusId: status && status.id !== status.kind ? status.id : undefined, ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}), ...(dates?.start ? { startDate: iso(dates.start) } : {}) },
+          optimistic: { ...(change.owner && mine ? { owner: mine } : {}), status: change.status ?? task.status, statusId: status && status.id !== status.kind ? status.id : undefined, ...(dates?.due ? { due: formatDue(dates.due), dueDate: iso(dates.due) } : {}), ...(dates?.start ? { startDate: iso(dates.start) } : {}) },
         });
       }
     },
@@ -156,6 +162,25 @@ export function useTaskActions() {
 
   const agentId = (name: string) => agents?.find((a) => a.name === name || `${a.name} agent` === name)?.id;
 
+  const whoIs = (pick: PickChoice): Owner | undefined => {
+    if (pick.kind === "unassign") return undefined;
+    if (pick.kind === "agent") {
+      const aid = agentId(pick.name);
+      if (!aid) {
+        toast.info(`${pick.name} isn't set up in this workspace`);
+        return undefined;
+      }
+      return { kind: "agent", id: aid, name: pick.name };
+    }
+    const user =
+      pick.name === "You" ? me?.user : members?.find((m) => m.name === pick.name || m.name.split(" ")[0] === pick.name || m.email === pick.person?.email);
+    if (!user) {
+      toast.info(`${pick.name} isn't in this workspace yet. Invite them from Settings, then assign.`);
+      return undefined;
+    }
+    return { kind: "person", id: user.id, name: user.name.split(" ")[0]!, fullName: user.name, avatarVersion: (user as { avatarVersion?: string }).avatarVersion };
+  };
+
   return {
     /** A built-in status (its kind) or one of the project's own. */
     setStatus: (id: string, to: TaskStatus | StatusDef) => {
@@ -186,33 +211,50 @@ export function useTaskActions() {
       }),
     rename: (id: string, title: string) => update.mutate({ id, change: { title }, optimistic: { title } }),
 
-    /** Assign to an agent, a workspace member, or nobody. People not in the workspace yet can't be assigned. */
+    /** Assign the lead: an agent, a workspace member, or nobody. People not in the workspace yet can't be assigned. */
     setOwner: (id: string, pick: PickChoice) => {
       if (pick.kind === "unassign") {
-        return update.mutate({ id, change: { owner: { kind: "none" } }, optimistic: { owner: { kind: "person", id: "", name: "Unassigned" }, live: undefined } });
+        return update.mutate({ id, change: { owner: { kind: "none" } }, optimistic: { owner: UNASSIGNED, live: undefined } });
       }
-      if (pick.kind === "agent") {
-        const aid = agentId(pick.name);
-        if (!aid) return toast.info(`${pick.name} isn't set up in this workspace`);
-        const owner: Owner = { kind: "agent", id: aid, name: pick.name };
-        return update.mutate({ id, change: { owner: { kind: "agent", id: aid } }, optimistic: { owner } });
-      }
-      const user =
-        pick.name === "You" ? me?.user : members?.find((m) => m.name === pick.name || m.name.split(" ")[0] === pick.name || m.email === pick.person?.email);
-      if (!user) return toast.info(`${pick.name} isn't in this workspace yet. Invite them from Settings, then assign.`);
+      const owner = whoIs(pick);
+      if (!owner || owner.kind === "pending") return;
+      const helpers = (tasks.find((t) => t.id === id)?.helpers ?? []).filter((h) => !same(h, owner));
       update.mutate({
         id,
-        change: { owner: { kind: "person", id: user.id } },
-        optimistic: { owner: { kind: "person", id: user.id, name: user.name.split(" ")[0]! }, live: undefined },
+        change: { owner: { kind: owner.kind, id: owner.id } },
+        optimistic: { owner, helpers, ...(owner.kind === "person" ? { live: undefined } : {}) },
       });
     },
+    /** The lead and the helpers in one change (a lead of null leaves it unassigned). The lead is never also a helper. */
+    setTeam: (id: string, lead: Owner | null, helpers: Owner[]) => {
+      const real = (o: Owner | null): o is Exclude<Owner, { kind: "pending" }> => !!o && o.kind !== "pending" && !!o.id;
+      const hasLead = real(lead);
+      const team = helpers.filter((h): h is Exclude<Owner, { kind: "pending" }> => real(h) && !(hasLead && same(h, lead)));
+      const before = qc.getQueryData<ProjectCache>(key)?.tasks.find((t) => t.id === id);
+      const leadChanged = !before || !same(before.owner, lead ?? UNASSIGNED);
+      update.mutate({
+        id,
+        change: {
+          ...(leadChanged ? { owner: hasLead ? { kind: lead.kind, id: lead.id } : { kind: "none" as const } } : {}),
+          helpers: team.map((h) => ({ kind: h.kind, id: h.id })),
+        },
+        optimistic: { owner: hasLead ? lead : UNASSIGNED, helpers: team, ...(leadChanged && (!hasLead || lead.kind === "person") ? { live: undefined } : {}) },
+      });
+    },
+    /** Who a pick from the people picker is, or undefined (with a message saying why). */
+    resolvePick: whoIs,
+    /** The task as it is right now, including changes not drawn yet (for several quick changes in a row). */
+    current: (id: string) => qc.getQueryData<ProjectCache>(key)?.tasks.find((t) => t.id === id),
 
     /** Add a task. With auto-assign on, the best-fit agent picks it up. */
     /** Add a task, optionally straight into a status (board lanes) or onto dates (the calendar). */
     add: (title: string, to?: TaskStatus | StatusDef, dates?: Dates) => {
       const status: StatusDef | undefined = typeof to === "string" ? { id: to, name: to, kind: to } : to;
       const aid = autoAssign ? agentId(guessAgent(title)) : undefined;
-      create.mutate({ title, status, dates, agentId: aid, tempId: `temp-${Date.now()}` });
+      // With auto-assign off, what you add is yours.
+      const mine: Owner | undefined =
+        !autoAssign && me?.user ? { kind: "person", id: me.user.id, name: me.user.name.split(" ")[0]!, fullName: me.user.name } : undefined;
+      create.mutate({ title, status, dates, agentId: aid, mine, tempId: `temp-${Date.now()}` });
     },
     remove: (id: string) => remove.mutate(id),
     run: (id: string) => run.mutate(id),

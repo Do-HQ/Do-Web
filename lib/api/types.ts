@@ -36,7 +36,10 @@ export type ApiAgentWork = {
   url?: string;
 };
 /** Where a connected agent runs. */
-export type AgentPlatform = "n8n" | "zapier" | "make" | "langgraph" | "crewai" | "openai" | "claude" | "relevance" | "custom";
+export type AgentPlatform =
+  | "n8n" | "zapier" | "make" | "langgraph" | "crewai" | "openai" | "claude" | "relevance" | "custom"
+  // MCP clients: they connect to Squircle's MCP server and pull their work.
+  | "claude-code" | "codex" | "cursor" | "mcp";
 /** A connected agent's setup. The key is only present right after connecting or making a new one. */
 export type ApiConnection = { agent: ApiAgent; key?: string; webhookUrl: string; webhookSecret: string; apiBase: string };
 export type ApiDelivery = {
@@ -128,7 +131,10 @@ export type ApiTask = {
   /** One of the project's own statuses; null means the built-in for `status`. */
   statusId?: string | null;
   priority: number;
+  /** The lead. */
   owner: ApiOwner;
+  /** People and agents working on it with the lead. */
+  helpers?: ApiOwner[];
   due: string | null;
   /** YYYY-MM-DD; on or before due. */
   start?: string | null;
@@ -147,6 +153,9 @@ export type ApiStep = {
   state: "todo" | "doing" | "done";
   needsApproval: boolean;
   editedByUser: boolean;
+  /** The helper agent this step was handed to; null means the task's lead. */
+  agentId?: string | null;
+  agentName?: string;
 };
 
 export type ApiMessage = { id: string; projectId: string; taskId: string | null; author: ApiOwner; body: string; createdAt: string };
@@ -213,6 +222,7 @@ export function toTask(t: ApiTask): Task & { dueDate?: string; startDate?: strin
     statusId: t.statusId ?? undefined,
     priority: Math.min(4, Math.max(0, t.priority)) as Priority,
     owner: toOwner(t.owner),
+    helpers: (t.helpers ?? []).map(toOwner),
     due: dueLabel(t.due),
     dueDate: t.due ?? undefined,
     startDate: t.start ?? undefined,
@@ -243,7 +253,7 @@ export function toProject(p: ApiProject): Project & { progress?: ProjectProgress
 }
 
 export function toStep(s: ApiStep): Step {
-  return { id: s.id, title: s.title, detail: s.detail ?? undefined, state: s.state, needsApproval: s.needsApproval };
+  return { id: s.id, title: s.title, detail: s.detail ?? undefined, state: s.state, needsApproval: s.needsApproval, agentId: s.agentId ?? undefined, agentName: s.agentName || undefined };
 }
 
 export function toComment(m: ApiMessage): Comment {
@@ -284,6 +294,7 @@ const RESULT: Record<ApiDecision["status"], string> = {
 
 export function toDecision(d: ApiDecision): Decision {
   const agent = d.from ?? "Agent";
+  const question = d.kind === "question" || d.kind === "choice";
   return {
     id: d.id,
     kind: d.kind === "choice" ? "question" : d.kind,
@@ -296,14 +307,25 @@ export function toDecision(d: ApiDecision): Decision {
     title: d.title,
     ask: d.title,
     why: d.why,
-    rule: "Agents ask before anything goes out.",
-    replyHint: "Or say what to change,",
-    yes: { label: "Approve", result: RESULT.approved },
-    no: { label: "Decline", result: RESULT.declined },
+    ...(question
+      ? {
+          // A question: they type the answer; skipping lets the agent use its judgment.
+          rule: `${agent} is waiting for your answer.`,
+          replyHint: "Type your answer,",
+          no: { label: "Skip", result: "Skipped. The agent will use its judgment." },
+        }
+      : {
+          rule: "Agents ask before anything goes out.",
+          replyHint: "Or say what to change,",
+          yes: { label: "Approve", result: RESULT.approved },
+          no: { label: "Decline", result: RESULT.declined },
+        }),
   };
 }
 
 export function decisionResult(d: ApiDecision): string | undefined {
+  if (d.kind === "question" && d.status === "changes") return `Answered: “${d.result ?? ""}”`;
+  if (d.kind === "question" && d.status === "declined") return "Skipped. The agent will use its judgment.";
   return d.status === "open" ? undefined : d.result ? `${RESULT[d.status]} “${d.result}”` : RESULT[d.status];
 }
 

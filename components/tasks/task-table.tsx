@@ -2,15 +2,16 @@
 
 import { useTaskActions } from "@/hooks/api/use-tasks";
 import { TaskFilterContext, useVisibleTasks } from "@/lib/task-filter";
-import { useContext, useMemo, useSyncExternalStore } from "react";
+import { useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CaretRight } from "@/components/ui/icons";
+import { CaretRight, Plus } from "@/components/ui/icons";
+import { Tip } from "@/components/ui/tooltip";
+import { StatusEditor, StatusOptions } from "./status-editor";
 import { useProject } from "@/lib/project-store";
 import { springLayout, springSoft } from "@/lib/motion";
 import type { Task } from "@/lib/types";
 import {
   LiveDot,
-  OwnerChip,
   PersonAvatar,
   AgentMark,
 } from "@/components/ui/identity";
@@ -19,22 +20,21 @@ import {
   StatusIcon,
   statusOf,
   type StatusDef,
-  type TaskStatus,
 } from "@/components/ui/status";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { DuePicker, OwnerMenu, PriorityMenu, SectionPicker } from "./task-fields";
+import { HelperStack, TeamChip } from "./task-team";
 import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
 
-// Groups run in progress, then not started, then done; a project's own statuses sit with their kind.
-const KIND_ORDER: TaskStatus[] = ["doing", "todo", "done"];
 
 // Phone: status · title · owner avatar. sm+: the full Linear-style row.
 const GRID =
   "grid-cols-[18px_minmax(0,1fr)_auto] @[640px]:grid-cols-[18px_52px_18px_minmax(0,1fr)_136px_140px_50px]";
 
 type Item =
-  | { kind: "header"; status: StatusDef; count: number }
+  | { kind: "header"; status: StatusDef; count: number; index: number }
+  | { kind: "add"; status: StatusDef }
   | { kind: "row"; task: Task };
 
 /**
@@ -49,28 +49,29 @@ export function TaskTable() {
   const projectId = useProject((s) => s.projectId);
   const statuses = useProjectStatuses();
   const [stored, toggle] = useOpenGroups(projectId);
+  // The group a new task is being typed into, if any.
+  const [adding, setAdding] = useState<string | null>(null);
+  const [newStatus, setNewStatus] = useState(false);
   const isOpen = (s: StatusDef) => stored[s.id] ?? s.kind !== "done";
   const rowH = density === "comfy" ? 38 : 32;
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    const groups = KIND_ORDER.flatMap((k) => statuses.filter((s) => s.kind === k));
-    for (const status of groups) {
+    // Groups follow the project's status order, the same as the board's columns.
+    statuses.forEach((status, index) => {
       const rows = tasks.filter((t) => statusOf(t, statuses).id === status.id);
-      out.push({ kind: "header", status, count: rows.length });
+      out.push({ kind: "header", status, count: rows.length, index });
+      if (adding === status.id) out.push({ kind: "add", status });
       if (stored[status.id] ?? status.kind !== "done") rows.forEach((task) => out.push({ kind: "row", task }));
-    }
+    });
     return out;
-  }, [tasks, stored, statuses]);
+  }, [tasks, stored, statuses, adding]);
 
-  if (tasks.length === 0) {
+  // A filter with nothing in it says so; an empty project still shows its statuses, like the board.
+  if (tasks.length === 0 && filter !== "all") {
     return (
       <p className="px-2.5 py-3 text-faint">
-        {filter === "mine"
-          ? "No tasks assigned to you here."
-          : filter === "agents"
-            ? "No tasks with agents here."
-            : "No tasks yet. Add one above, or ask an agent to plan this project."}
+        {filter === "mine" ? "No tasks assigned to you here." : "No tasks with agents here."}
       </p>
     );
   }
@@ -79,6 +80,9 @@ export function TaskTable() {
   // so the table stays readable when the sidebar or chat takes space.
   return (
     <div className="@container -mx-2.5">
+      {tasks.length === 0 && (
+        <p className="px-2.5 pb-1 pt-3 text-faint">No tasks yet. Add one above, or ask an agent to plan this project.</p>
+      )}
       <AnimatePresence initial={false}>
         {items.map((it) =>
           it.kind === "header" ? (
@@ -87,13 +91,27 @@ export function TaskTable() {
               status={it.status}
               count={it.count}
               open={isOpen(it.status)}
+              first={it.index === 0}
+              last={it.index === statuses.length - 1}
               onToggle={() => toggle(it.status.id, !isOpen(it.status))}
+              onAdd={() => setAdding(it.status.id)}
             />
+          ) : it.kind === "add" ? (
+            <GroupAdd key={`add-${it.status.id}`} status={it.status} onDone={() => setAdding(null)} />
           ) : (
             <TaskRow key={it.task.id} task={it.task} height={rowH} status={statusOf(it.task, statuses)} />
           ),
         )}
       </AnimatePresence>
+      <button
+        type="button"
+        onClick={() => setNewStatus(true)}
+        className="mt-2.5 flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] text-faint transition-colors hover:bg-hover hover:text-ink-2"
+      >
+        <Plus size={12} />
+        Add status
+      </button>
+      <StatusEditor open={newStatus} onOpenChange={setNewStatus} />
     </div>
   );
 }
@@ -150,50 +168,114 @@ function useOpenGroups(
   return [open, toggle];
 }
 
+/**
+ * A status group's header: click to show or hide its tasks. On hover, "+"
+ * adds a task straight into this status and "⋯" edits, moves or deletes the
+ * status, the same as a board column.
+ */
 function GroupHeader({
   status,
   count,
   open,
+  first,
+  last,
   onToggle,
+  onAdd,
 }: {
   status: StatusDef;
   count: number;
   open: boolean;
-  onToggle?: () => void;
+  first: boolean;
+  last: boolean;
+  onToggle: () => void;
+  onAdd: () => void;
 }) {
+  const reveal = "opacity-0 focus-visible:opacity-100 group-hover/group:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100";
   return (
-    <motion.button
+    <motion.div
       layout="position"
       transition={springLayout}
-      type="button"
-      onClick={onToggle}
-      aria-expanded={onToggle ? open : undefined}
-      className={cn(
-        "mt-2.5 flex h-[34px] w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] text-ink transition-colors hover:bg-hover",
-        !onToggle && "cursor-default hover:bg-transparent",
-      )}
+      className="group/group mt-2.5 flex h-[34px] items-center gap-1 rounded-md pr-1 transition-colors hover:bg-hover"
     >
-      <motion.span
-        animate={{ rotate: open ? 90 : 0 }}
-        transition={springSoft}
-        className="inline-flex text-faint"
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5 text-left text-[13px] text-ink"
       >
-        <CaretRight size={10} weight="bold" />
-      </motion.span>
-      <StatusIcon status={status.kind} size={12} />
-      <span className="truncate font-medium">{status.name}</span>
-      <motion.span
-        key={count}
-        initial={{ opacity: 0, y: -3 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="tabular-nums text-[11px] text-ghost"
-      >
-        {count}
-      </motion.span>
-      {!open && count > 0 && (
-        <span className="text-[12px] text-faint">Show</span>
-      )}
-    </motion.button>
+        <motion.span
+          animate={{ rotate: open ? 90 : 0 }}
+          transition={springSoft}
+          className="inline-flex text-faint"
+        >
+          <CaretRight size={10} weight="bold" />
+        </motion.span>
+        <StatusIcon status={status.kind} size={12} />
+        <span className="truncate font-medium">{status.name}</span>
+        <motion.span
+          key={count}
+          initial={{ opacity: 0, y: -3 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="tabular-nums text-[11px] text-ghost"
+        >
+          {count}
+        </motion.span>
+        {!open && count > 0 && (
+          <span className="text-[12px] text-faint">Show</span>
+        )}
+      </button>
+      <Tip label={`New task in ${status.name}`}>
+        <button
+          type="button"
+          aria-label={`New task in ${status.name}`}
+          onClick={() => {
+            if (!open) onToggle();
+            onAdd();
+          }}
+          className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint transition-[opacity,background-color] hover:bg-selected hover:text-ink", reveal)}
+        >
+          <Plus size={13} />
+        </button>
+      </Tip>
+      <StatusOptions status={status} count={count} first={first} last={last} className={cn("hover:bg-selected", reveal)} />
+    </motion.div>
+  );
+}
+
+/** Type a task's name under a group's header; Enter adds it to that status and keeps the box for the next. */
+function GroupAdd({ status, onDone }: { status: StatusDef; onDone: () => void }) {
+  const { add } = useTaskActions();
+  const [value, setValue] = useState("");
+  return (
+    <motion.div
+      layout="position"
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: 36 }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={springLayout}
+      className="flex items-center gap-2.5 overflow-hidden rounded-md bg-hover-soft px-2.5"
+    >
+      <StatusIcon status={status.kind} size={14} />
+      <label className="sr-only" htmlFor={`group-add-${status.id}`}>
+        New task in {status.name}
+      </label>
+      <input
+        id={`group-add-${status.id}`}
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && value.trim()) {
+            add(value.trim(), status);
+            setValue("");
+          }
+          if (e.key === "Escape") onDone();
+        }}
+        onBlur={() => !value.trim() && onDone()}
+        placeholder={`New task in ${status.name}, then Enter`}
+        className="h-8 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ghost sm:text-[13px]"
+      />
+    </motion.div>
   );
 }
 
@@ -301,10 +383,10 @@ function TaskRow({ task, height, status }: { task: Task; height: number; status:
         <OwnerMenu task={task}>
           <button
             type="button"
-            aria-label={`Owner: ${task.owner.kind === "pending" ? "assigning" : task.owner.name}`}
+            aria-label={`Owner: ${task.owner.kind === "pending" ? "assigning" : task.owner.name}${task.helpers?.length ? `, with ${task.helpers.length} more` : ""}`}
             className={cn(cell, "-mx-1 flex min-w-0 items-center px-1 py-1")}
           >
-            <span className="@[640px]:hidden">
+            <span className="inline-flex items-center @[640px]:hidden">
               {task.owner.kind === "agent" ? (
                 <AgentMark size={16} agent={task.owner} />
               ) : task.owner.kind === "person" ? (
@@ -318,11 +400,9 @@ function TaskRow({ task, height, status }: { task: Task; height: number; status:
               ) : (
                 <AgentMark size={16} muted className="animate-pulse-dot" />
               )}
+              <HelperStack helpers={task.helpers ?? []} size={16} className="-ml-1" />
             </span>
-            <OwnerChip
-              owner={task.owner}
-              className="hidden @[640px]:inline-flex"
-            />
+            <TeamChip task={task} className="hidden @[640px]:inline-flex" />
           </button>
         </OwnerMenu>
         <DuePicker task={task}>

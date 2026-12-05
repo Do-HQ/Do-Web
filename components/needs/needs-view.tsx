@@ -4,6 +4,7 @@ import { ProjectDot } from "@/components/ui/project-dot";
 import { useProjectAccent } from "@/lib/project-colors";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, X } from "@/components/ui/icons";
 import { useIsWide } from "@/hooks/use-media";
@@ -45,7 +46,9 @@ export function NeedsView() {
   const openCount = data?.openCount ?? 0;
   const resolveMut = useResolveDecision();
   const [filter, setFilter] = useState<Filter>("all");
-  const [selId, setSelId] = useState<string | null>(null);
+  // ?d=<id> opens that decision (Home links an agent's question here to answer it).
+  const params = useSearchParams();
+  const [selId, setSelId] = useState<string | null>(() => params.get("d"));
   const wide = useIsWide();
   const [sheet, setSheet] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -104,11 +107,11 @@ export function NeedsView() {
 
   if (!current) {
     return (
-      <main className="flex min-h-svh flex-col gap-1.5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 md:pl-10 md:pr-14">
-        <h1 className="text-[26px] font-semibold tracking-[-0.025em]">
+      <main className="flex min-h-svh flex-col gap-1.5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10 md:pl-10 md:pr-14 ">
+        <h1 className="text-[18px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[18px]">
           Needs you
         </h1>
-        <p className="text-muted">
+        <p className="mt-1.5 text-muted text-xs font-medium">
           {isPending
             ? "Loading…"
             : error
@@ -127,50 +130,50 @@ export function NeedsView() {
         scrollRef={listRef}
         header={
           <>
-          <motion.div variants={rise} initial="hidden" animate="show">
-            <h1 className="text-[18px] font-semibold tracking-[-0.025em]">
-              Needs you
-            </h1>
-            <p className="mt-1.5 text-muted text-xs font-medium">
-              Only decisions a person has to make. Agents handle the rest.
-            </p>
-          </motion.div>
+            <motion.div variants={rise} initial="hidden" animate="show">
+              <h1 className="text-[18px] font-semibold tracking-[-0.025em]">
+                Needs you
+              </h1>
+              <p className="mt-1.5 text-muted text-xs font-medium">
+                Only decisions a person has to make. Agents handle the rest.
+              </p>
+            </motion.div>
 
-          <div
-            role="tablist"
-            aria-label="Filter"
-            className="-ml-2.5 flex flex-wrap gap-0.5"
-          >
-            {TABS.map((t) => {
-              const on = t.key === filter;
-              return (
-                <button
-                  key={t.key}
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => setFilter(t.key)}
-                  className={cn(
-                    "relative h-7 rounded-[7px] px-2.5 text-[13px] font-medium transition-colors",
-                    on ? "text-ink" : "text-muted hover:text-ink-2",
-                  )}
-                >
-                  {on && (
-                    <motion.span
-                      layoutId="needs-tab"
-                      transition={springLayout}
-                      className="absolute inset-0 rounded-[7px] bg-selected"
-                    />
-                  )}
-                  <span className="relative">
-                    {t.label}
-                    <span className="ml-1.5 tabular-nums text-[11px] text-ghost">
-                      {countFor(t.key)}
+            <div
+              role="tablist"
+              aria-label="Filter"
+              className="-ml-2.5 flex flex-wrap gap-0.5"
+            >
+              {TABS.map((t) => {
+                const on = t.key === filter;
+                return (
+                  <button
+                    key={t.key}
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setFilter(t.key)}
+                    className={cn(
+                      "relative h-7 rounded-[7px] px-2.5 text-[13px] font-medium transition-colors",
+                      on ? "text-ink" : "text-muted hover:text-ink-2",
+                    )}
+                  >
+                    {on && (
+                      <motion.span
+                        layoutId="needs-tab"
+                        transition={springLayout}
+                        className="absolute inset-0 rounded-[7px] bg-selected"
+                      />
+                    )}
+                    <span className="relative">
+                      {t.label}
+                      <span className="ml-1.5 tabular-nums text-[11px] text-ghost">
+                        {countFor(t.key)}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  </button>
+                );
+              })}
+            </div>
           </>
         }
       >
@@ -305,7 +308,11 @@ function DecisionDetail({
     <motion.div
       style={accent}
       initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: easeOut } }}
+      animate={{
+        opacity: 1,
+        y: 0,
+        transition: { duration: 0.18, ease: easeOut },
+      }}
       exit={{ opacity: 0, transition: { duration: 0.1 } }}
       className="flex max-w-[600px] flex-col gap-6"
     >
@@ -432,7 +439,9 @@ function DecisionDetail({
                 if (e.key === "Enter" && reply.trim()) {
                   onDecide(
                     d,
-                    `Sent back: “${reply.trim()}”. ${d.from.name} will revise it.`,
+                    d.kind === "question"
+                      ? `Answered: “${reply.trim()}”. ${d.from.name} will carry on.`
+                      : `Sent back: “${reply.trim()}”. ${d.from.name} will revise it.`,
                     false,
                     reply.trim(),
                   );
@@ -446,7 +455,7 @@ function DecisionDetail({
         )}
       </AnimatePresence>
 
-      <p className="mt-2 flex items-start gap-2 text-faint">{d.rule}</p>
+      {!result && <p className="mt-2 flex items-start gap-2 text-faint">{d.rule}</p>}
       {d.taskId && (
         <Link
           href={`/p/${d.projectId}?task=${d.taskId}`}

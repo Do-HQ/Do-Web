@@ -76,67 +76,15 @@ export function HomeInsights() {
         </Button>
       </div>
 
-      {/* Short labels so each stays on one line; two by two when narrow. */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 @[620px]:grid-cols-4">
-        <Stat label="Done by agents" value={doneWeek} />
-        <Stat label="Due this week" value={dueWeek} />
-        <Stat label="Overdue" value={late} warn={late > 0} />
-        <Stat
-          label="Agents working"
-          value={working}
-          live={working > 0}
-          href="/agents"
-        />
-      </div>
-
+      {/* The week's numbers sit with what they count: due and overdue on Coming up, agent work on Done by agents. */}
       <div className="grid gap-x-12 gap-y-10 @[760px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <ComingUp items={upcoming} today={today} />
+        <ComingUp items={upcoming} today={today} due={dueWeek} late={late} />
         <div className="flex flex-col gap-8">
           <WeekLoad items={upcoming} today={today} />
-          <AgentOutput agents={agents} />
+          <AgentOutput agents={agents} done={doneWeek} working={working} />
         </div>
       </div>
     </motion.section>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  href,
-  warn,
-  live,
-}: {
-  label: string;
-  value: number;
-  href?: string;
-  warn?: boolean;
-  live?: boolean;
-}) {
-  const body = (
-    <>
-      <span
-        className={cn(
-          "flex items-center gap-1.5 text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums",
-          warn ? "text-warn-ink" : "text-ink",
-        )}
-      >
-        {value}
-        {warn && <Warning size={14} aria-hidden />}
-        {live && <LiveDot />}
-      </span>
-      <span className="truncate text-[12px] text-muted">{label}</span>
-    </>
-  );
-  // Plain figures, no tiles: a quiet row that reads at a glance.
-  const cls =
-    "-mx-2 flex min-w-0 flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-colors";
-  return href ? (
-    <Link href={href} className={cn(cls, "hover:bg-hover")}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
   );
 }
 
@@ -146,7 +94,7 @@ const dayName = (d: Date, today: Date) => {
 };
 
 /** The next few days, by day: meetings with their times, tasks due, and agent runs. Kept short; the calendar has the rest. */
-function ComingUp({ items, today }: { items: CalItem[]; today: Date }) {
+function ComingUp({ items, today, due, late }: { items: CalItem[]; today: Date; due: number; late: number }) {
   const groups = useMemo(() => {
     const m = new Map<string, { day: Date; list: CalItem[] }>();
     for (const i of items) {
@@ -163,7 +111,19 @@ function ComingUp({ items, today }: { items: CalItem[]; today: Date }) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <h3 className="mb-2 text-[13px] font-medium text-ink">Coming up</h3>
+      <div className="mb-2 flex items-baseline gap-2">
+        <h3 className="text-[13px] font-medium text-ink">Coming up</h3>
+        <span className="tabular-nums text-[12px] text-faint">{due} due</span>
+        {late > 0 && (
+          <Link
+            href="/calendar"
+            className="-my-0.5 inline-flex items-center gap-1 rounded-md px-1 py-0.5 tabular-nums text-[12px] text-warn-ink transition-colors hover:bg-hover"
+          >
+            <Warning size={12} aria-hidden />
+            {late} overdue
+          </Link>
+        )}
+      </div>
       {shown.length === 0 ? (
         <p className="py-2 text-faint">
           Nothing scheduled in the next seven days.
@@ -329,7 +289,7 @@ function WeekLoad({ items, today }: { items: CalItem[]; today: Date }) {
 }
 
 /** What each agent finished this week, most first. */
-function AgentOutput({ agents }: { agents: ApiAgentActivity[] | undefined }) {
+function AgentOutput({ agents, done, working }: { agents: ApiAgentActivity[] | undefined; done: number; working: number }) {
   // Only agents that finished something; the rest would just be empty bars.
   const list = (agents ?? [])
     .filter((a) => !a.paused && a.doneWeek > 0)
@@ -340,11 +300,20 @@ function AgentOutput({ agents }: { agents: ApiAgentActivity[] | undefined }) {
   const top = list[0] ?? { name: "", doneWeek: 0 };
   return (
     <div className="flex flex-col">
-      <h3 className="text-[13px] font-medium text-ink">Done by agents</h3>
-      <p className="mb-3 text-[12px] text-muted">
+      <div className="flex items-baseline gap-2">
+        <h3 className="text-[13px] font-medium text-ink">Done by agents</h3>
+        <span className="tabular-nums text-[12px] text-faint">{done}</span>
+      </div>
+      <p className="mb-3 flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted">
         {top.doneWeek
           ? `${top.name} finished the most this week.`
           : "No agent work finished yet this week."}
+        {working > 0 && (
+          <Link href="/agents" className="inline-flex items-center gap-1.5 text-accent-ink hover:underline">
+            <LiveDot />
+            {working} working now
+          </Link>
+        )}
       </p>
       {/* Bars only when there's something to compare. */}
       {top.doneWeek > 0 && (

@@ -203,7 +203,7 @@ export function AgentsView() {
             className="group -mx-2.5 mt-1 flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-hover-soft"
           >
             <span className="flex -space-x-1">
-              {(["n8n", "zapier", "make"] as const).map((p) => (
+              {(["claude-code", "codex", "n8n"] as const).map((p) => (
                 <PlatformMark
                   key={p}
                   platform={p}
@@ -217,7 +217,7 @@ export function AgentsView() {
                 Connect an agent
               </span>
               <span className="text-[12px] text-faint">
-                One that runs on n8n, Zapier, Make or your own code
+                Like Claude Code, Codex, Cursor or an n8n workflow
               </span>
             </span>
           </Link>

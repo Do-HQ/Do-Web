@@ -9,7 +9,8 @@ import { useTestWebhook, useUpdateConnection } from "@/hooks/api/use-agents";
 import type { AgentPlatform } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { C, CodeBlock, CopyField, CopyIcon, useCopy } from "./copy";
-import { PlatformMark, platformOf } from "./platforms";
+import { mcpSteps } from "./mcp-setup";
+import { PlatformMark, isMCP, platformOf } from "./platforms";
 
 /* ---------- Webhook address, saved and tested in place ---------- */
 
@@ -433,6 +434,10 @@ export function SetupGuide({
       a new one above.
     </p>
   );
+
+  if (isMCP(platform)) {
+    return <Steps steps={mcpSteps({ platform, agentId, agentName, apiBase, agentKey: key, keyNote })} />;
+  }
 
   let steps: Step[];
   switch (platform) {

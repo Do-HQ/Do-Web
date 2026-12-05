@@ -118,6 +118,7 @@ function StepRow({ step, last }: { step: Step; last: boolean }) {
       </span>
       <span className="flex min-w-0 flex-col pb-4">
         <span className="font-medium text-ink">{step.title}</span>
+        {step.agentName && <span className="text-[12px] text-muted">Handed to {step.agentName}</span>}
         {step.detail && <span className="text-[12px] text-faint">{step.detail}</span>}
       </span>
     </div>
@@ -175,6 +176,7 @@ function EditableStep({
             step.state === "doing" ? "text-accent-ink" : "text-ink-2",
           )}
         />
+        {step.agentName && <span className="-mt-0.5 text-[12px] text-muted">Handed to {step.agentName}</span>}
         {step.detail && <span className="-mt-0.5 text-[12px] text-faint">{step.detail}</span>}
       </span>
       <span className="flex h-8 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-sm:opacity-100">

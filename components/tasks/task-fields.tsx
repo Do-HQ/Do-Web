@@ -5,13 +5,13 @@ import { CalendarBlank, Check, ListBullets, Plus, X } from "@/components/ui/icon
 import { useTaskActions } from "@/hooks/api/use-tasks";
 import type { Task } from "@/lib/types";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { PeoplePicker } from "@/components/ui/people-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Calendar, parseDue } from "@/components/ui/calendar";
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf, type Priority } from "@/components/ui/status";
 import { useProjectStatuses, useSections } from "@/hooks/api/use-statuses";
 import { StatusEditor } from "./status-editor";
+import { TeamPicker } from "./task-team";
 import { cn } from "@/lib/utils";
 
 /** Each field is a trigger you pass in (the cell or chip) plus the menu it opens. */
@@ -130,18 +130,12 @@ export function SectionPicker({ task, children, align = "start", tip }: { task: 
 
 export const SectionIcon = ListBullets;
 
-export function OwnerMenu({ task, children }: { task: Task; children: React.ReactNode }) {
-  const { setOwner } = useTaskActions();
-  const current = task.owner.kind === "pending" ? "" : task.owner.name;
+/** Assign a task: the lead and the people and agents helping (see TeamPicker). */
+export function OwnerMenu({ task, children, align }: { task: Task; children: React.ReactNode; align?: "start" | "end" }) {
   return (
-    <PeoplePicker
-      selected={[current]}
-      unassign
-      placeholder="Assign to…"
-      onPick={(c) => setOwner(task.id, c)}
-    >
+    <TeamPicker task={task} align={align}>
       {children}
-    </PeoplePicker>
+    </TeamPicker>
   );
 }
 

@@ -18,7 +18,9 @@ export function useVisibleTasks() {
 export function useVisibleTasksFrom(tasks: UiTask[], filter: TaskFilter) {
   const me = useMe().data?.user.id;
   return useMemo(() => {
-    if (filter === "mine") return tasks.filter((t) => t.owner.kind === "person" && !!me && t.owner.id === me);
+    // Yours: you lead it or you're helping on it.
+    if (filter === "mine")
+      return tasks.filter((t) => !!me && ((t.owner.kind === "person" && t.owner.id === me) || !!t.helpers?.some((h) => h.kind === "person" && h.id === me)));
     if (filter === "agents") return tasks.filter((t) => t.owner.kind === "agent");
     return tasks;
   }, [tasks, filter, me]);

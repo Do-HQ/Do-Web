@@ -1,7 +1,16 @@
 import type { Task } from "@/lib/types";
 
 /** One step in an agent's plan for a task. Done steps are history; the rest can be edited. */
-export type Step = { id: string; title: string; detail?: string; state: "done" | "doing" | "todo"; needsApproval?: boolean };
+export type Step = {
+  id: string;
+  title: string;
+  detail?: string;
+  state: "done" | "doing" | "todo";
+  needsApproval?: boolean;
+  /** A helper agent the lead handed this step to. */
+  agentId?: string;
+  agentName?: string;
+};
 
 const TEMPLATES: Record<string, string[]> = {
   Writer: ["Read the brief and related files", "Outline the key points", "Write a first draft", "Send it to you for review"],

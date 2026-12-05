@@ -14,11 +14,12 @@ import { Sheet, CloseButton } from "@/components/ui/dialog";
 import { Close as DialogClose } from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { AgentMark, LiveDot, OwnerChip, PersonAvatar } from "@/components/ui/identity";
+import { AgentMark, LiveDot, PersonAvatar } from "@/components/ui/identity";
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf } from "@/components/ui/status";
 import { DuePicker, OwnerMenu, PriorityMenu, SectionIcon, SectionPicker, StartPicker, StatusMenu } from "./task-fields";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { TaskSteps } from "./task-steps";
+import { TeamChip } from "./task-team";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { TaskImpact } from "./task-impact";
@@ -136,7 +137,7 @@ function TaskBody({ task }: { task: Task }) {
           </StatusMenu>
           <OwnerMenu task={task}>
             <button type="button" className={field}>
-              <OwnerChip owner={task.owner} className="text-[13px]" />
+              <TeamChip task={task} className="text-[13px]" />
             </button>
           </OwnerMenu>
           <PriorityMenu task={task}>

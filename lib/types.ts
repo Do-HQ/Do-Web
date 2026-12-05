@@ -41,7 +41,10 @@ export type Task = {
   /** Which of the project's statuses, when it isn't the built-in for its kind. */
   statusId?: string;
   priority: Priority;
+  /** The lead. */
   owner: Owner;
+  /** People and agents working on it with the lead. */
+  helpers?: Owner[];
   due?: string;
   label?: string;
   /** What an agent is doing right now, shown inline with a pulsing dot. */

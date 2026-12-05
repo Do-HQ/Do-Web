@@ -163,6 +163,12 @@ function DecisionRow({ d, result }: { d: Decision; result?: string }) {
                 {a.label}
               </Button>
             ))}
+            {d.kind === "question" && (
+              // A question needs words: answer it in Needs you.
+              <Button variant="accent" className="order-first" onClick={() => router.push(`/needs?d=${d.id}`)}>
+                Answer
+              </Button>
+            )}
             {d.taskId && (
               <Button variant="quiet" onClick={() => router.push(`/p/${d.projectId}?task=${d.taskId}`)}>
                 Open

@@ -10,12 +10,13 @@ import {
   useDragControls,
   type PanInfo,
 } from "motion/react";
-import { ArrowLeft, ArrowRight, CalendarBlank, DotsThree, PencilSimple, Plus, Trash } from "@/components/ui/icons";
+import { CalendarBlank, Plus } from "@/components/ui/icons";
 import { useProject } from "@/lib/project-store";
 import { springLayout } from "@/lib/motion";
 import type { Task } from "@/lib/types";
 import { useMedia } from "@/hooks/use-media";
-import { LiveDot, OwnerChip } from "@/components/ui/identity";
+import { LiveDot } from "@/components/ui/identity";
+import { TeamChip } from "./task-team";
 import {
   PriorityIcon,
   PRIORITY_LABEL,
@@ -23,12 +24,9 @@ import {
   statusOf,
   type StatusDef,
 } from "@/components/ui/status";
-import { isBuiltin, useProjectStatuses, useStatusActions } from "@/hooks/api/use-statuses";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { Modal } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { DuePicker, OwnerMenu, PriorityMenu, SectionPicker } from "./task-fields";
-import { StatusEditor } from "./status-editor";
+import { StatusEditor, StatusOptions } from "./status-editor";
 import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
 
@@ -93,7 +91,14 @@ export function TaskBoard({ scope }: { scope: string }) {
                   <span className="tabular-nums text-[12px] text-faint">
                     {cards.length}
                   </span>
-                  <LaneMenu status={status} count={cards.length} first={i === 0} last={i === statuses.length - 1} />
+                  <StatusOptions
+                    status={status}
+                    count={cards.length}
+                    first={i === 0}
+                    last={i === statuses.length - 1}
+                    horizontal
+                    className="ml-auto opacity-0 focus-visible:opacity-100 group-hover/lane:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100"
+                  />
                 </header>
                 <AnimatePresence initial={false}>
                   {cards.map((t) => (
@@ -320,7 +325,7 @@ function Card({
                 aria-label={`Owner: ${t.owner.kind === "pending" ? "assigning" : t.owner.name}. Change`}
                 className={cn(chip, "min-w-0 max-w-[70%]")}
               >
-                <OwnerChip owner={t.owner} />
+                <TeamChip task={t} />
               </button>
             </OwnerMenu>
             <DuePicker task={t}>
@@ -390,78 +395,5 @@ function LaneAdd({ status }: { status: StatusDef }) {
         className="h-7 w-full bg-transparent px-1 text-[16px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-ghost sm:text-[13px]"
       />
     </div>
-  );
-}
-
-/** A lane's own menu: edit its name and kind, move it, or remove it (not the built-ins). */
-function LaneMenu({ status, count, first, last }: { status: StatusDef; count: number; first: boolean; last: boolean }) {
-  const a = useStatusActions();
-  const statuses = useProjectStatuses();
-  const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const builtin = isBuiltin(status.id);
-  const fallback = statuses.find((s) => s.id === status.kind)?.name ?? "its kind";
-  return (
-    <>
-      <Menu>
-        <MenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={`${status.name} options`}
-            className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint opacity-0 transition-[opacity,background-color] hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/lane:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100"
-          >
-            <DotsThree size={16} />
-          </button>
-        </MenuTrigger>
-        <MenuContent align="end">
-          <MenuItem icon={<PencilSimple size={13} />} onSelect={() => setEditing(true)}>
-            Edit status
-          </MenuItem>
-          {!first && (
-            <MenuItem icon={<ArrowLeft size={13} />} onSelect={() => a.move(status.id, -1)}>
-              Move left
-            </MenuItem>
-          )}
-          {!last && (
-            <MenuItem icon={<ArrowRight size={13} />} onSelect={() => a.move(status.id, 1)}>
-              Move right
-            </MenuItem>
-          )}
-          {!builtin && (
-            <>
-              <MenuSeparator />
-              <MenuItem icon={<Trash size={13} />} danger onSelect={() => (count ? setConfirm(true) : a.remove(status.id))}>
-                Delete status
-              </MenuItem>
-            </>
-          )}
-        </MenuContent>
-      </Menu>
-      <StatusEditor open={editing} onOpenChange={setEditing} status={status} />
-      <Modal
-        open={confirm}
-        onOpenChange={setConfirm}
-        title={`Delete “${status.name}”?`}
-        description={`Its ${count} ${count === 1 ? "task moves" : "tasks move"} to ${fallback}. Nothing else changes.`}
-        className="sm:w-[min(400px,calc(100vw-32px))]"
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="soft"
-            size="sm"
-            className="text-[#B42318] dark:text-[#F97066]"
-            onClick={() => {
-              setConfirm(false);
-              a.remove(status.id);
-            }}
-          >
-            Delete status
-          </Button>
-        </div>
-      </Modal>
-    </>
   );
 }
