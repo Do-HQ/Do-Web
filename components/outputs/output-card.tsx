@@ -110,7 +110,7 @@ function AskForChanges({ taskId, agent, output }: { taskId: string; agent: { id:
     const text = note.trim();
     if (!text || ask.isPending) return;
     ask.mutate(
-      { note: `${output}: ${text}`, agentId: agent.id },
+      { note: `On “${output}”: ${text}`, agentId: agent.id },
       {
         onSuccess: () => {
           setOpen(false);

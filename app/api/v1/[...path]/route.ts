@@ -84,6 +84,7 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["POST", new RegExp(`^tasks/${ID}/comments$`)],
   ["POST", new RegExp(`^tasks/${ID}/outputs$`)],
   ["POST", new RegExp(`^tasks/${ID}/run$`)],
+  ["POST", new RegExp(`^tasks/${ID}/changes$`)],
   ["POST", new RegExp(`^tasks/${ID}/relay$`)],
   ["GET", /^integrations$/],
   ["POST", /^integrations\/(google|slack|gmail|github)\/start$/],
