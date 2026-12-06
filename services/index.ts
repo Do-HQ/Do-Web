@@ -285,8 +285,19 @@ export type DriveFile = { id: string; name: string; mimeType: string; modifiedTi
 export type SlackChannel = { id: string; name: string; private: boolean; member: boolean };
 
 export const integrationService = {
-  list: () => request<{ integrations: ApiIntegration[]; available: ToolProvider[]; personal: ToolProvider[] }>("integrations"),
-  start: (p: ToolProvider) => request<{ url: string }>(`integrations/${p}/start`, { method: "POST", body: {} }),
+  list: () =>
+    request<{
+      integrations: ApiIntegration[];
+      available: ToolProvider[];
+      personal: ToolProvider[];
+      /** An install waiting for an organization owner to approve it. */
+      requests?: { github?: { login: string; createdAt: string } };
+    }>("integrations"),
+  /** mode "link": sign in to link a GitHub installation that already exists, instead of installing. */
+  start: (p: ToolProvider, mode?: "link") => request<{ url: string }>(`integrations/${p}/start`, { method: "POST", body: mode ? { mode } : {} }),
+  /** Pick which GitHub account to link when the app is installed on more than one. */
+  chooseGitHub: (token: string, installationId: number) =>
+    request<{ account: string }>("integrations/github/choose", { method: "POST", body: { token, installationId } }),
   disconnect: (p: ToolProvider) => request<void>(`integrations/${p}`, { method: "DELETE" }),
   channels: () => request<{ channels: SlackChannel[] }>("integrations/slack/channels").then((r) => r.channels),
   driveFiles: (q: string) => request<{ files: DriveFile[] }>(`integrations/google/files${q ? `?q=${e(q)}` : ""}`).then((r) => r.files),

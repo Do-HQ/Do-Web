@@ -9,7 +9,9 @@ import { Check, X } from "@/components/ui/icons";
 import { BrandLogo, type Brand } from "@/components/integrations/brand-logos";
 import { Button } from "@/components/ui/button";
 import { CloseButton, Sheet } from "@/components/ui/dialog";
-import { useConnect, useDisconnect, useIntegrations } from "@/hooks/api/use-integrations";
+import { useQueryClient } from "@tanstack/react-query";
+import { useChooseGitHub, useConnect, useDisconnect, useIntegrations } from "@/hooks/api/use-integrations";
+import { qk } from "@/lib/query-client";
 import { useIsAdmin, useIsGuest } from "@/hooks/api/use-workspace";
 import type { ApiIntegration, ToolProvider } from "@/services";
 import { rise, spring } from "@/lib/motion";
@@ -83,7 +85,11 @@ const ERRORS: Record<string, string> = {
   admins_only: "Only workspace admins can connect workspace tools.",
   forbidden: "Guests can't connect tools.",
   unreachable: "Squircle couldn't reach its server. Try again in a moment.",
+  no_installation: "The Squircle app isn't installed on a GitHub account you can use yet. Install it, or ask an owner of the organization.",
+  provider_failed: "The tool didn't answer. Try again in a moment.",
 };
+
+type GitHubChoice = { token: string; accounts: { id: number; account: string }[] };
 
 export function MarkTile({ mark, size = 36, muted }: { mark: Mark; size?: number; muted?: boolean }) {
   return (
@@ -111,27 +117,49 @@ export function IntegrationMarkTile({ mark, size, muted }: { mark: Brand; size?:
   return <MarkTile mark={{ brand: mark }} size={size} muted={muted} />;
 }
 
-/** Shows how a connection attempt went when the tool sends the browser back here. */
-function useReturnNotice() {
+/**
+ * Shows how a connection attempt went when the tool sends the browser back
+ * here. For GitHub that can also be "waiting for an owner to approve", or a
+ * choice of accounts when the app is installed on more than one.
+ */
+function useReturnNotice(onChoose: (c: GitHubChoice) => void) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const qc = useQueryClient();
   useEffect(() => {
-    const connected = params.get("connected") as ToolProvider | null;
+    const connected = params.get("connected");
+    const pending = params.get("pending");
     const error = params.get("error");
-    if (!connected && !error) return;
-    if (connected && TOOLS[connected]) toast.success(`${TOOLS[connected].name} connected`);
-    else if (error) {
+    if (!connected && !error && !pending) return;
+    if (connected === "github-check") {
+      // Back from GitHub's own pages (like an owner approving a request): show where it stands now.
+      qc.invalidateQueries({ queryKey: qk.integrations });
+    } else if (connected && TOOLS[connected as ToolProvider]) toast.success(`${TOOLS[connected as ToolProvider].name} connected`);
+    else if (pending === "github") toast.success("Request sent to the organization's owners. GitHub connects by itself once one of them approves it.");
+    else if (pending === "github-choose") {
+      const accounts = (params.get("accounts") ?? "")
+        .split(",")
+        .map((a) => {
+          const [id, ...name] = a.split(":");
+          return { id: Number(id), account: name.join(":") };
+        })
+        .filter((a) => a.id > 0);
+      const token = params.get("token") ?? "";
+      if (token && accounts.length) onChoose({ token, accounts });
+    } else if (error) {
       const tool = TOOLS[params.get("tool") as ToolProvider]?.name ?? "the tool";
       toast.error(ERRORS[error] ?? `We couldn't connect ${tool}. Try again.`);
     }
     router.replace(pathname, { scroll: false });
-  }, [params, router, pathname]);
+  }, [params, router, pathname, qc, onChoose]);
 }
 
 export function IntegrationSettings() {
-  useReturnNotice();
+  const [choice, setChoice] = useState<GitHubChoice | null>(null);
+  useReturnNotice(setChoice);
   const { data, isPending, isError } = useIntegrations();
+  const githubRequest = data?.requests?.github;
   const admin = useIsAdmin();
   const guest = useIsGuest();
   const [openId, setOpenId] = useState<ToolProvider | null>(null);
@@ -153,13 +181,20 @@ export function IntegrationSettings() {
               <MarkTile mark={t.mark} />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate font-medium">{t.name}</span>
-                <span className="line-clamp-2 text-[12px] leading-snug text-faint sm:line-clamp-1">{conn?.account ? `Connected as ${conn.account}` : t.what}</span>
+                <span className="line-clamp-2 text-[12px] leading-snug text-faint sm:line-clamp-1">
+                  {conn?.account ? `Connected as ${conn.account}` : p === "github" && githubRequest ? `Waiting for an owner to approve · asked by ${githubRequest.login}` : t.what}
+                </span>
               </span>
             </button>
             {conn ? (
               <button type="button" onClick={() => setOpenId(p)} className="flex shrink-0 items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12px] text-success-ink transition-colors hover:bg-hover">
                 <span className="size-1.5 rounded-full bg-success" />
                 Connected
+              </button>
+            ) : p === "github" && githubRequest ? (
+              <button type="button" onClick={() => setOpenId(p)} className="flex shrink-0 items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12px] text-warn-ink transition-colors hover:bg-hover">
+                <span className="size-1.5 rounded-full bg-warn-ink" />
+                Waiting for approval
               </button>
             ) : canConnect ? (
               <Button variant="soft" size="sm" onClick={() => setOpenId(p)} className="shrink-0">
@@ -213,8 +248,10 @@ export function IntegrationSettings() {
         conn={openId ? conns.get(openId) : undefined}
         personal={openId ? personal.has(openId) : false}
         canManage={openId ? personal.has(openId) || admin : false}
+        request={openId === "github" ? githubRequest : undefined}
         onClose={() => setOpenId(null)}
       />
+      <GitHubChooser choice={choice} onClose={() => setChoice(null)} />
     </SettingsPage>
   );
 }
@@ -224,12 +261,15 @@ function ToolSheet({
   conn,
   personal,
   canManage,
+  request,
   onClose,
 }: {
   provider: ToolProvider | null;
   conn?: ApiIntegration;
   personal: boolean;
   canManage: boolean;
+  /** GitHub: an install waiting for an organization owner to approve it. */
+  request?: { login: string; createdAt: string };
   onClose: () => void;
 }) {
   const t = provider ? TOOLS[provider] : null;
@@ -298,8 +338,18 @@ function ToolSheet({
               </section>
             )}
 
+            {!conn && request && (
+              <section className="flex flex-col gap-1 rounded-[12px] bg-hover-soft px-3.5 py-3">
+                <span className="font-medium">Waiting for an owner to approve</span>
+                <span className="text-muted">
+                  {request.login} asked to install the Squircle app on {format(parseISO(request.createdAt), "MMM d")}. GitHub connects here by itself as soon as an owner of the
+                  organization approves it. If they already did, link it below.
+                </span>
+              </section>
+            )}
+
             {canManage ? (
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 {conn ? (
                   <>
                     <Button variant="soft" onClick={() => connect.mutate(provider)} disabled={connect.isPending}>
@@ -310,9 +360,21 @@ function ToolSheet({
                     </Button>
                   </>
                 ) : (
-                  <Button variant="accent" size="lg" className="gap-2" onClick={() => connect.mutate(provider)} disabled={connect.isPending}>
+                  <Button variant={request ? "soft" : "accent"} size="lg" className="gap-2" onClick={() => connect.mutate(provider)} disabled={connect.isPending}>
                     {"brand" in t.mark && <BrandLogo brand={t.mark.brand} size={15} />}
-                    {connect.isPending ? "Opening…" : `Continue to ${t.provider}`}
+                    {connect.isPending ? "Opening…" : request ? "Install again" : `Continue to ${t.provider}`}
+                  </Button>
+                )}
+                {/* The app may already be installed on GitHub (earlier, or approved by an owner) while
+                    Squircle shows it as not connected: sign in with GitHub to link it. */}
+                {provider === "github" && (
+                  <Button variant={request ? "accent" : "ghost"} size="lg" onClick={() => connect.mutate({ provider, mode: "link" })} disabled={connect.isPending}>
+                    {conn ? "Link a different installation" : "Already installed? Link it"}
+                  </Button>
+                )}
+                {provider === "github" && !conn && request && (
+                  <Button variant="ghost" size="lg" className={DANGER_TEXT} onClick={() => disconnect.mutate(provider, { onSuccess: () => toast.success("Request cancelled") })}>
+                    Cancel request
                   </Button>
                 )}
               </div>
@@ -339,5 +401,45 @@ function ToolSheet({
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+/** The app is installed on more than one GitHub account: pick which this workspace uses. */
+function GitHubChooser({ choice, onClose }: { choice: GitHubChoice | null; onClose: () => void }) {
+  const choose = useChooseGitHub();
+  return (
+    <Sheet
+      open={!!choice}
+      onOpenChange={(o) => !o && onClose()}
+      title="Which GitHub account?"
+      className="sm:w-[min(420px,100vw)]"
+      header={
+        <div className="flex shrink-0 justify-end px-3 pt-3">
+          <CloseButton />
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-5 px-5 pb-10 pt-1 sm:px-8">
+        <div className="flex flex-col gap-1">
+          <h2 className={type.detail}>Which GitHub account?</h2>
+          <p className="text-muted">The Squircle app is installed on more than one account you can use. Pick the one this workspace&apos;s projects live in.</p>
+        </div>
+        <div className="-mx-2 flex flex-col">
+          {choice?.accounts.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              disabled={choose.isPending}
+              onClick={() => choose.mutate({ token: choice.token, installationId: a.id }, { onSuccess: onClose })}
+              className="flex min-h-12 items-center gap-3 rounded-[10px] px-2 text-left transition-colors hover:bg-hover-soft disabled:opacity-60"
+            >
+              <BrandLogo brand="github" size={18} />
+              <span className="flex-1 font-medium">{a.account}</span>
+              <span className="text-[12px] text-faint">Use this</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Sheet>
   );
 }

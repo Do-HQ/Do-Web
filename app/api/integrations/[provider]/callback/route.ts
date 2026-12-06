@@ -19,11 +19,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
   const q = req.nextUrl.searchParams;
   const wanted = req.cookies.get(BACK_COOKIE)?.value ?? "";
   const path = BACK_PATHS.find((p) => wanted === p) ?? "/settings/connections";
-  const back = (key: "connected" | "error", value: string) => {
-    const url = new URL(path, req.url);
+  const back = (key: "connected" | "error" | "pending", value: string, extra?: Record<string, string>) => {
+    // Picking a GitHub account happens on the Connections page, wherever it started.
+    const to = value === "github-choose" ? "/settings/connections" : path;
+    const url = new URL(to, req.url);
     url.searchParams.set(key, value);
     if (key === "error") url.searchParams.set("tool", provider);
-    if (path === "/onboarding") url.searchParams.set("step", "tools");
+    for (const [k, v] of Object.entries(extra ?? {})) url.searchParams.set(k, v);
+    if (to === "/onboarding") url.searchParams.set("step", "tools");
     const res = NextResponse.redirect(url, { status: 303, headers: { "Cache-Control": "no-store" } });
     res.cookies.delete(BACK_COOKIE);
     return res;
@@ -32,11 +35,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
   if (q.get("error")) return back("error", q.get("error") === "access_denied" ? "cancelled" : "failed");
   const code = q.get("code") ?? "";
   const state = q.get("state") ?? "";
-  // GitHub comes back from installing the app with the installation's number.
-  // Changing an installation on GitHub's own pages comes back without a state: nothing to finish.
+  // GitHub comes back here after installing the app (installation_id), after
+  // someone asks an organization owner to install it (setup_action=request,
+  // no installation yet), and after signing in to link an installation that
+  // already exists (code and state only).
   const installationId = provider === "github" ? (q.get("installation_id") ?? "") : "";
-  if (provider === "github" && !state && q.get("setup_action") === "update") return back("connected", provider);
-  if (provider === "github" && !/^\d{1,20}$/.test(installationId)) return back("error", "failed");
+  const setupAction = provider === "github" ? (q.get("setup_action") ?? "") : "";
+  if (provider === "github" && !state) {
+    // Changed on GitHub's own pages, or an owner approving someone's request
+    // from GitHub: nothing to finish here. If it was an approval, GitHub's
+    // webhook links it to the workspace that asked; the page shows where it stands.
+    return back("connected", "github-check");
+  }
+  if (installationId && !/^\d{1,20}$/.test(installationId)) return back("error", "failed");
   if (!code || !state || code.length > 2048 || state.length > 256) return back("error", "failed");
 
   const session = await sessionToken();
@@ -44,12 +55,21 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
   try {
     const res = await backendFetch(`/v1/integrations/${provider}/finish`, {
       method: "POST",
-      body: { code, state, ...(installationId ? { installationId } : {}) },
+      body: { code, state, ...(installationId ? { installationId } : {}), ...(setupAction ? { setupAction } : {}) },
       session,
       workspace: await activeWorkspace(),
       timeoutMs: 20_000,
     });
-    if (res.ok) return back("connected", provider);
+    if (res.ok) {
+      const out = (await res.json().catch(() => null)) as { requested?: boolean; choose?: string; installations?: { id: number; account: string }[] } | null;
+      if (out?.requested) return back("pending", provider);
+      // Installed on several GitHub accounts: the page asks which one.
+      if (out?.choose && out.installations?.length) {
+        const accounts = out.installations.map((i) => `${i.id}:${i.account}`).join(",");
+        return back("pending", "github-choose", { token: out.choose, accounts });
+      }
+      return back("connected", provider);
+    }
     const data = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
     return back("error", data?.error?.code ?? "failed");
   } catch {

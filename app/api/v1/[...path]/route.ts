@@ -91,6 +91,7 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["DELETE", /^integrations\/(google|slack|gmail|github)$/],
   // GitHub code work: a project's repository, a task's branch, diff and pull request.
   ["GET", /^integrations\/github\/repos$/],
+  ["POST", /^integrations\/github\/choose$/],
   ["GET", new RegExp(`^projects/${ID}/repo$`)],
   ["PUT", new RegExp(`^projects/${ID}/repo$`)],
   ["DELETE", new RegExp(`^projects/${ID}/repo$`)],

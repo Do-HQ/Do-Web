@@ -22,9 +22,9 @@ export function useConnected(p: ToolProvider) {
  */
 export function useConnect(back?: "/onboarding") {
   return useMutation({
-    mutationFn: (p: ToolProvider) => {
+    mutationFn: (p: ToolProvider | { provider: ToolProvider; mode: "link" }) => {
       document.cookie = `sq_connect_back=${back ?? "/settings/connections"}; path=/; max-age=900; samesite=lax`;
-      return integrationService.start(p);
+      return typeof p === "string" ? integrationService.start(p) : integrationService.start(p.provider, p.mode);
     },
     onSuccess: ({ url }) => window.location.assign(url),
     onError: (err) => toast.error(err.message),
@@ -46,4 +46,17 @@ export function useSlackChannels(enabled: boolean) {
 
 export function useDriveFiles(q: string, enabled: boolean) {
   return useQuery({ queryKey: qk.driveFiles(q), queryFn: () => integrationService.driveFiles(q), enabled, staleTime: 60_000, retry: false, placeholderData: (prev) => prev });
+}
+
+/** Links the GitHub account picked when the app is installed on more than one. */
+export function useChooseGitHub() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { token: string; installationId: number }) => integrationService.chooseGitHub(v.token, v.installationId),
+    onSuccess: ({ account }) => {
+      toast.success(`GitHub connected as ${account}`);
+      qc.invalidateQueries({ queryKey: qk.integrations });
+    },
+    onError: (err) => toast.error(err.message),
+  });
 }
