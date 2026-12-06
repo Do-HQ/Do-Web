@@ -32,6 +32,7 @@ import {
   ArrowRight02Icon,
   ArrowShrink02Icon,
   ArrowUp02Icon,
+  ArrowUpRight01Icon,
   AtIcon,
   BubbleChatIcon,
   Calendar03Icon,
@@ -188,6 +189,7 @@ export const ArrowDown = make(ArrowDown01Icon, "ArrowDown");
 export const ArrowLeft = make(ArrowLeft02Icon, "ArrowLeft");
 export const ArrowRight = make(ArrowRight02Icon, "ArrowRight");
 export const ArrowUp = make(ArrowUp02Icon, "ArrowUp");
+export const ArrowUpRight = make(ArrowUpRight01Icon, "ArrowUpRight");
 export const ArrowsIn = make(ArrowShrink02Icon, "ArrowsIn");
 export const ArrowsLeftRight = make(
   ArrowDataTransferHorizontalIcon,

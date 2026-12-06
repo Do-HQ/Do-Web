@@ -7,13 +7,18 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TextareaAutosize from "react-textarea-autosize";
 import {
+  ArrowUpRight,
   ArrowsOut,
   Check,
   ClockCounterClockwise,
   DownloadSimple,
   Envelope,
   FileText,
+  GithubLogo,
+  Globe,
+  GoogleLogo,
   Image as ImageIcon,
+  LinkSimple,
   ListBullets,
   Plus,
   Table,
@@ -23,19 +28,23 @@ import {
   Upload,
   X,
 } from "@/components/ui/icons";
-import { useSaveOutput } from "@/hooks/api/use-task-detail";
-import { outputSummary, type Output, type OutputContent } from "@/lib/outputs";
+import { useAskForChanges, useSaveOutput } from "@/hooks/api/use-task-detail";
+import { linkInfo, outputSummary, type Output, type OutputContent } from "@/lib/outputs";
 import { Button } from "@/components/ui/button";
 import { Viewer } from "@/components/ui/dialog";
 import { Tip } from "@/components/ui/tooltip";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PlatformMark } from "@/components/agents/platforms";
 import { cn } from "@/lib/utils";
 
-const KIND_ICON = { doc: FileText, sheet: Table, image: ImageIcon, email: Envelope, checklist: ListBullets, file: FileText } as const;
+const KIND_ICON = { doc: FileText, sheet: Table, image: ImageIcon, email: Envelope, checklist: ListBullets, file: FileText, link: LinkSimple } as const;
 
-/** One thing an agent made, editable in place, with its version history. */
-export function OutputCard({ taskId, output }: { taskId: string; output: Output }) {
+/**
+ * One thing an agent made, editable in place, with its version history.
+ * `agent` is who to ask for changes (the task's agent), when there is one.
+ */
+export function OutputCard({ taskId, output, agent }: { taskId: string; output: Output; agent?: { id: string; name: string } }) {
   const saveOutput = useSaveOutput(taskId);
   const [full, setFull] = useState(false);
   const cur = output.versions[0]!;
@@ -51,6 +60,7 @@ export function OutputCard({ taskId, output }: { taskId: string; output: Output 
         <span className="text-[12px] text-faint">· {outputSummary(cur.content)}</span>
       </span>
       <VersionBadge output={output} />
+      {agent && !inViewer && <AskForChanges taskId={taskId} agent={agent} output={output.title} />}
       <History taskId={taskId} output={output} />
       {canExpand && !inViewer && (
         <Tip label="Open full screen">
@@ -73,15 +83,73 @@ export function OutputCard({ taskId, output }: { taskId: string; output: Output 
       <div className="rounded-[14px] bg-hover-soft p-1">
         <Body key={cur.id} content={cur.content} onChange={onChange} />
       </div>
+      {cur.content.source && <SourceLink url={cur.content.source} />}
       <Viewer open={full} onOpenChange={setFull} title={output.title}>
         {header(true)}
         <div className="min-h-0 flex-1 overflow-auto bg-hover-soft px-3 py-6 sm:px-10">
-          <div className={cn("mx-auto rounded-2xl bg-bg p-2 sm:p-6", cur.content.kind === "sheet" ? "max-w-[1100px]" : "max-w-[760px]")}>
+          <div className={cn("mx-auto rounded-2xl bg-bg p-2 sm:p-6", cur.content.kind === "sheet" ? "max-w-[1400px]" : "max-w-[760px]")}>
             <Body key={`full-${cur.id}`} content={cur.content} onChange={onChange} large />
           </div>
+          {cur.content.source && (
+            <div className="mx-auto mt-3 max-w-[760px]">
+              <SourceLink url={cur.content.source} />
+            </div>
+          )}
         </div>
       </Viewer>
     </div>
+  );
+}
+
+/** Not happy with it: tell the agent what to change, from here. */
+function AskForChanges({ taskId, agent, output }: { taskId: string; agent: { id: string; name: string }; output: string }) {
+  const ask = useAskForChanges(taskId);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const send = () => {
+    const text = note.trim();
+    if (!text || ask.isPending) return;
+    ask.mutate(
+      { note: `${output}: ${text}`, agentId: agent.id },
+      {
+        onSuccess: () => {
+          setOpen(false);
+          setNote("");
+          toast.success(`Sent to ${agent.name}. The task is open again until it's done.`);
+        },
+      },
+    );
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="quiet" size="sm" className="shrink-0">
+          Ask for changes
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[320px] p-3">
+        <label htmlFor={`changes-${taskId}-${output}`} className="mb-1.5 block text-[13px] font-medium">
+          What should {agent.name} change?
+        </label>
+        <TextareaAutosize
+          id={`changes-${taskId}-${output}`}
+          autoFocus
+          minRows={3}
+          maxRows={10}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
+          }}
+          placeholder="Like: add a Sunday column and make the totals bold"
+          className="w-full resize-none rounded-lg bg-hover-soft px-2.5 py-2 text-[13px] leading-relaxed outline-none placeholder:text-ghost focus:bg-hover"
+        />
+        <p className="mt-1.5 text-pretty text-[12px] text-faint">It goes on the task as a comment, and the task opens again until {agent.name} hands in a new version.</p>
+        <Button variant="accent" size="sm" className="mt-2.5 w-full" disabled={!note.trim() || ask.isPending} onClick={send}>
+          {ask.isPending ? "Sending…" : `Send to ${agent.name}`}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -167,7 +235,55 @@ function Body({ content, onChange, large }: { content: OutputContent; onChange: 
           <span className="text-[12px] text-faint">{content.size}</span>
         </div>
       );
+    case "link":
+      return <LinkCard url={content.url} />;
   }
+}
+
+/* ---------- Links ---------- */
+
+/** A mark for where a link goes, from our own icons (nothing is fetched from the site). */
+function Favicon({ host, size = 16 }: { host: string; size?: number }) {
+  if (host === "claude.ai" || host.endsWith(".claude.ai")) return <PlatformMark platform="claude-ai" size={size} />;
+  if (host.endsWith("chatgpt.com")) return <PlatformMark platform="chatgpt" size={size} />;
+  if (host === "github.com") return <GithubLogo size={size} className="text-ink" />;
+  if (host.endsWith("google.com")) return <GoogleLogo size={size} />;
+  return <Globe size={size} className="text-muted" />;
+}
+
+/** Work that lives somewhere else: where it is, and a way to open it. */
+function LinkCard({ url }: { url: string }) {
+  const info = linkInfo(url);
+  return (
+    <div className="flex flex-col gap-2 rounded-[11px] bg-bg p-3.5">
+      <a href={url} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3">
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-hover-soft">
+          <Favicon host={info.host} size={18} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium text-ink">{info.place}</span>
+          <span className="truncate text-[12px] text-faint">{url.replace(/^https?:\/\//, "")}</span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] text-ink-2 transition-colors group-hover:bg-hover group-hover:text-ink">
+          Open
+          <ArrowUpRight size={13} />
+        </span>
+      </a>
+      {info.privateHint && <p className="text-pretty text-[12px] leading-relaxed text-faint">{info.privateHint}</p>}
+    </div>
+  );
+}
+
+/** The original, when the agent also made it somewhere else. */
+function SourceLink({ url }: { url: string }) {
+  const info = linkInfo(url);
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 self-start rounded-md px-1 text-[12px] text-faint transition-colors hover:text-ink">
+      <Favicon host={info.host} size={12} />
+      <span className="truncate">Original in {info.place}</span>
+      <ArrowUpRight size={11} className="shrink-0" />
+    </a>
+  );
 }
 
 /* ---------- Doc ---------- */
@@ -233,7 +349,12 @@ function SheetEditor({ content, onChange }: { content: Extract<OutputContent, { 
     setDraft(next);
     onChange(next);
   };
-  const cellClass = "h-8 w-full min-w-[110px] bg-transparent px-2.5 text-[13px] outline-none transition-colors focus:bg-hover";
+  const cellClass = "h-8 w-full bg-transparent px-2.5 text-[13px] outline-none transition-colors focus:bg-hover";
+  // Each column as wide as its longest cell (within reason), so text isn't cut off.
+  const widths = draft.columns.map((c, j) => {
+    const longest = Math.max(c.length, ...draft.rows.map((r) => (r[j] ?? "").length));
+    return `calc(${Math.min(Math.max(longest, 6), 48)}ch + 20px)`;
+  });
   return (
     <div className="flex flex-col gap-1">
       <div className="overflow-x-auto rounded-[11px] bg-bg">
@@ -241,7 +362,7 @@ function SheetEditor({ content, onChange }: { content: Extract<OutputContent, { 
           <thead>
             <tr>
               {draft.columns.map((c, j) => (
-                <th key={j} className="p-0 font-semibold">
+                <th key={j} className="p-0 font-semibold" style={{ minWidth: widths[j] }}>
                   <input
                     aria-label={`Column ${j + 1} name`}
                     value={c}

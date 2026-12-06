@@ -71,3 +71,16 @@ export function useSaveOutput(taskId: string) {
     onError: (err) => toast.error(`Couldn't save your edit: ${err.message}`),
   });
 }
+
+/** Tell the task's agent what to change in its work. The note shows as a comment; the task opens again. */
+export function useAskForChanges(taskId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { note: string; agentId?: string }) => taskService.askForChanges(taskId, v.note, v.agentId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.task(taskId) });
+      qc.invalidateQueries({ queryKey: ["project"] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+}

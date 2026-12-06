@@ -6,7 +6,9 @@ import { useProjectData } from "@/hooks/api/use-projects";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { Check, LinkSimple, Trash } from "@/components/ui/icons";
+import { ArrowsIn, ArrowsOut, Check, LinkSimple, Trash } from "@/components/ui/icons";
+import { Tip } from "@/components/ui/tooltip";
+import { useIsPhone } from "@/hooks/use-media";
 import { useJumpTo, useProject, type Comment } from "@/lib/project-store";
 import type { Task } from "@/lib/types";
 import { rise, stagger } from "@/lib/motion";
@@ -36,12 +38,23 @@ import { ArrowUp, Play } from "@/components/ui/icons";
 const NO_COMMENTS: Comment[] = [];
 const NO_OUTPUTS: Output[] = [];
 
+const WIDE_KEY = "squircle.taskSheet.wide";
+
 export function TaskSheet() {
   const id = useProject((s) => s.openTaskId);
   const task = useProjectTask(id);
   const open = useProject((s) => s.openTask);
+  // Wider for work that needs room (a big sheet, a long doc). Remembered.
+  // Read on first render: the panel is a portal, so it never renders on the server.
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && localStorage.getItem(WIDE_KEY) === "1");
+  const toggleWide = () =>
+    setWide((w) => {
+      localStorage.setItem(WIDE_KEY, w ? "0" : "1");
+      return !w;
+    });
   return (
     <Sheet
+      className={cn("transition-[width] duration-300 ease-out", wide && "w-[min(1120px,100vw)]")}
       open={!!id && !!task}
       onOpenChange={(v) => {
         if (v) return;
@@ -52,12 +65,13 @@ export function TaskSheet() {
       title={task?.title ?? "Task"}
       footer={task && <CommentComposer key={task.id} task={task} />}
     >
-      {task && <TaskBody task={task} />}
+      {task && <TaskBody task={task} wide={wide} onToggleWide={toggleWide} />}
     </Sheet>
   );
 }
 
-function TaskBody({ task }: { task: Task }) {
+function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onToggleWide: () => void }) {
+  const phone = useIsPhone();
   const actions = useTaskActions();
   const openTask = useProject((s) => s.openTask);
   const detail = useTaskDetail(task.id).data;
@@ -97,6 +111,13 @@ function TaskBody({ task }: { task: Task }) {
             {task.key}
           </span>
         </nav>
+        {!phone && (
+          <Tip label={wide ? "Narrower" : "Wider, for big outputs"}>
+            <Button variant="ghost" size="icon" aria-label={wide ? "Make the panel narrower" : "Make the panel wider"} aria-pressed={wide} onClick={onToggleWide}>
+              {wide ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />}
+            </Button>
+          </Tip>
+        )}
         <Button variant="ghost" size="icon" aria-label="Copy link" onClick={copyLink}>
           <LinkSimple size={16} />
         </Button>
@@ -210,7 +231,7 @@ function TaskBody({ task }: { task: Task }) {
         <motion.section variants={rise} className="flex flex-col gap-6">
           <h3 className="-mb-3 text-[13px] font-semibold text-muted">{isAgent ? "What it made" : "Work"}</h3>
           {outputs.map((o) => (
-            <OutputCard key={o.id} taskId={task.id} output={o} />
+            <OutputCard key={o.id} taskId={task.id} output={o} agent={task.owner.kind === "agent" && !relayed ? { id: task.owner.id, name: task.owner.name } : undefined} />
           ))}
           {(() => {
             const doc = outputs.find((o) => o.versions[0]?.content.kind === "doc");

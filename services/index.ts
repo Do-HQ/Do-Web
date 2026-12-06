@@ -189,6 +189,9 @@ export const taskService = {
       },
     }).then(toTask),
   remove: (id: string) => request<void>(`tasks/${e(id)}`, { method: "DELETE" }),
+  /** Send the task back to its agent with what to change; opens it again if it was closed. */
+  askForChanges: (id: string, note: string, agentId?: string) =>
+    request<{ task: ApiTask }>(`tasks/${e(id)}/changes`, { method: "POST", body: { note, agentId } }),
   detail: (id: string) =>
     request<ApiTaskDetail>(`tasks/${e(id)}`).then((r) => ({
       task: toTask(r.task),

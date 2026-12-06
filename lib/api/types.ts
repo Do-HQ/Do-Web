@@ -5,7 +5,7 @@
 import { addYears, differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import type { Project, Task, Owner } from "@/lib/types";
 import type { Decision } from "@/lib/workspace-store";
-import type { Output, OutputContent } from "@/lib/outputs";
+import { normalizeContent, type Output, type OutputContent } from "@/lib/outputs";
 import type { Step } from "@/lib/agent-steps";
 import type { Comment } from "@/lib/project-store";
 import { BUILTIN_STATUSES, type Priority } from "@/components/ui/status";
@@ -324,7 +324,7 @@ export function toOutput(o: ApiOutput): Output {
       avatarVersion: v.author.avatarVersion,
       time: clock(v.createdAt),
       note: v.note,
-      content: v.content,
+      content: normalizeContent(v.content),
     })),
   };
 }

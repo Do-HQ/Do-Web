@@ -4,15 +4,20 @@
  * version you can go back to. The kinds below cover what agents produce today;
  * new kinds add a case here and an editor in components/outputs.
  */
-export type OutputKind = "doc" | "sheet" | "image" | "email" | "checklist" | "file";
+export type OutputKind = "doc" | "sheet" | "image" | "email" | "checklist" | "file" | "link";
+
+/** `source` is where the original lives, when an agent made it somewhere else too. */
+type Source = { source?: string };
 
 export type OutputContent =
-  | { kind: "doc"; html: string }
-  | { kind: "sheet"; columns: string[]; rows: string[][] }
-  | { kind: "image"; src: string; alt: string; caption: string }
-  | { kind: "email"; to: string; subject: string; body: string }
-  | { kind: "checklist"; items: { id: string; text: string; done: boolean }[] }
-  | { kind: "file"; name: string; size: string; url?: string };
+  | ({ kind: "doc"; html: string } & Source)
+  | ({ kind: "sheet"; columns: string[]; rows: string[][] } & Source)
+  | ({ kind: "image"; src: string; alt: string; caption: string } & Source)
+  | ({ kind: "email"; to: string; subject: string; body: string } & Source)
+  | ({ kind: "checklist"; items: { id: string; text: string; done: boolean }[] } & Source)
+  | ({ kind: "file"; name: string; size: string; url?: string } & Source)
+  /** Work that lives somewhere else and came in as a link with nothing else. */
+  | { kind: "link"; url: string; host?: string; source?: undefined };
 
 export type OutputVersion = { id: string; by: string; agent: boolean; time: string; note: string; content: OutputContent; authorId?: string; avatarVersion?: string };
 
@@ -153,5 +158,52 @@ export function outputSummary(c: OutputContent): string {
       return `${c.items.filter((i) => i.done).length} of ${c.items.length} done`;
     case "file":
       return c.size;
+    case "link":
+      return linkInfo(c.url).place;
   }
+}
+
+/** What a link points at, in words, and whether the team can usually open it. */
+export function linkInfo(url: string): { place: string; host: string; privateHint?: string } {
+  let host = "";
+  let path = "";
+  try {
+    const u = new URL(url);
+    host = u.hostname.replace(/^www\./, "");
+    path = u.pathname;
+  } catch {
+    return { place: "Link", host: url };
+  }
+  if (host === "claude.ai" || host.endsWith(".claude.ai")) {
+    const shared = path.startsWith("/public/");
+    return {
+      place: "Claude artifact",
+      host,
+      privateHint: shared ? undefined : "Only people with access to this Claude conversation can open it. Ask the agent to hand in the content too, so it shows here.",
+    };
+  }
+  if (host === "docs.google.com") {
+    if (path.startsWith("/spreadsheets")) return { place: "Google Sheet", host };
+    if (path.startsWith("/document")) return { place: "Google Doc", host };
+    if (path.startsWith("/presentation")) return { place: "Google Slides", host };
+  }
+  if (host === "drive.google.com") return { place: "Google Drive", host };
+  if (host === "github.com") return { place: path.includes("/pull/") ? "Pull request" : "GitHub", host };
+  if (host.endsWith("figma.com")) return { place: "Figma", host };
+  if (host.endsWith("notion.so") || host.endsWith("notion.site")) return { place: "Notion", host };
+  if (host.endsWith("chatgpt.com")) return { place: "ChatGPT", host };
+  return { place: host, host };
+}
+
+/**
+ * Older agent work came in as a document holding only a link (or ending in
+ * one). Show it the way it's saved now: a link card, or the content with the
+ * link beside it.
+ */
+export function normalizeContent(c: OutputContent): OutputContent {
+  if (c.kind !== "doc" || c.source) return c;
+  const text = c.html.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").trim();
+  const only = /^(https?:\/\/\S+)$/.exec(text);
+  if (only) return { kind: "link", url: only[1]! };
+  return c;
 }
