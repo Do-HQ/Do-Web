@@ -16,7 +16,7 @@ export const type = {
   title:
     "text-[18px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[18px]",
   lead: "text-xs leading-relaxed text-muted font-medium",
-  section: "text-[15px] font-semibold tracking-[-0.01em]",
+  section: "text-[15px] font-semibold tracking-[-0.01em] ",
   detail: "text-[16px] font-semibold leading-[1.25] tracking-[-0.02em]",
   label: "text-[12px] text-faint",
 };

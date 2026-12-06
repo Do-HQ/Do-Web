@@ -57,11 +57,17 @@ function eventText(e: ApiTimelineEvent): React.ReactNode {
       return e.text ? <>Finished: {e.text}</> : "Finished";
     case "failed":
       return e.text ? <>Got stuck: {e.text}</> : "Got stuck";
+    case "pushed":
+    case "pr_opened":
+    case "pr_merged":
+    case "pr_closed":
+    case "dispatched":
+      return e.text;
   }
 }
 
 /** Moments that matter more get the ink colour; progress lines stay quiet. */
-const LOUD = new Set(["started", "asked", "answered", "output", "done", "failed"]);
+const LOUD = new Set(["started", "asked", "answered", "output", "done", "failed", "pr_opened", "pr_merged", "pr_closed", "dispatched"]);
 const SHOWN = 6;
 
 /**

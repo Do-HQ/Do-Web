@@ -8,6 +8,7 @@ import type { AgentPlatform } from "@/lib/api/types";
 import { easeOut } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { C, CodeBlock } from "./copy";
+import { SIGN_IN_PLATFORMS } from "./platforms";
 
 /**
  * Setting up an agent that connects to Squircle's MCP server (Claude Code,
@@ -16,9 +17,13 @@ import { C, CodeBlock } from "./copy";
  * moment it first calls in.
  */
 
-/** The MCP address, next to the agent API's (…/api/agent/v1 → …/api/mcp). */
-export function mcpURL(apiBase: string) {
-  return apiBase.replace(/\/api\/agent\/v1\/?$/, "") + "/api/mcp";
+/**
+ * The MCP address, next to the agent API's (…/api/agent/v1 → …/api/mcp).
+ * With an agent, its own address: only that agent can sign in there, so one
+ * app can be added once per agent.
+ */
+export function mcpURL(apiBase: string, agentId?: string) {
+  return apiBase.replace(/\/api\/agent\/v1\/?$/, "") + "/api/mcp" + (agentId ? `/${agentId}` : "");
 }
 
 const RULES = `## Squircle
@@ -37,7 +42,7 @@ type Guide = {
   tryIt: string;
 };
 
-function guideFor(platform: AgentPlatform, url: string, key: string): Guide {
+function guideFor(platform: AgentPlatform, url: string, key: string, agentUrl: string): Guide {
   switch (platform) {
     case "claude-code":
       return {
@@ -103,7 +108,8 @@ function guideFor(platform: AgentPlatform, url: string, key: string): Guide {
           note: (
             <>
               Most apps take these three things: the address, the type (<C>http</C>, also called Streamable HTTP) and the{" "}
-              <C>Authorization</C> header. Apps that only accept an address with sign-in can&apos;t connect yet.
+              <C>Authorization</C> header. Apps that only take an address can use this agent&apos;s own address instead and
+              sign in: <C>{agentUrl}</C>
             </>
           ),
         },
@@ -129,7 +135,9 @@ export function mcpSteps({
   /** Shown under the first step when the key isn't known here. */
   keyNote?: React.ReactNode;
 }) {
-  const g = guideFor(platform, mcpURL(apiBase), agentKey);
+  const agentUrl = mcpURL(apiBase, agentId);
+  if (SIGN_IN_PLATFORMS.includes(platform)) return signInSteps(platform, agentId, agentName, agentUrl);
+  const g = guideFor(platform, mcpURL(apiBase), agentKey, agentUrl);
   return [
     {
       title: "Add Squircle",
@@ -156,6 +164,66 @@ export function mcpSteps({
         <>
           <p>
             Ask it <span className="text-ink-2">“{g.tryIt}”</span>. This turns green the moment it calls in.
+          </p>
+          <LiveCheck agentId={agentId} agentName={agentName} />
+        </>
+      ),
+    },
+  ];
+}
+
+/**
+ * Claude and ChatGPT: add the agent's own address as a connector and sign in.
+ * No key and nothing to paste: Squircle tells it its job, your instructions,
+ * the ask-first rules and what it knows about the workspace when it connects.
+ */
+function signInSteps(platform: AgentPlatform, agentId: string, agentName: string, agentUrl: string) {
+  const claude = platform === "claude-ai";
+  return [
+    {
+      title: `Add ${agentName} in ${claude ? "Claude" : "ChatGPT"}`,
+      body: (
+        <>
+          <p>
+            {claude ? (
+              <>
+                In Claude, open <span className="text-ink-2">Settings → Connectors</span> and choose{" "}
+                <span className="text-ink-2">Add custom connector</span>. Name it{" "}
+                <span className="text-ink-2">{agentName}</span> and paste this link.
+              </>
+            ) : (
+              <>
+                In ChatGPT, open <span className="text-ink-2">Settings → Apps &amp; Connectors</span>, turn on developer mode
+                under Advanced if it asks, then choose <span className="text-ink-2">Create</span>. Name it{" "}
+                <span className="text-ink-2">{agentName}</span> and paste this link.
+              </>
+            )}
+          </p>
+          <CodeBlock label="Link" code={agentUrl} />
+          <p className="text-[12px] text-faint">
+            This link is only for {agentName}. To have another agent in the same {claude ? "Claude" : "ChatGPT"} account, connect
+            it here too and add its own link.
+          </p>
+        </>
+      ),
+    },
+    {
+      title: "Sign in and allow",
+      body: (
+        <p>
+          Choose <span className="text-ink-2">Connect</span>. A Squircle page opens: check it says {agentName}, then choose{" "}
+          <span className="text-ink-2">Allow</span>. There&apos;s nothing to paste. It learns its job, your instructions and your
+          workspace when it connects.
+        </p>
+      ),
+    },
+    {
+      title: "Say hello",
+      body: (
+        <>
+          <p>
+            In a new chat, turn on <span className="text-ink-2">{agentName}</span> in the tools menu and ask{" "}
+            <span className="text-ink-2">“What are my Squircle tasks?”</span>. This turns green the moment it calls in.
           </p>
           <LiveCheck agentId={agentId} agentName={agentName} />
         </>

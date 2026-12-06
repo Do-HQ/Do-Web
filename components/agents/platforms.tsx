@@ -39,6 +39,18 @@ const CODE =
   "M8.7 7.3a1 1 0 0 1 0 1.4L5.42 12l3.3 3.3a1 1 0 1 1-1.42 1.4l-4-4a1 1 0 0 1 0-1.4l4-4a1 1 0 0 1 1.42 0zm6.6 0a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 1 1-1.4-1.4l3.29-3.3-3.3-3.3a1 1 0 0 1 0-1.4z";
 
 export const PLATFORMS: Record<AgentPlatform, Platform> = {
+  "claude-ai": {
+    name: "Claude",
+    blurb: "Claude.ai, desktop and mobile",
+    bg: "#D97757",
+    path: CLAUDE,
+  },
+  chatgpt: {
+    name: "ChatGPT",
+    blurb: "Chats in ChatGPT",
+    bg: "#10A37F",
+    path: OPENAI,
+  },
   "claude-code": {
     name: "Claude Code",
     blurb: "Coding agent",
@@ -141,6 +153,8 @@ export const PLATFORMS: Record<AgentPlatform, Platform> = {
 
 /** The platforms offered when connecting, in order. */
 export const PICKABLE: AgentPlatform[] = [
+  "claude-ai",
+  "chatgpt",
   "claude-code",
   "codex",
   "cursor",
@@ -158,7 +172,9 @@ export const PICKABLE: AgentPlatform[] = [
 ];
 
 /** Platforms that connect to Squircle's MCP server and pull their work (no webhook). */
-export const MCP_PLATFORMS: AgentPlatform[] = ["claude-code", "codex", "cursor", "mcp"];
+export const MCP_PLATFORMS: AgentPlatform[] = ["claude-ai", "chatgpt", "claude-code", "codex", "cursor", "mcp"];
+/** Assistants added by address with sign-in (no key to paste): each agent has its own address. */
+export const SIGN_IN_PLATFORMS: AgentPlatform[] = ["claude-ai", "chatgpt"];
 export const isMCP = (p?: string | null) => MCP_PLATFORMS.includes(p as AgentPlatform);
 /** A tool a person runs by hand: no key or webhook, its work is relayed or emailed in. */
 export const isRelayed = (p?: string | null) => p === "relayed";

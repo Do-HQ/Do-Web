@@ -39,7 +39,7 @@ export type ApiAgentWork = {
 export type AgentPlatform =
   | "n8n" | "zapier" | "make" | "langgraph" | "crewai" | "openai" | "claude" | "relevance" | "custom"
   // MCP clients: they connect to Squircle's MCP server and pull their work.
-  | "claude-code" | "codex" | "cursor" | "mcp"
+  | "claude-code" | "codex" | "cursor" | "mcp" | "claude-ai" | "chatgpt"
   // A tool a person runs by hand; its work is relayed on the task or emailed in.
   | "relayed"
   // Another agent that sends work in over A2A.
@@ -207,7 +207,7 @@ export type ApiTaskDetail = { task: ApiTask; steps: ApiStep[]; outputs: ApiOutpu
 
 /** What happened on a task's agent runs, oldest first, and how long each run took. */
 export type ApiTimelineEvent = {
-  kind: "started" | "progress" | "step" | "asked" | "answered" | "output" | "done" | "failed";
+  kind: "started" | "progress" | "step" | "asked" | "answered" | "output" | "done" | "failed" | "pushed" | "pr_opened" | "pr_merged" | "pr_closed" | "dispatched";
   text: string;
   at: string;
   agent: ApiOwner;

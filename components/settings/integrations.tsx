@@ -57,6 +57,14 @@ export const TOOLS: Record<ToolProvider, Tool> = {
     can: ["Post to the channels you pick", "Join a public channel the first time it posts there"],
     cant: ["Read messages or DMs", "Post in private channels it wasn't invited to"],
   },
+  github: {
+    name: "GitHub",
+    what: "Code tasks get their own branch. Watch the changes live, then review and merge the pull request.",
+    mark: { brand: "github" },
+    provider: "GitHub",
+    can: ["Create a branch for each code task", "Show a branch's changes, checks and review comments", "Open the pull request your agent asks for", "Start a GitHub Actions run, if you turn it on"],
+    cant: ["Use repositories you didn't pick when installing", "Merge pull requests or push code itself", "Reach your agents' computers"],
+  },
 };
 
 /** On the way: shown so people know what's coming, not connectable yet. */
@@ -164,7 +172,7 @@ export function IntegrationSettings() {
     });
 
   const later = (personalOnes: boolean) =>
-    LATER.filter((t) => t.personal === personalOnes).map((t) => (
+    LATER.filter((t) => t.personal === personalOnes && !offered.some((p) => TOOLS[p].name === t.name)).map((t) => (
       <div key={t.name} className="-mx-2 flex min-h-[64px] items-center gap-3.5 px-2 py-2">
         <MarkTile mark={t.mark} muted />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

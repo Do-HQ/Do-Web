@@ -20,6 +20,7 @@ import { DuePicker, OwnerMenu, PriorityMenu, SectionIcon, SectionPicker, StartPi
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { TaskSteps } from "./task-steps";
 import { TaskTimeline } from "./task-timeline";
+import { TaskChanges } from "./task-changes";
 import { TaskRelay, useRelayedAgent } from "./task-relay";
 import { TeamChip } from "./task-team";
 import { cn } from "@/lib/utils";
@@ -194,6 +195,11 @@ function TaskBody({ task }: { task: Task }) {
           <TaskSteps task={task} />
         </motion.section>
       )}
+
+      {/* The branch's changes and pull request, when the project is linked to GitHub. */}
+      <motion.section variants={rise} className="empty:hidden">
+        <TaskChanges taskId={task.id} isAgent={isAgent} />
+      </motion.section>
 
       {/* Any agent's runs on it, including ones from before it changed hands. */}
       <motion.section variants={rise} className="empty:hidden">

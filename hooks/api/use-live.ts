@@ -97,6 +97,15 @@ export function useLiveUpdates(projectId?: string) {
         case "calendar.updated":
           qc.invalidateQueries({ queryKey: qk.calendar });
           break;
+        case "code.updated":
+          if (taskId) {
+            qc.invalidateQueries({ queryKey: qk.taskCode(taskId) });
+            qc.invalidateQueries({ queryKey: qk.task(taskId) });
+          }
+          break;
+        case "repo.updated":
+          if (d.projectId) qc.invalidateQueries({ queryKey: qk.projectRepo(String(d.projectId)) });
+          break;
         case "integrations.updated":
           qc.invalidateQueries({ queryKey: qk.integrations });
           break;

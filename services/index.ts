@@ -64,6 +64,7 @@ export const oauthService = {
     agentId?: string;
     agentName?: string;
     agentPlatform?: string;
+    instructions?: string;
   }) => request<{ code: string; agentId: string }>("oauth/authorize", { method: "POST", body }),
 };
 
@@ -91,7 +92,7 @@ export const agentService = {
   pauseAll: (paused: boolean) => request<void>("agents/pause", { method: "POST", body: { paused } }),
   setRules: (rules: string[]) => request<{ rules: string[] }>("agents/rules", { method: "PUT", body: { rules } }),
   /** Connect an agent that runs elsewhere. The answer has its key, shown once. */
-  connect: (a: { name: string; job: string; platform: AgentPlatform; webhookUrl?: string; color?: string; icon?: string }) =>
+  connect: (a: { name: string; job: string; platform: AgentPlatform; webhookUrl?: string; color?: string; icon?: string; instructions?: string; approval?: string[] }) =>
     request<ApiConnection>("agents/connect", { method: "POST", body: a }),
   connection: (id: string) => request<ApiConnection>(`agents/${e(id)}/connection`),
   updateConnection: (id: string, patch: { webhookUrl?: string; platform?: AgentPlatform }) =>
@@ -262,7 +263,7 @@ export type Usage = {
 };
 
 /** This month's agent runs and what the workspace stores. */
-export type ToolProvider = "google" | "slack" | "gmail";
+export type ToolProvider = "google" | "slack" | "gmail" | "github";
 /** personal: someone's own account (their Gmail), visible only to them. */
 export type ApiIntegration = { provider: ToolProvider; personal: boolean; account: string; connectedBy: ApiOwner; connectedAt: string };
 /** One thing an agent can do in a tool, and how freely it may. */
@@ -290,6 +291,33 @@ export const integrationService = {
   toDocs: (taskId: string, outputId?: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-docs`, { method: "POST", body: { outputId } }),
   toSlack: (taskId: string, channel: string, note: string, outputId?: string) =>
     request<{ url: string }>(`tasks/${e(taskId)}/share/slack`, { method: "POST", body: { channel, note, outputId } }),
+};
+
+/** GitHub code work: a project's repository, and a task's branch, diff and pull request. */
+export type ProjectRepo = { projectId: string; repo: string; defaultBranch: string; actionsRunner: boolean; workflowFile: string; connectedAt: string };
+export type ProjectRepoState = { available: boolean; installed: boolean; account: string; manageUrl?: string; repo: ProjectRepo | null; workflow: string };
+export type GitHubRepo = { fullName: string; defaultBranch: string; private: boolean; url: string; description: string; pushedAt: string };
+export type FileChange = { filename: string; previousFilename?: string; status: string; additions: number; deletions: number; patch: string };
+export type CodeCommit = { sha: string; message: string; author: string; at: string };
+export type CodeCheck = { name: string; status: string; conclusion: string; url: string };
+export type ReviewComment = { id: string; author: string; body: string; state?: string; path?: string; line?: number; url: string; at: string };
+export type TaskCode = {
+  repo: ProjectRepo | null;
+  code: { taskId: string; repo: string; branch: string; base: string; prNumber: number | null; prUrl: string; prState: string; runner: "agent" | "actions"; dispatchedAt: string | null } | null;
+  compare: { ahead: number; behind: number; headSha: string; commits: CodeCommit[]; files: FileChange[]; additions: number; deletions: number; url: string } | null;
+  pr: { number: number; title: string; url: string; state: "open" | "draft" | "closed" | "merged"; headSha: string; author: string; checks: CodeCheck[]; reviews: ReviewComment[] } | null;
+  problem?: string;
+};
+
+export const codeService = {
+  repoState: (projectId: string) => request<ProjectRepoState>(`projects/${e(projectId)}/repo`),
+  repos: () => request<{ repos: GitHubRepo[] }>("integrations/github/repos").then((r) => r.repos),
+  link: (projectId: string, body: { repo: string; actionsRunner: boolean; workflowFile?: string }) =>
+    request<ProjectRepo>(`projects/${e(projectId)}/repo`, { method: "PUT", body }),
+  unlink: (projectId: string) => request<void>(`projects/${e(projectId)}/repo`, { method: "DELETE" }),
+  task: (taskId: string) => request<TaskCode>(`tasks/${e(taskId)}/code`),
+  dispatch: (taskId: string) => request<{ ok: boolean; branch: string; runs: string }>(`tasks/${e(taskId)}/code/dispatch`, { method: "POST", body: {} }),
+  feedback: (taskId: string, ids: string[]) => request<{ sent: number }>(`tasks/${e(taskId)}/code/feedback`, { method: "POST", body: { ids } }),
 };
 
 export type PlanId = "free" | "starter" | "pro" | "business";

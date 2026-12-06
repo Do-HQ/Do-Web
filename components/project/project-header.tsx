@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ChatCircle, Check, Plus, ShareFat, SlidersHorizontal } from "@/components/ui/icons";
 import { ShareModal } from "./share-modal";
+import { ProjectConnectionsButton } from "./project-connections";
 import { useProject, type ProjectUi } from "@/lib/project-store";
 import { COLOR_OPTIONS, useProjectColor, useProjectColors } from "@/lib/project-colors";
 import { springLayout } from "@/lib/motion";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { PersonAvatar } from "@/components/ui/identity";
 import { useProjectPeople } from "@/hooks/api/use-workspace";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 function Segmented<T extends string>({
@@ -108,12 +110,13 @@ function Customize({ projectId }: { projectId: string }) {
   const setUi = useProject((s) => s.setUi);
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="md" aria-label="Customize" className="max-sm:size-9 max-sm:px-0">
-          <SlidersHorizontal size={15} className="sm:hidden" />
-          <span className="max-sm:sr-only">Customize</span>
-        </Button>
-      </PopoverTrigger>
+      <Tip label="Customize">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Customize" className="text-muted hover:text-ink max-sm:size-9">
+            <SlidersHorizontal size={16} />
+          </Button>
+        </PopoverTrigger>
+      </Tip>
       <PopoverContent align="end" className="flex w-[260px] flex-col gap-3.5 p-3.5">
         <div className="flex flex-col gap-1.5">
           <span className="text-[12px] text-muted">Page width</span>
@@ -168,11 +171,13 @@ export function ProjectHeader({ project }: { project: Project }) {
           <PersonAvatar key={m.id} user={m} size={24} className={i ? "-ml-1.5 ring-2 ring-bg" : "ring-2 ring-bg"} />
         ))}
       </button>
+      <ProjectConnectionsButton projectId={project.id} projectName={project.name} />
       <Customize projectId={project.id} />
-      <Button variant="ghost" onClick={() => setShare(true)} className="max-sm:size-9 max-sm:px-0" aria-label="Share">
-        <ShareFat size={15} className="sm:hidden" />
-        <span className="max-sm:sr-only">Share</span>
-      </Button>
+      <Tip label="Share">
+        <Button variant="ghost" size="icon" onClick={() => setShare(true)} className="text-muted hover:text-ink max-sm:size-9" aria-label="Share">
+          <ShareFat size={16} />
+        </Button>
+      </Tip>
       <Button
         variant={chatOpen ? "selected" : "ghost"}
         aria-expanded={chatOpen}

@@ -23,8 +23,10 @@ import {
   ruleText,
   useAgentActivity,
   useCreateAgent,
+  useDeleteAgent,
   useUpdateAgent,
 } from "@/hooks/api/use-agents";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useIsAdmin } from "@/hooks/api/use-workspace";
 import type { ApiAgentActivity, ApiAgentStats, ApiAgentWork } from "@/lib/api/types";
 import { duration } from "@/components/tasks/task-timeline";
@@ -253,6 +255,7 @@ export function AgentsView() {
               agent={current}
               workspaceRules={rules}
               admin={admin}
+              onDeleted={() => setSelId(null)}
             />
           </SplitDetail>
         ) : (
@@ -266,6 +269,10 @@ export function AgentsView() {
                 agent={current}
                 workspaceRules={rules}
                 admin={admin}
+                onDeleted={() => {
+                  setSheet(false);
+                  setSelId(null);
+                }}
               />
             </div>
           </Sheet>
@@ -278,10 +285,12 @@ function AgentDetail({
   agent: a,
   workspaceRules,
   admin,
+  onDeleted,
 }: {
   agent: ApiAgentActivity;
   workspaceRules: string[];
   admin: boolean;
+  onDeleted: () => void;
 }) {
   const update = useUpdateAgent();
   const [adding, setAdding] = useState(false);
@@ -552,7 +561,50 @@ function AgentDetail({
           ))
         )}
       </div>
+
+      {admin && <DeleteAgent agent={a} onDeleted={onDeleted} />}
     </motion.div>
+  );
+}
+
+/** Removes the agent after a confirm. Open tasks go back to no one; finished work stays. */
+function DeleteAgent({ agent: a, onDeleted }: { agent: ApiAgentActivity; onDeleted: () => void }) {
+  const remove = useDeleteAgent();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-center justify-between gap-4 pt-2">
+      <span className="text-[12px] text-faint">
+        {a.kind === "external" ? "Deleting it also turns off its key and sign-in." : "Deleting it unassigns its open tasks."}
+      </span>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="quiet" size="sm" className="shrink-0 text-[#B42318] hover:text-[#B42318] dark:text-[#F97066] dark:hover:text-[#F97066]">
+            Delete agent
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-[260px] p-3">
+          <p className="mb-2.5 text-pretty">
+            Delete {a.name}? Its open tasks will have no one on them. What it made and its comments stay. This can&apos;t be undone.
+          </p>
+          <Button
+            variant="soft"
+            size="sm"
+            disabled={remove.isPending}
+            className="w-full text-[#B42318] dark:text-[#F97066]"
+            onClick={() =>
+              remove.mutate(a.id, {
+                onSuccess: () => {
+                  setOpen(false);
+                  onDeleted();
+                },
+              })
+            }
+          >
+            {remove.isPending ? "Deleting…" : `Delete ${a.name}`}
+          </Button>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }
 

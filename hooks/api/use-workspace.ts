@@ -45,6 +45,13 @@ export function useIsAdmin() {
   return workspaces?.find((w) => w.id === current)?.role === "admin";
 }
 
+/** Whether the current person's role is known yet (so "not an admin" isn't shown while loading). */
+export function useRoleLoaded() {
+  const account = useAccount().data;
+  const me = useMe().data;
+  return !!account && !!me;
+}
+
 /**
  * Who can open a project: the team (admins and members) plus the guests it's
  * shared with. Outside a project, everyone in the workspace. Guests can't list
