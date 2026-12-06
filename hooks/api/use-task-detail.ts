@@ -51,7 +51,7 @@ export function useAddComment(taskId: string) {
     mutationFn: (body: string) => taskService.comment(taskId, body),
     onMutate: async (body) => {
       const prev = await p.snapshot();
-      p.set((d) => ({ ...d, comments: [...d.comments, { id: `temp-${Date.now()}`, who: "You", agent: false, time: "now", text: body }] }));
+      p.set((d) => ({ ...d, comments: [...d.comments, { id: `temp-${Date.now()}`, who: "You", agent: false, time: "now", at: new Date().toISOString(), text: body }] }));
       return { prev };
     },
     onError: (err, _b, ctx) => {

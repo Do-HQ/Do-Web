@@ -16,7 +16,7 @@ import { Sheet, CloseButton } from "@/components/ui/dialog";
 import { Close as DialogClose } from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { AgentMark, LiveDot, PersonAvatar } from "@/components/ui/identity";
+import { LiveDot } from "@/components/ui/identity";
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf } from "@/components/ui/status";
 import { DuePicker, OwnerMenu, PriorityMenu, SectionIcon, SectionPicker, StartPicker, StatusMenu } from "./task-fields";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
@@ -28,10 +28,8 @@ import { TeamChip } from "./task-team";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { TaskImpact } from "./task-impact";
-import { Mentions } from "@/lib/mentions";
 import type { Output } from "@/lib/outputs";
-import { OutputCard } from "@/components/outputs/output-card";
-import { ShareWork } from "@/components/integrations/share-work";
+import { TaskThread } from "./task-thread";
 import { MentionInput } from "@/components/ui/mention-input";
 import { ArrowUp, Play } from "@/components/ui/icons";
 
@@ -227,18 +225,14 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
         <TaskTimeline taskId={task.id} />
       </motion.section>
 
-      {outputs.length > 0 && (
-        <motion.section variants={rise} className="flex flex-col gap-6">
-          <h3 className="-mb-3 text-[13px] font-semibold text-muted">{isAgent ? "What it made" : "Work"}</h3>
-          {outputs.map((o) => (
-            <OutputCard key={o.id} taskId={task.id} output={o} agent={task.owner.kind === "agent" && !relayed ? { id: task.owner.id, name: task.owner.name } : undefined} />
-          ))}
-          {(() => {
-            const doc = outputs.find((o) => o.versions[0]?.content.kind === "doc");
-            return doc && /^[0-9a-fA-F-]{36}$/.test(doc.id) ? <ShareWork taskId={task.id} outputId={doc.id} /> : null;
-          })()}
-        </motion.section>
-      )}
+      {/* What people said and what agents handed in, in order, like a chat. */}
+      <TaskThread
+        taskId={task.id}
+        comments={comments}
+        outputs={outputs}
+        lit={lit}
+        agent={task.owner.kind === "agent" && !relayed ? { id: task.owner.id, name: task.owner.name } : undefined}
+      />
 
       <AnimatePresence mode="wait" initial={false}>
         {waiting ? (
@@ -273,30 +267,6 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
         ) : null}
       </AnimatePresence>
 
-      <motion.section variants={rise} className="flex flex-col gap-3.5">
-        <h3 className="text-[13px] font-semibold text-muted">Comments</h3>
-        <AnimatePresence initial={false}>
-          {comments.map((c) => (
-            <motion.div
-              key={c.id}
-              id={`comment-${c.id}`}
-              variants={rise}
-              initial="hidden"
-              animate="show"
-              className={cn("-mx-2 flex scroll-mt-24 gap-2.5 rounded-[10px] px-2 py-1 transition-colors duration-700", lit === c.id && "bg-accent-soft")}
-            >
-              {c.agent ? <AgentMark size={20} className="mt-0.5" agent={{ name: c.who }} /> : <PersonAvatar user={{ id: c.authorId, name: c.who, avatarVersion: c.avatarVersion }} size={22} />}
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span>
-                  <span className="font-semibold">{c.who}</span> <span className="text-[12px] text-faint">{c.time}</span>
-                </span>
-                <span className="whitespace-pre-wrap text-body"><Mentions text={c.text} /></span>
-              </span>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        {comments.length === 0 && <p className="text-faint">No comments yet. Mention someone with @ to bring them in.</p>}
-      </motion.section>
     </motion.div>
   );
 }

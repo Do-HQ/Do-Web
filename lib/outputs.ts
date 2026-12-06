@@ -19,7 +19,7 @@ export type OutputContent =
   /** Work that lives somewhere else and came in as a link with nothing else. */
   | { kind: "link"; url: string; host?: string; source?: undefined };
 
-export type OutputVersion = { id: string; by: string; agent: boolean; time: string; note: string; content: OutputContent; authorId?: string; avatarVersion?: string };
+export type OutputVersion = { id: string; by: string; agent: boolean; time: string; note: string; content: OutputContent; authorId?: string; avatarVersion?: string; /** ISO time, for ordering. */ at?: string };
 
 /** `versions[0]` is always the current content. */
 export type Output = { id: string; title: string; versions: OutputVersion[] };
