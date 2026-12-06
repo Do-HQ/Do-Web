@@ -14,6 +14,13 @@ type Verified = { token: string; expiresAt: string; isNew: boolean; hasWorkspace
 export async function GET(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params;
   const q = req.nextUrl.searchParams;
+  // The Squircle GitHub App doubles as "Sign in with GitHub". After someone
+  // installs it (or asks an org owner to), GitHub sends them to the App's
+  // first callback URL, which may be this one: hand it to the connection's
+  // callback instead of treating it as a sign-in.
+  if (provider === "github" && (q.has("installation_id") || q.has("setup_action"))) {
+    return NextResponse.redirect(new URL("/api/integrations/github/callback" + req.nextUrl.search, req.url), { status: 303, headers: noStore });
+  }
   const pending = decodePending(req.cookies.get(OAUTH_COOKIE)?.value);
 
   const go = (path: string, setup?: (res: NextResponse) => void) => {
