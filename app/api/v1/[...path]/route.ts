@@ -101,7 +101,7 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["GET", /^integrations\/slack\/channels$/],
   ["GET", /^integrations\/google\/files$/],
   ["POST", new RegExp(`^blocks/${ID}/files/drive$`)],
-  ["POST", new RegExp(`^tasks/${ID}/share/(google-docs|slack)$`)],
+  ["POST", new RegExp(`^tasks/${ID}/share/(google-docs|slack|gmail)$`)],
   ["GET", /^billing$/],
   ["POST", /^billing\/(checkout|sync|portal)$/],
   ["GET", /^decisions$/],

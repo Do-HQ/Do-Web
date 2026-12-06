@@ -55,7 +55,8 @@ export function TaskThread({
   lit?: string | null;
 }) {
   const items = threadItems(comments, outputs);
-  const shareable = outputs.find((o) => o.versions[0]?.content.kind === "doc" && /^[0-9a-fA-F-]{36}$/.test(o.id));
+  // Work that can go to a tool (Gmail, Docs, Slack): written work already saved on the server.
+  const shareable = (o: Output) => ["doc", "email"].includes(o.versions[0]?.content.kind ?? "") && /^[0-9a-fA-F-]{36}$/.test(o.id);
 
   return (
     <motion.section variants={rise} className="flex flex-col gap-4">
@@ -70,7 +71,7 @@ export function TaskThread({
               {it.current && (
                 <div className="flex flex-col gap-2.5 pl-[30px] max-sm:pl-0">
                   <OutputCard taskId={taskId} output={it.output} agent={agent} />
-                  {shareable?.id === it.output.id && <ShareWork taskId={taskId} outputId={it.output.id} />}
+                  {shareable(it.output) && <ShareWork taskId={taskId} outputId={it.output.id} title={it.output.title} content={it.output.versions[0]!.content} />}
                 </div>
               )}
             </motion.div>

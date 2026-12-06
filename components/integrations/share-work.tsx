@@ -1,19 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import Link from "next/link";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/integrations/brand-logos";
 import { useConnected, useSlackChannels } from "@/hooks/api/use-integrations";
 import { integrationService } from "@/services";
+import type { OutputContent } from "@/lib/outputs";
+import { qk } from "@/lib/query-client";
+import { cn } from "@/lib/utils";
 
-/** "Save to Google Docs" and "Send to Slack" for a task's work. Shown only for tools the workspace has connected. */
-export function ShareWork({ taskId, outputId }: { taskId: string; outputId?: string }) {
+/**
+ * What you can do with a task's work in your connected tools: send an email
+ * from your Gmail, save to Google Docs, post to Slack. An email always offers
+ * Gmail; if yours isn't connected, the button says how.
+ */
+export function ShareWork({ taskId, outputId, title, content }: { taskId: string; outputId?: string; title?: string; content?: OutputContent }) {
   const google = useConnected("google");
   const slack = useConnected("slack");
+  const gmail = useConnected("gmail");
   const [slackOpen, setSlackOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
+  const isEmail = content?.kind === "email";
+  const canMail = isEmail || (gmail && content?.kind === "doc");
 
   const docs = useMutation({
     mutationFn: () => integrationService.toDocs(taskId, outputId),
@@ -21,10 +33,24 @@ export function ShareWork({ taskId, outputId }: { taskId: string; outputId?: str
     onError: (err) => toast.error(err.message),
   });
 
-  if (!google && !slack) return null;
+  if (!google && !slack && !canMail) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {google && (
+      {canMail &&
+        (gmail ? (
+          <Button variant={isEmail ? "accent" : "soft"} size="sm" className="gap-2" onClick={() => setMailOpen(true)}>
+            <BrandLogo brand="gmail" size={14} />
+            Send with Gmail
+          </Button>
+        ) : (
+          <Button variant="soft" size="sm" className="gap-2" asChild>
+            <Link href="/settings/connections">
+              <BrandLogo brand="gmail" size={14} />
+              Connect Gmail to send
+            </Link>
+          </Button>
+        ))}
+      {google && !isEmail && (
         <Button variant="soft" size="sm" className="gap-2" onClick={() => docs.mutate()} disabled={docs.isPending}>
           <BrandLogo brand="googleDocs" size={14} />
           {docs.isPending ? "Saving…" : "Save to Google Docs"}
@@ -37,7 +63,92 @@ export function ShareWork({ taskId, outputId }: { taskId: string; outputId?: str
         </Button>
       )}
       {slack && <SlackDialog open={slackOpen} onOpenChange={setSlackOpen} taskId={taskId} outputId={outputId} />}
+      {gmail && canMail && content && (
+        <GmailDialog open={mailOpen} onOpenChange={setMailOpen} taskId={taskId} outputId={outputId} draft={draftOf(content, title)} />
+      )}
     </div>
+  );
+}
+
+type Draft = { to: string; subject: string; body: string };
+
+/** The email to start from: the agent's email as it is, or a document as plain text. */
+function draftOf(c: OutputContent, title?: string): Draft {
+  if (c.kind === "email") return { to: c.to, subject: c.subject, body: c.body };
+  if (c.kind === "doc") return { to: "", subject: title ?? "", body: htmlToText(c.html) };
+  return { to: "", subject: title ?? "", body: "" };
+}
+
+function htmlToText(html: string): string {
+  const marked = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ")
+    .replace(/<\/(p|h[1-6]|li|div|tr)>/gi, "\n")
+    .replace(/<\/(ul|ol)>/gi, "\n");
+  const text = new DOMParser().parseFromString(marked, "text/html").body.textContent ?? "";
+  return text.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+const field = "rounded-[9px] bg-hover-soft px-3 text-[16px] text-ink outline-none placeholder:text-ghost focus:bg-hover sm:text-[13px]";
+
+/** Check the email, change anything, send it from your own Gmail. Nothing goes out until you press Send. */
+function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: boolean; onOpenChange: (o: boolean) => void; taskId: string; outputId?: string; draft: Draft }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState<Draft & { cc: string }>({ ...draft, cc: "" });
+  const [shown, setShown] = useState(false);
+  // Start from the latest version each time it opens.
+  if (open !== shown) {
+    setShown(open);
+    if (open) setForm({ ...draft, cc: "" });
+  }
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const send = useMutation({
+    mutationFn: () => integrationService.toGmail(taskId, { ...form, outputId }),
+    onSuccess: ({ sent }) => {
+      toast.success(sent === 1 ? "Email sent" : `Email sent to ${sent} people`);
+      qc.invalidateQueries({ queryKey: qk.task(taskId) });
+      onOpenChange(false);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const ready = form.to.trim() && form.subject.trim() && form.body.trim();
+
+  return (
+    <Modal open={open} onOpenChange={onOpenChange} title="Send with Gmail" description="It goes out from your Gmail, as you leave it here. The task notes that it was sent.">
+      <form
+        className="flex flex-col gap-3 pt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) send.mutate();
+        }}
+      >
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-medium text-muted">To</span>
+          <input value={form.to} onChange={set("to")} placeholder="ada@example.com, bo@example.com" className={cn(field, "h-9")} autoComplete="off" />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-medium text-muted">Cc (optional)</span>
+          <input value={form.cc} onChange={set("cc")} className={cn(field, "h-9")} autoComplete="off" />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-medium text-muted">Subject</span>
+          <input value={form.subject} onChange={set("subject")} maxLength={300} className={cn(field, "h-9")} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-medium text-muted">Message</span>
+          <textarea value={form.body} onChange={set("body")} rows={10} className={cn(field, "resize-y py-2 leading-relaxed")} />
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="accent" className="gap-2" disabled={!ready || send.isPending}>
+            <BrandLogo brand="gmail" size={14} />
+            {send.isPending ? "Sending…" : "Send"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

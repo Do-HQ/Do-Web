@@ -302,6 +302,8 @@ export const integrationService = {
   channels: () => request<{ channels: SlackChannel[] }>("integrations/slack/channels").then((r) => r.channels),
   driveFiles: (q: string) => request<{ files: DriveFile[] }>(`integrations/google/files${q ? `?q=${e(q)}` : ""}`).then((r) => r.files),
   importDrive: (blockId: string, fileId: string) => request<ApiFile>(`blocks/${e(blockId)}/files/drive`, { method: "POST", body: { fileId } }),
+  toGmail: (taskId: string, mail: { to: string; cc: string; subject: string; body: string; outputId?: string }) =>
+    request<{ sent: number }>(`tasks/${e(taskId)}/share/gmail`, { method: "POST", body: mail }),
   toDocs: (taskId: string, outputId?: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-docs`, { method: "POST", body: { outputId } }),
   toSlack: (taskId: string, channel: string, note: string, outputId?: string) =>
     request<{ url: string }>(`tasks/${e(taskId)}/share/slack`, { method: "POST", body: { channel, note, outputId } }),
