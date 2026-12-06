@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { codeService } from "@/services";
+import { codeService, type TaskCode } from "@/services";
 import { qk } from "@/lib/query-client";
 
 /**
@@ -68,5 +68,24 @@ export function useSendFeedback(taskId: string) {
       qc.invalidateQueries({ queryKey: qk.task(taskId) });
     },
     onError: (err) => toast.error(err.message),
+  });
+}
+
+/** Say whether the task changes code; null lets its agent decide. Shows the choice at once. */
+export function useSetChangesCode(taskId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: boolean | null) => codeService.setChangesCode(taskId, v),
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: qk.taskCode(taskId) });
+      const prev = qc.getQueryData<TaskCode>(qk.taskCode(taskId));
+      if (prev) qc.setQueryData<TaskCode>(qk.taskCode(taskId), { ...prev, changesCode: v });
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.taskCode(taskId), ctx.prev);
+      toast.error(err.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.taskCode(taskId) }),
   });
 }

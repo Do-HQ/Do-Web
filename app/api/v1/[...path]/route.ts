@@ -96,6 +96,7 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["PUT", new RegExp(`^projects/${ID}/repo$`)],
   ["DELETE", new RegExp(`^projects/${ID}/repo$`)],
   ["GET", new RegExp(`^tasks/${ID}/code$`)],
+  ["PATCH", new RegExp(`^tasks/${ID}/code$`)],
   ["POST", new RegExp(`^tasks/${ID}/code/(dispatch|feedback)$`)],
   ["GET", /^integrations\/slack\/channels$/],
   ["GET", /^integrations\/google\/files$/],

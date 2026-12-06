@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { formatDistanceToNowStrict } from "date-fns";
-import { useDispatch, useSendFeedback, useTaskCode } from "@/hooks/api/use-code";
+import { useDispatch, useSendFeedback, useSetChangesCode, useTaskCode } from "@/hooks/api/use-code";
 import type { CodeCheck, FileChange, ReviewComment, TaskCode } from "@/services";
-import { ArrowUp, CaretRight, Check, Copy, GithubLogo, Play, Spinner, X } from "@/components/ui/icons";
+import { ArrowUp, CaretDown, CaretRight, Check, Copy, GithubLogo, Play, Spinner, X } from "@/components/ui/icons";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Button } from "@/components/ui/button";
 import { LiveDot } from "@/components/ui/identity";
 import { easeOut } from "@/lib/motion";
@@ -20,23 +21,71 @@ import { cn } from "@/lib/utils";
 export function TaskChanges({ taskId, isAgent }: { taskId: string; isAgent: boolean }) {
   const { data } = useTaskCode(taskId);
   if (!data?.repo) return null;
-  if (!data.code) return data.repo.actionsRunner ? <ActionsOnly taskId={taskId} repo={data.repo.repo} /> : null;
+  // Not every task changes code. Until the work does (the agent asks for its
+  // branch, pushes, or it runs in GitHub Actions), say what will happen instead.
+  const code = data.code;
+  const started = !!code && (!!data.compare || !!data.pr || !!code.dispatchedAt || data.changesCode === true);
+  if (!started) {
+    if (!isAgent && !data.repo.actionsRunner) return null;
+    return <CodeChoice taskId={taskId} data={data} isAgent={isAgent} />;
+  }
   return <Changes taskId={taskId} data={data} isAgent={isAgent} />;
 }
 
-function ActionsOnly({ taskId, repo }: { taskId: string; repo: string }) {
+const CHOICES = [
+  { value: null, label: "Agent decides" },
+  { value: true, label: "Changes code" },
+  { value: false, label: "No code changes" },
+] as const;
+
+/** Before any code work: whether this task changes code, and a way to run it in GitHub Actions. */
+function CodeChoice({ taskId, data, isAgent }: { taskId: string; data: TaskCode; isAgent: boolean }) {
   const dispatch = useDispatch(taskId);
+  const set = useSetChangesCode(taskId);
+  const choice = data.changesCode;
+  const current = CHOICES.find((c) => c.value === choice) ?? CHOICES[0];
+  const hint =
+    choice === false
+      ? "The work is handed in here, with no branch or pull request."
+      : choice === true
+        ? `It gets its own branch, and the work comes back as a pull request${isAgent ? " once the agent pushes" : ""}.`
+        : "The agent makes a branch and a pull request only if the work needs code changes.";
+
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-[13px] font-semibold text-muted">Code</h3>
-      <div className="flex flex-wrap items-center gap-2 text-faint">
-        <GithubLogo size={14} />
-        <span className="text-ink-2">{repo}</span>
-        <Button variant="ghost" size="sm" className="text-accent-ink" disabled={dispatch.isPending} onClick={() => dispatch.mutate()}>
-          {dispatch.isPending ? <Spinner size={12} className="animate-spin" /> : <Play size={12} />}
-          Run in GitHub Actions
-        </Button>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-faint">
+        <GithubLogo size={14} className="text-muted" />
+        <a href={`https://github.com/${data.repo!.repo}`} target="_blank" rel="noreferrer" className="text-ink-2 transition-colors hover:text-ink">
+          {data.repo!.repo}
+        </a>
+        <Menu>
+          <MenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Does this task change code? ${current.label}`}
+              className="inline-flex h-7 items-center gap-1 rounded-[7px] px-2 text-ink-2 transition-colors hover:bg-hover"
+            >
+              {current.label}
+              <CaretDown size={12} className="text-faint" />
+            </button>
+          </MenuTrigger>
+          <MenuContent>
+            {CHOICES.map((c) => (
+              <MenuItem key={String(c.value)} checked={c.value === choice} onSelect={() => c.value !== choice && set.mutate(c.value)}>
+                {c.label}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </Menu>
+        {data.repo!.actionsRunner && choice !== false && (
+          <Button variant="ghost" size="sm" className="text-accent-ink" disabled={dispatch.isPending} onClick={() => dispatch.mutate()}>
+            {dispatch.isPending ? <Spinner size={12} className="animate-spin" /> : <Play size={12} />}
+            Run in GitHub Actions
+          </Button>
+        )}
       </div>
+      <p className="text-[13px] text-faint">{hint}</p>
     </div>
   );
 }

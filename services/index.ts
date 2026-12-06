@@ -320,6 +320,8 @@ export type TaskCode = {
   code: { taskId: string; repo: string; branch: string; base: string; prNumber: number | null; prUrl: string; prState: string; runner: "agent" | "actions"; dispatchedAt: string | null } | null;
   compare: { ahead: number; behind: number; headSha: string; commits: CodeCommit[]; files: FileChange[]; additions: number; deletions: number; url: string } | null;
   pr: { number: number; title: string; url: string; state: "open" | "draft" | "closed" | "merged"; headSha: string; author: string; checks: CodeCheck[]; reviews: ReviewComment[] } | null;
+  /** Whether the task changes code: null while its agent decides. */
+  changesCode: boolean | null;
   problem?: string;
 };
 
@@ -330,6 +332,7 @@ export const codeService = {
     request<ProjectRepo>(`projects/${e(projectId)}/repo`, { method: "PUT", body }),
   unlink: (projectId: string) => request<void>(`projects/${e(projectId)}/repo`, { method: "DELETE" }),
   task: (taskId: string) => request<TaskCode>(`tasks/${e(taskId)}/code`),
+  setChangesCode: (taskId: string, changesCode: boolean | null) => request<unknown>(`tasks/${e(taskId)}/code`, { method: "PATCH", body: { changesCode } }),
   dispatch: (taskId: string) => request<{ ok: boolean; branch: string; runs: string }>(`tasks/${e(taskId)}/code/dispatch`, { method: "POST", body: {} }),
   feedback: (taskId: string, ids: string[]) => request<{ sent: number }>(`tasks/${e(taskId)}/code/feedback`, { method: "POST", body: { ids } }),
 };
