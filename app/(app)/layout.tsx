@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import { DirectorySync } from "@/lib/directory";
 import { MobileTopBar, Sidebar } from "@/components/shell/sidebar";
 import { LiveSync } from "@/components/shell/live-sync";
+
+// The workspace is private: keep it out of search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
