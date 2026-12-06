@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/integrations/brand-logos";
+import { EmailEditor } from "@/components/integrations/email-editor";
 import { useConnected, useSlackChannels } from "@/hooks/api/use-integrations";
 import { integrationService } from "@/services";
 import type { OutputContent } from "@/lib/outputs";
@@ -70,23 +71,73 @@ export function ShareWork({ taskId, outputId, title, content }: { taskId: string
   );
 }
 
-type Draft = { to: string; subject: string; body: string };
+type Draft = { to: string; subject: string; html: string };
 
-/** The email to start from: the agent's email as it is, or a document as plain text. */
+/**
+ * The email to start from, formatted the way the work is: the agent's email,
+ * or a document. A document written as an email ("To:", "Subject:" lines at
+ * the top) gives the subject and recipients, and those lines leave the message.
+ */
 function draftOf(c: OutputContent, title?: string): Draft {
-  if (c.kind === "email") return { to: c.to, subject: c.subject, body: c.body };
-  if (c.kind === "doc") return { to: "", subject: title ?? "", body: htmlToText(c.html) };
-  return { to: "", subject: title ?? "", body: "" };
+  if (c.kind === "email") return { to: c.to, subject: c.subject, html: textToHtml(c.body) };
+  if (c.kind === "doc") return fromDoc(c.html, title ?? "");
+  return { to: "", subject: title ?? "", html: "" };
 }
 
-function htmlToText(html: string): string {
-  const marked = html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<\/(p|h[1-6]|li|div|tr)>/gi, "\n")
-    .replace(/<\/(ul|ol)>/gi, "\n");
-  const text = new DOMParser().parseFromString(marked, "text/html").body.textContent ?? "";
-  return text.replace(/\n{3,}/g, "\n\n").trim();
+const HEADER = /^\s*(from|to|cc|subject|subject line|alt(ernative)? subject lines?|preview( text)?|preheader)\s*:/i;
+
+function fromDoc(html: string, title: string): Draft {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const blocks = Array.from(doc.body.children);
+  let to = "";
+  let subject = "";
+  let cut = 0; // how many leading blocks are the email's header
+  let afterLabel = false; // a list right under "Alt subject lines:" belongs to the header
+  for (let i = 0; i < blocks.length && i < 12; i++) {
+    const el = blocks[i]!;
+    const text = (el.textContent ?? "").trim();
+    if (el.tagName === "HR") {
+      if (subject) cut = i + 1;
+      break;
+    }
+    if (afterLabel && (el.tagName === "UL" || el.tagName === "OL")) {
+      afterLabel = false;
+      cut = i + 1;
+      continue;
+    }
+    const m = HEADER.exec(text);
+    if (!m) {
+      if (text === "") continue;
+      break;
+    }
+    const value = text.slice(m[0].length).trim();
+    const key = m[1]!.toLowerCase();
+    if (key === "to") to = value;
+    else if (key.startsWith("subject") && !subject) subject = value;
+    afterLabel = value === "";
+    cut = i + 1;
+  }
+  if (!subject) return { to: "", subject: title, html };
+  blocks.slice(0, cut).forEach((b) => b.remove());
+  return { to, subject, html: doc.body.innerHTML.trim() };
+}
+
+/** Plain text (as an agent wrote an email) to simple HTML: paragraphs, line breaks, **bold**, [links](url). */
+function textToHtml(text: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (s: string) =>
+    esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
+  return text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((para) => {
+      const lines = para.split("\n");
+      if (lines.every((l) => /^\s*[-*•]\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-*•]\s+/, ""))}</li>`).join("")}</ul>`;
+      return `<p>${lines.map(inline).join("<br>")}</p>`;
+    })
+    .join("");
 }
 
 const field = "rounded-[9px] bg-hover-soft px-3 text-[16px] text-ink outline-none placeholder:text-ghost focus:bg-hover sm:text-[13px]";
@@ -103,7 +154,7 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
   }
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const send = useMutation({
-    mutationFn: () => integrationService.toGmail(taskId, { ...form, outputId }),
+    mutationFn: () => integrationService.toGmail(taskId, { to: form.to, cc: form.cc, subject: form.subject, html: form.html, outputId }),
     onSuccess: ({ sent }) => {
       toast.success(sent === 1 ? "Email sent" : `Email sent to ${sent} people`);
       qc.invalidateQueries({ queryKey: qk.task(taskId) });
@@ -111,10 +162,10 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
     },
     onError: (err) => toast.error(err.message),
   });
-  const ready = form.to.trim() && form.subject.trim() && form.body.trim();
+  const ready = form.to.trim() && form.subject.trim() && form.html.trim();
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Send with Gmail" description="It goes out from your Gmail, as you leave it here. The task notes that it was sent.">
+    <Modal open={open} onOpenChange={onOpenChange} title="Send with Gmail" description="It goes out from your Gmail, formatted as you see it here. The task notes that it was sent." className="sm:max-w-[640px]">
       <form
         className="flex flex-col gap-3 pt-3"
         onSubmit={(e) => {
@@ -134,10 +185,11 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
           <span className="text-[12px] font-medium text-muted">Subject</span>
           <input value={form.subject} onChange={set("subject")} maxLength={300} className={cn(field, "h-9")} />
         </label>
-        <label className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <span className="text-[12px] font-medium text-muted">Message</span>
-          <textarea value={form.body} onChange={set("body")} rows={10} className={cn(field, "resize-y py-2 leading-relaxed")} />
-        </label>
+          {/* Keyed so each opening starts from the latest version of the work. */}
+          <EmailEditor key={String(shown)} html={form.html} onChange={(html) => setForm((f) => ({ ...f, html }))} />
+        </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
