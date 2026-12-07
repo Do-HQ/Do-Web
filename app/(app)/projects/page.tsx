@@ -15,7 +15,7 @@ export default function ProjectsPage() {
       </PageBar>
       <PageBody className="flex flex-col gap-10">
         <PageHeader title="Projects" lead="Everything your team and its agents are working on." />
-        <ProjectList showSummary />
+        <ProjectList showSummary showArchived />
       </PageBody>
     </>
   );

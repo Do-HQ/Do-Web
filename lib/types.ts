@@ -29,6 +29,8 @@ export type Project = {
   properties?: { id: string; name: string; value: string }[];
   /** Task statuses in board order (the built-ins plus the project's own). */
   statuses?: ProjectStatus[];
+  /** Hidden from Home, the sidebar and lists; kept in full and can be restored. */
+  archived?: boolean;
 };
 
 export type Task = {

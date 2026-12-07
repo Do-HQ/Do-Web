@@ -3,7 +3,8 @@
 import { useProjectTasks } from "@/hooks/api/use-tasks";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Globe, Plus } from "@/components/ui/icons";
+import { Archive, Globe, Plus } from "@/components/ui/icons";
+import { useArchiveProject } from "@/hooks/api/use-projects";
 import {
   ProjectStoreProvider,
   useProject,
@@ -57,6 +58,7 @@ function ProjectShell({ project }: { project: Project }) {
     <div style={accent} className="flex min-h-svh min-w-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <ProjectHeader project={project} />
+        {project.archived && <ArchivedBanner project={project} />}
         <main className="min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-6 sm:pt-9 md:px-16">
           <motion.div
             className="mx-auto flex flex-col"
@@ -84,6 +86,20 @@ function ProjectShell({ project }: { project: Project }) {
         </Sheet>
       )}
       <TaskSheet />
+    </div>
+  );
+}
+
+/** Shown on an archived project's page: it's still all here, and one click brings it back. */
+function ArchivedBanner({ project }: { project: Project }) {
+  const { restore, pending } = useArchiveProject();
+  return (
+    <div className="mx-4 mt-3 flex items-center gap-3 rounded-[10px] bg-hover-soft px-3.5 py-2.5 text-[13px] sm:mx-6 md:mx-16">
+      <Archive size={15} className="shrink-0 text-muted" />
+      <span className="min-w-0 flex-1 text-pretty text-ink-2">This project is archived. It&apos;s hidden from Home and the sidebar, and everything in it is kept.</span>
+      <Button variant="ghost" size="sm" disabled={pending} onClick={() => restore(project)}>
+        Restore
+      </Button>
     </div>
   );
 }

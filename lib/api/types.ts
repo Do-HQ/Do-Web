@@ -140,6 +140,8 @@ export type ApiProject = {
   /** Task statuses in board order; always includes the built-ins todo, doing and done. */
   statuses?: ApiTaskStatus[];
   createdAt: string;
+  /** Set while the project is archived. */
+  archivedAt?: string | null;
   stats?: { tasks: number; done: number; agentsWorking: number; waiting: number };
 };
 
@@ -293,6 +295,7 @@ export function toProject(p: ApiProject): Project & { progress?: ProjectProgress
     status: p.status === "paused" ? "paused" : p.status === "at-risk" || p.status === "off-track" ? "at-risk" : "on-track",
     properties: p.properties ?? [],
     statuses: p.statuses?.length ? p.statuses : BUILTIN_STATUSES,
+    archived: !!p.archivedAt,
   };
 }
 

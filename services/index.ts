@@ -154,6 +154,7 @@ export const projectService = {
       due?: Date | string;
       properties?: { id: string; name: string; value: string }[];
       statuses?: { id: string; name: string; kind: TaskStatus }[];
+      archived?: boolean;
     },
   ) =>
     request<ApiProject>(`projects/${e(id)}`, {

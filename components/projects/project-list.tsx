@@ -3,27 +3,89 @@
 import { ProjectMark } from "@/components/ui/project-dot";
 import { useProjectColors } from "@/lib/project-colors";
 import Link from "next/link";
-import { motion } from "motion/react";
-import { useProjects } from "@/hooks/api/use-projects";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useArchiveProject, useProjects } from "@/hooks/api/use-projects";
+import type { UiProject } from "@/services";
+import { CaretRight } from "@/components/ui/icons";
 import { springSoft } from "@/lib/motion";
 import { LiveDot } from "@/components/ui/identity";
 
-/** Rows of projects: used on Home and the Projects page. */
+/** Rows of projects: used on Home and the Projects page (which also lists the archived ones). */
 export function ProjectList({
   showSummary = false,
+  showArchived = false,
 }: {
   showSummary?: boolean;
+  showArchived?: boolean;
 }) {
   const colors = useProjectColors((s) => s.colors);
-  const { projects, isPending, error } = useProjects();
+  const { projects, archived, isPending, error } = useProjects();
   if (isPending) return <ListSkeleton />;
   if (error) return <p className="py-4 text-faint">{error.message}</p>;
-  if (projects.length === 0)
-    return (
-      <p className="py-4 text-faint">
-        No projects yet. Start one from New project.
-      </p>
-    );
+  return (
+    <div className="flex flex-col gap-8">
+      {projects.length === 0 ? (
+        <p className="py-4 text-faint">
+          {archived.length ? "No active projects. Start one from New project, or restore one below." : "No projects yet. Start one from New project."}
+        </p>
+      ) : (
+        <Rows projects={projects} colors={colors} showSummary={showSummary} />
+      )}
+      {showArchived && archived.length > 0 && <Archived projects={archived} />}
+    </div>
+  );
+}
+
+/** Archived projects, folded away until you open them, each one click from coming back. */
+function Archived({ projects }: { projects: UiProject[] }) {
+  const [open, setOpen] = useState(false);
+  const { restore, pending } = useArchiveProject();
+  return (
+    <section aria-label="Archived projects" className="flex flex-col">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="-mx-2.5 flex h-8 items-center gap-1.5 self-start rounded-[8px] px-2.5 text-[13px] text-muted transition-colors hover:bg-hover-soft hover:text-ink"
+      >
+        <motion.span animate={{ rotate: open ? 90 : 0 }} transition={springSoft} className="inline-flex">
+          <CaretRight size={11} />
+        </motion.span>
+        Archived
+        <span className="tabular-nums text-[11px] text-ghost">{projects.length}</span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={springSoft} className="overflow-hidden">
+            <div className="flex flex-col pt-1">
+              {projects.map((p) => (
+                <div key={p.id} className="group -mx-2.5 flex min-h-[40px] items-center gap-3 rounded-[9px] px-2.5 py-1.5 transition-colors hover:bg-hover-soft">
+                  <span className="opacity-50">
+                    <ProjectMark projectId={p.id} size={14} />
+                  </span>
+                  <Link href={`/p/${p.id}`} className="min-w-0 flex-1 truncate text-muted hover:text-ink">
+                    {p.name}
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => restore(p)}
+                    className="h-7 shrink-0 rounded-[7px] px-2.5 text-[12px] font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+                  >
+                    Restore
+                  </button>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+function Rows({ projects, colors, showSummary }: { projects: UiProject[]; colors: Record<string, string>; showSummary: boolean }) {
   return (
     // Columns follow the list's own width (the sidebar and chat take space), so names never get squeezed.
     <div className="@container flex flex-col">

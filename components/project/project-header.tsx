@@ -1,11 +1,12 @@
 "use client";
 
 import { useChat } from "@/hooks/api/use-chat";
-import { useSaveProjectColor } from "@/hooks/api/use-projects";
+import { useArchiveProject, useSaveProjectColor } from "@/hooks/api/use-projects";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ChatCircle, Check, Plus, ShareFat, SlidersHorizontal } from "@/components/ui/icons";
+import { Archive, ChatCircle, Check, Plus, ShareFat, SlidersHorizontal } from "@/components/ui/icons";
 import { ShareModal } from "./share-modal";
 import { ProjectConnectionsButton } from "./project-connections";
 import { useProject, type ProjectUi } from "@/lib/project-store";
@@ -105,11 +106,15 @@ function ColorPicker({ projectId }: { projectId: string }) {
   );
 }
 
-function Customize({ projectId }: { projectId: string }) {
+function Customize({ project }: { project: Project }) {
+  const projectId = project.id;
   const ui = useProject((s) => s.ui);
   const setUi = useProject((s) => s.setUi);
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const { archive, pending } = useArchiveProject();
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <Tip label="Customize">
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Customize" className="text-muted hover:text-ink max-sm:size-9">
@@ -143,6 +148,24 @@ function Customize({ projectId }: { projectId: string }) {
           />
         </div>
         <ColorPicker projectId={projectId} />
+        {!project.archived && (
+          <div className="-mx-3.5 -mb-1.5 border-t border-rule px-1.5 pt-1.5">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                archive(project).then(() => {
+                  setOpen(false);
+                  router.push("/projects");
+                })
+              }
+              className="flex h-8 w-full items-center gap-2 rounded-[7px] px-2 text-left text-[13px] text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+            >
+              <Archive size={14} />
+              Archive project
+            </button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -172,7 +195,7 @@ export function ProjectHeader({ project }: { project: Project }) {
         ))}
       </button>
       <ProjectConnectionsButton projectId={project.id} projectName={project.name} />
-      <Customize projectId={project.id} />
+      <Customize project={project} />
       <Tip label="Share">
         <Button variant="ghost" size="icon" onClick={() => setShare(true)} className="text-muted hover:text-ink max-sm:size-9" aria-label="Share">
           <ShareFat size={16} />

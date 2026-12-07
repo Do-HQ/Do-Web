@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { projectService, type UiProject } from "@/services";
@@ -9,7 +9,11 @@ import { useProjectColors } from "@/lib/project-colors";
 
 const NO_PROJECTS: UiProject[] = [];
 
-/** Every project in the workspace. Also keeps the shared color store in step with saved colors. */
+/**
+ * The workspace's projects: `projects` are the active ones (what Home, the
+ * sidebar and pickers show), `archived` the ones put away. Also keeps the
+ * shared color store in step with saved colors.
+ */
 export function useProjects({ enabled = true }: { enabled?: boolean } = {}) {
   const q = useQuery({ queryKey: qk.projects, queryFn: projectService.list, enabled });
   const data = q.data;
@@ -26,7 +30,36 @@ export function useProjects({ enabled = true }: { enabled?: boolean } = {}) {
     }
     if (changed) useProjectColors.setState({ colors: next });
   }, [data]);
-  return { ...q, projects: data ?? NO_PROJECTS };
+  const projects = useMemo(() => (data ? data.filter((p) => !p.archived) : NO_PROJECTS), [data]);
+  const archived = useMemo(() => (data ? data.filter((p) => p.archived) : NO_PROJECTS), [data]);
+  return { ...q, projects, archived };
+}
+
+/**
+ * Archive or restore a project. Archiving hides it everywhere but keeps every
+ * task, file and message; the toast offers Undo.
+ */
+export function useArchiveProject() {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) => projectService.update(id, { archived }),
+    onSuccess: (p) => {
+      qc.setQueryData<UiProject[]>(qk.projects, (list) => list?.map((x) => (x.id === p.id ? { ...x, archived: p.archived } : x)));
+      qc.invalidateQueries({ queryKey: qk.projects });
+      qc.invalidateQueries({ queryKey: qk.project(p.id) });
+      qc.invalidateQueries({ queryKey: ["focus"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const archive = (p: { id: string; name: string }) =>
+    m.mutateAsync({ id: p.id, archived: true }).then(() =>
+      toast(`Archived ${p.name}`, {
+        description: "It's hidden from Home and the sidebar. Find it under Projects › Archived.",
+        action: { label: "Undo", onClick: () => m.mutate({ id: p.id, archived: false }) },
+      }),
+    );
+  const restore = (p: { id: string; name: string }) => m.mutateAsync({ id: p.id, archived: false }).then(() => toast(`Restored ${p.name}`));
+  return { archive, restore, pending: m.isPending };
 }
 
 /** One project with its tasks (the project page's main query). */

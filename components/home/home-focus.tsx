@@ -12,6 +12,7 @@ import type { ApiImpact, insightService } from "@/services/insights";
 import { type } from "@/components/ui/page";
 import { rise, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useUi } from "@/lib/ui-store";
 
 type FocusItem = Awaited<ReturnType<typeof insightService.focus>>[number];
 
@@ -67,35 +68,64 @@ export function HomeFocus() {
   const items = (data ?? []) as FocusItem[];
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, 5);
+  const closed = useUi((s) => s.focusClosed);
+  const setClosed = useUi((s) => s.setFocusClosed);
 
   return (
     <motion.section variants={rise} aria-labelledby="focus-h" className="flex flex-col">
-      <div className="mb-2 flex items-baseline gap-2">
-        <h2 id="focus-h" className={type.section}>
-          Your focus
-        </h2>
-        <span className="tabular-nums text-[11px] text-ghost">{items.length}</span>
-      </div>
-      {isPending ? (
-        <div aria-hidden className="flex flex-col gap-2 py-1">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="h-12 rounded-[10px] bg-hover-soft" style={{ opacity: 1 - i * 0.3 }} />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <p className="py-2 text-muted">Nothing assigned to you right now. When there is, it shows up here with what it holds up.</p>
-      ) : (
-        <div className="-mx-2.5 flex flex-col">
-          {shown.map((i) => (
-            <FocusRow key={i.task.id} item={i} />
-          ))}
-          {items.length > 5 && (
-            <button type="button" onClick={() => setAll((v) => !v)} className="mx-2.5 mt-1 self-start text-[12px] text-muted hover:text-ink">
-              {all ? "Show fewer" : `Show all ${items.length}`}
-            </button>
-          )}
-        </div>
-      )}
+      <h2 id="focus-h" className="mb-2">
+        <button
+          type="button"
+          aria-expanded={!closed}
+          aria-controls="focus-body"
+          onClick={() => setClosed(!closed)}
+          className="group -mx-1.5 flex items-baseline gap-2 rounded-[7px] px-1.5 transition-colors hover:bg-hover-soft"
+        >
+          <span className={type.section}>Your focus</span>
+          <span className="tabular-nums text-[11px] text-ghost">{items.length}</span>
+          <motion.span
+            aria-hidden
+            animate={{ rotate: closed ? 0 : 90 }}
+            transition={springSoft}
+            className="inline-flex self-center text-faint transition-colors group-hover:text-ink"
+          >
+            <CaretRight size={10} />
+          </motion.span>
+        </button>
+      </h2>
+      <AnimatePresence initial={false}>
+        {!closed && (
+          <motion.div
+            id="focus-body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={springSoft}
+            className="-mx-2.5 overflow-hidden px-2.5"
+          >
+            {isPending ? (
+              <div aria-hidden className="flex flex-col gap-2 py-1">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-12 rounded-[10px] bg-hover-soft" style={{ opacity: 1 - i * 0.3 }} />
+                ))}
+              </div>
+            ) : items.length === 0 ? (
+              <p className="py-2 text-muted">Nothing assigned to you right now. When there is, it shows up here with what it holds up.</p>
+            ) : (
+              <div className="-mx-2.5 flex flex-col">
+                {shown.map((i) => (
+                  <FocusRow key={i.task.id} item={i} />
+                ))}
+                {items.length > 5 && (
+                  <button type="button" onClick={() => setAll((v) => !v)} className="mx-2.5 mt-1 self-start text-[12px] text-muted hover:text-ink">
+                    {all ? "Show fewer" : `Show all ${items.length}`}
+                  </button>
+                )}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.section>
   );
 }
