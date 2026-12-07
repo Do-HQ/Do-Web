@@ -15,7 +15,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { isMine, type CalItem } from "@/lib/calendar-data";
+import { isExternal, isMine, type CalItem } from "@/lib/calendar-data";
 
 export type CalView = "month" | "week" | "day" | "agenda";
 export const WEEK = { weekStartsOn: 1 } as const;
@@ -33,6 +33,8 @@ type CalendarUi = {
   showTasks: boolean;
   showMeetings: boolean;
   showRuns: boolean;
+  /** Your own Google or Outlook calendar's events. */
+  showMyCalendar: boolean;
   onlyMine: boolean;
   weekends: boolean;
   weekNumbers: boolean;
@@ -43,7 +45,7 @@ type CalendarUi = {
   toggleProject: (id: string) => void;
   soloProject: (id: string, all: string[]) => void;
   showAllProjects: () => void;
-  set: (patch: Partial<Pick<CalendarUi, "showTasks" | "showMeetings" | "showRuns" | "onlyMine" | "weekends" | "weekNumbers" | "panel" | "query">>) => void;
+  set: (patch: Partial<Pick<CalendarUi, "showTasks" | "showMeetings" | "showRuns" | "showMyCalendar" | "onlyMine" | "weekends" | "weekNumbers" | "panel" | "query">>) => void;
 };
 
 export const useCalendarUi = create<CalendarUi>()((set) => ({
@@ -54,6 +56,7 @@ export const useCalendarUi = create<CalendarUi>()((set) => ({
   showTasks: true,
   showMeetings: true,
   showRuns: true,
+  showMyCalendar: true,
   onlyMine: false,
   weekends: true,
   weekNumbers: false,
@@ -74,9 +77,10 @@ export const useCalendarUi = create<CalendarUi>()((set) => ({
 }));
 
 /** Applies every panel filter. */
-export function filterItems(items: CalItem[], f: Pick<CalendarUi, "hidden" | "showTasks" | "showMeetings" | "showRuns" | "onlyMine" | "query">) {
+export function filterItems(items: CalItem[], f: Pick<CalendarUi, "hidden" | "showTasks" | "showMeetings" | "showRuns" | "showMyCalendar" | "onlyMine" | "query">) {
   const q = f.query.trim().toLowerCase();
   return items.filter((i) => {
+    if (isExternal(i)) return f.showMyCalendar && (!q || i.title.toLowerCase().includes(q));
     if (f.hidden[i.projectId ?? NO_PROJECT]) return false;
     if (i.kind === "task" && !f.showTasks) return false;
     if (i.kind === "event" && !f.showMeetings) return false;

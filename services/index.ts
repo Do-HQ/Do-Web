@@ -422,7 +422,26 @@ const eventBody = (e: EventBody): EventBody => ({
 });
 
 /** The calendar: events, dated tasks and scheduled agent runs, plus event changes. */
+/** An event on your own Google or Outlook calendar, shown to you only. */
+export type MyCalEvent = {
+  id: string;
+  source: "google" | "outlook";
+  title: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  date?: string;
+  endDate?: string;
+  location?: string;
+  link?: string;
+  meet?: string;
+  free?: boolean;
+};
+
 export const calendarService = {
+  /** Your connected calendars' events (read live, never stored). */
+  mine: (from: string, to: string) =>
+    request<{ events: MyCalEvent[]; sources: string[]; problems: string[] }>(`me/calendar?from=${e(from)}&to=${e(to)}`),
   get: (from: string, to: string) =>
     request<import("@/lib/calendar-data").CalendarData>(`calendar?from=${e(from)}&to=${e(to)}`).then((d) => ({
       events: (d.events ?? []).map((x) => ({ ...x, projectId: x.projectId ?? undefined, repeat: x.repeat ?? undefined })),

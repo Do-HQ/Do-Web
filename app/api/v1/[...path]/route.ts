@@ -103,6 +103,7 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["POST", new RegExp(`^blocks/${ID}/files/drive$`)],
   ["POST", new RegExp(`^blocks/${ID}/files/notion$`)],
   ["GET", /^integrations\/notion\/pages$/],
+  ["GET", /^me\/calendar$/],
   ["POST", new RegExp(`^tasks/${ID}/share/(google-docs|google-sheets|slack|gmail|microsoft|notion)$`)],
   ["GET", /^billing$/],
   ["POST", /^billing\/(checkout|sync|portal)$/],

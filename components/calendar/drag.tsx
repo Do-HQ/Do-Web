@@ -156,7 +156,8 @@ function onKey(e: KeyboardEvent) {
 
 /** Pointer handlers that make an element a drag source (mouse and pen; touch keeps scrolling). */
 export function dragSource(item: CalItem, onDrop?: DropFn) {
-  if (!onDrop) return {};
+  // Your own Google or Outlook events are moved there, not here.
+  if (!onDrop || (item.kind === "event" && item.event.external)) return {};
   return {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       if (e.button !== 0 || e.pointerType === "touch" || session) return;

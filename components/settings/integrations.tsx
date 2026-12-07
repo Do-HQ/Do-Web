@@ -45,11 +45,11 @@ export const TOOLS: Record<ToolProvider, Tool> = {
   },
   calendar: {
     name: "Google Calendar",
-    what: "Agents suggest events and meetings; they go on your calendar, with invites from you, once you approve.",
+    what: "Your events show on your Squircle calendar, and agents suggest meetings that go on your calendar once you approve.",
     mark: { brand: "googleCalendar" },
     provider: "Google",
-    can: ["Add an event you approved to your calendar", "Send its invites from you", "See when you're busy, to suggest times"],
-    cant: ["Read what your events are about", "Change or delete your events", "Add anything you haven't approved"],
+    can: ["Show your events on your Squircle calendar, to you only", "Add an event you approved, with invites from you", "Tell agents when you're busy (never what the events are)"],
+    cant: ["Show your events to anyone else", "Change or delete your events", "Add anything you haven't approved"],
   },
   google: {
     name: "Google Drive",
@@ -72,8 +72,8 @@ export const TOOLS: Record<ToolProvider, Tool> = {
     what: "For Outlook users: agents' emails and events go out from your Outlook once you approve, and work saves to Word and Excel in your OneDrive.",
     mark: { brand: "microsoft" },
     provider: "Microsoft",
-    can: ["Send an email you approved, from your Outlook", "Add an event you approved to your Outlook calendar, with invites", "Save work as a Word or Excel file in a Squircle folder in your OneDrive"],
-    cant: ["Read your mail or what your events are about", "Send anything you haven't approved", "Change or delete files already in OneDrive"],
+    can: ["Send an email you approved, from your Outlook", "Show your Outlook events on your Squircle calendar, to you only", "Add an event you approved to your Outlook calendar, with invites", "Save work as a Word or Excel file in a Squircle folder in your OneDrive"],
+    cant: ["Read your mail", "Show your events to anyone else", "Send anything you haven't approved", "Change or delete files already in OneDrive"],
   },
   notion: {
     name: "Notion",

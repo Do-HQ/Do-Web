@@ -59,7 +59,7 @@ export function TaskThread({
   const shareable = (o: Output) => ["doc", "email", "sheet"].includes(o.versions[0]?.content.kind ?? "") && /^[0-9a-fA-F-]{36}$/.test(o.id);
 
   return (
-    <motion.section variants={rise} className="flex flex-col gap-4">
+    <motion.section variants={rise} className="flex min-w-0 flex-col gap-4">
       <h3 className="text-[13px] font-semibold text-muted">Conversation</h3>
       <AnimatePresence initial={false}>
         {items.map((it) =>
@@ -69,7 +69,7 @@ export function TaskThread({
             <motion.div key={`w-${it.version.id}`} variants={rise} initial="hidden" animate="show" className="flex flex-col gap-2.5">
               <Handed version={it.version} title={it.output.title} number={it.number} current={it.current} />
               {it.current && (
-                <div className="flex flex-col gap-2.5 pl-[30px] max-sm:pl-0">
+                <div className="flex min-w-0 flex-col gap-2.5 pl-[30px] max-sm:pl-0">
                   <OutputCard taskId={taskId} output={it.output} agent={agent} />
                   {shareable(it.output) && <ShareWork taskId={taskId} outputId={it.output.id} title={it.output.title} content={it.output.versions[0]!.content} />}
                 </div>
@@ -97,11 +97,11 @@ function CommentRow({ c, lit }: { c: Comment; lit: boolean }) {
       className={cn("-mx-2 flex scroll-mt-24 gap-2.5 rounded-[10px] px-2 py-1 transition-colors duration-700", lit && "bg-accent-soft")}
     >
       <Who agent={c.agent} name={c.who} authorId={c.authorId} avatarVersion={c.avatarVersion} />
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span>
           <span className="font-semibold">{c.who}</span> <span className="text-[12px] text-faint">{c.time}</span>
         </span>
-        <span className="whitespace-pre-wrap text-body">
+        <span className="whitespace-pre-wrap text-body [overflow-wrap:anywhere]">
           <Mentions text={c.text} />
         </span>
       </span>

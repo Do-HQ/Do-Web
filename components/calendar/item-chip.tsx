@@ -95,7 +95,7 @@ export function ItemChip({ item, onOpen, dense, onDrop, className }: { item: Cal
   const key = landKey(item);
   const lifted = useDrag((s) => s.phase === "drag" && s.item?.id === item.id);
   const landing = useDrag((s) => s.phase === "drop" && s.landed === key);
-  const canDrag = !!onDrop && item.kind !== "run";
+  const canDrag = !!onDrop && item.kind !== "run" && !(item.kind === "event" && item.event.external);
   const wrap = useContext(ChipWrapContext);
   const chip = (
     <button

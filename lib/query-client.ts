@@ -20,6 +20,7 @@ export const qk = {
   blockRuns: (blockId: string) => ["block-runs", blockId] as const,
   files: (blockId: string) => ["files", blockId] as const,
   calendar: ["calendar"] as const,
+  myCalendar: ["calendar", "mine"] as const,
   usage: ["usage"] as const,
   integrations: ["integrations"] as const,
   taskCode: (id: string) => ["task-code", id] as const,

@@ -4,6 +4,7 @@ import { useProjectTask, useTaskActions } from "@/hooks/api/use-tasks";
 import { useAddComment, useTaskDetail } from "@/hooks/api/use-task-detail";
 import { useProjectData } from "@/hooks/api/use-projects";
 import { useState } from "react";
+import TextareaAutosize from "react-textarea-autosize";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { ArrowsIn, ArrowsOut, Check, LinkSimple, Trash } from "@/components/ui/icons";
@@ -100,7 +101,7 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
   const field = "inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 transition-colors hover:bg-hover";
 
   return (
-    <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="flex flex-col gap-8 px-5 pb-10 pt-3 sm:px-8">
+    <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="flex min-w-0 flex-col gap-8 overflow-x-clip px-5 pb-10 pt-3 sm:px-8">
       <div className="flex h-10 items-center gap-1">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-muted">
           <DialogClose className="truncate rounded-sm transition-colors hover:text-ink">{projectName}</DialogClose>
@@ -142,15 +143,26 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
         <label htmlFor={`title-${task.id}`} className="sr-only">
           Title
         </label>
-        <input
+        {/* Wraps onto as many lines as it needs, so a long title is read in full. Still one line of text: Enter saves. */}
+        <TextareaAutosize
           id={`title-${task.id}`}
           defaultValue={task.title}
+          minRows={1}
+          onChange={(e) => {
+            // A pasted title with line breaks stays on one line.
+            if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " ");
+          }}
           onBlur={(e) => {
             const t = e.target.value.trim();
             if (t && t !== task.title) actions.rename(task.id, t);
           }}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="-mx-1 w-full rounded-md bg-transparent px-1 text-[24px] font-semibold leading-tight tracking-[-0.02em] outline-none focus:bg-hover-soft"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          className="-mx-1 w-full resize-none overflow-hidden break-words rounded-md bg-transparent px-1 text-[24px] font-semibold leading-tight tracking-[-0.02em] outline-none [overflow-wrap:anywhere] focus:bg-hover-soft"
         />
         <div className="-ml-2 flex flex-wrap items-center gap-0.5 text-ink-2">
           <StatusMenu task={task}>

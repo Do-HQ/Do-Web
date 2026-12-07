@@ -34,15 +34,49 @@ export function findMentions(text: string): { agents: string[]; people: string[]
   return out;
 }
 
-/** Message text with mentions drawn as soft accent pills. */
+const URL_RE = /https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?]/g;
+
+/** A link's short label: the site and the start of its path ("google.com/calendar/…"). */
+function shortLink(href: string): string {
+  try {
+    const u = new URL(href);
+    const host = u.hostname.replace(/^www\./, "");
+    const path = u.pathname.replace(/\/$/, "");
+    if (!path) return host;
+    const first = path.split("/").filter(Boolean)[0] ?? "";
+    return path.length > first.length + 1 || u.search ? `${host}/${first}/…` : `${host}${path}`;
+  } catch {
+    return href.slice(0, 40) + "…";
+  }
+}
+
+/** Plain text with its web addresses as short links, so a long URL can't push the page wide. */
+export function linkify(text: string, keyBase = 0): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const at = m.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push(
+      <a key={`l${keyBase + at}`} href={m[0]} target="_blank" rel="noreferrer" title={m[0]} className="break-all text-accent-ink underline-offset-2 hover:underline">
+        {shortLink(m[0])}
+      </a>,
+    );
+    last = at + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+/** Message text with mentions drawn as soft accent pills, and links made short and clickable. */
 export function renderMentions(text: string): ReactNode {
   const { re } = matcher();
-  if (!re) return text;
+  if (!re) return linkify(text);
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(re)) {
     const at = m.index ?? 0;
-    if (at > last) parts.push(text.slice(last, at));
+    if (at > last) parts.push(...linkify(text.slice(last, at), last));
     parts.push(
       <span key={at} className="rounded-[5px] bg-accent-soft px-1 py-px font-medium text-accent-ink">
         @{m[1]}
@@ -50,8 +84,8 @@ export function renderMentions(text: string): ReactNode {
     );
     last = at + m[0].length;
   }
-  if (last === 0) return text;
-  if (last < text.length) parts.push(text.slice(last));
+  if (last === 0) return linkify(text);
+  if (last < text.length) parts.push(...linkify(text.slice(last), last));
   return parts;
 }
 

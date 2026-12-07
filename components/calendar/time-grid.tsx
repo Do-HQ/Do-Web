@@ -516,7 +516,7 @@ function TimedBlock({
   const roomy = height >= 38;
   const loc = item.kind === "event" ? item.event.location : undefined;
   const link = loc && /^https?:\/\//.test(loc);
-  const canDrag = !!onDrop && item.kind === "event";
+  const canDrag = !!onDrop && item.kind === "event" && !item.event.external;
 
   return (
     <motion.button

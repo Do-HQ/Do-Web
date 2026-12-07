@@ -43,7 +43,7 @@ export function EventDetails({ item, onEdit, onClose, inSheet }: { item: EventIt
         </div>
         {!inSheet && (
           <span className="-mr-1 -mt-0.5 flex shrink-0">
-            {item.kind === "event" && (
+            {item.kind === "event" && !item.event.external && (
               <>
                 <button type="button" aria-label="Edit event" onClick={() => onEdit(item)} className={iconBtn}>
                   <PencilSimple size={14} />
@@ -93,15 +93,28 @@ export function EventDetails({ item, onEdit, onClose, inSheet }: { item: EventIt
           </Line>
         )}
 
-        <Line icon={<span className="size-2.5 rounded-[3px]" style={{ background: item.color }} />}>
-          {project ? (
-            <Link href={`/p/${project.id}`} className="truncate text-ink-2 underline-offset-2 hover:text-ink hover:underline">
-              {project.name}
-            </Link>
-          ) : (
-            <span className="text-faint">No project</span>
-          )}
-        </Line>
+        {item.kind === "event" && item.event.external ? (
+          <Line icon={<span className="size-2.5 rounded-[3px]" style={{ background: item.color }} />}>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <span className="text-ink-2">Your {item.event.external.source === "outlook" ? "Outlook" : "Google"} calendar · only you see it</span>
+              {item.event.external.link && (
+                <a href={item.event.external.link} target="_blank" rel="noreferrer" className="text-accent-ink underline-offset-2 hover:underline">
+                  Open in {item.event.external.source === "outlook" ? "Outlook" : "Google Calendar"}
+                </a>
+              )}
+            </span>
+          </Line>
+        ) : (
+          <Line icon={<span className="size-2.5 rounded-[3px]" style={{ background: item.color }} />}>
+            {project ? (
+              <Link href={`/p/${project.id}`} className="truncate text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+                {project.name}
+              </Link>
+            ) : (
+              <span className="text-faint">No project</span>
+            )}
+          </Line>
+        )}
 
         {item.kind === "event" && item.event.guests.length > 0 && (
           <Line icon={<UsersThree size={14} />} top>

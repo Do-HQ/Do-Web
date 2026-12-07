@@ -9,7 +9,7 @@ import { CaretLeft, CaretRight, Check, MagnifyingGlass, X } from "@/components/u
 import { AgentMark } from "@/components/ui/identity";
 import { Switch } from "@/components/ui/switch";
 import { useProjectColors } from "@/lib/project-colors";
-import { dayKey, type CalItem } from "@/lib/calendar-data";
+import { dayKey, useMyCalendar, type CalItem } from "@/lib/calendar-data";
 import { springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { NO_PROJECT, rangeOf, useCalendarUi, WEEK, type CalView } from "./calendar-store";
@@ -19,6 +19,7 @@ const label = "px-2 pb-1 text-[11px] font-medium text-faint";
 /** Mini month, search, project filters and display toggles. Same content in the desktop panel and the phone sheet. */
 export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Date; view: CalView; items: CalItem[]; visible: CalItem[]; onPick: (d: Date) => void }) {
   const ui = useCalendarUi();
+  const myCal = useMyCalendar();
   const colors = useProjectColors((s) => s.colors);
   const loaded = useProjects().projects;
   const range = rangeOf(view, cursor, ui.weekends);
@@ -97,7 +98,10 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
         <Toggle label="Tasks" hint="Due dates" checked={ui.showTasks} onChange={(v) => ui.set({ showTasks: v })} />
         <Toggle label="Meetings" checked={ui.showMeetings} onChange={(v) => ui.set({ showMeetings: v })} />
         <Toggle label="Agent runs" icon={<AgentMark size={13} />} checked={ui.showRuns} onChange={(v) => ui.set({ showRuns: v })} />
-        <Toggle label="Only mine" hint="Ada or you" checked={ui.onlyMine} onChange={(v) => ui.set({ onlyMine: v })} />
+        {myCal.data?.sources.length ? (
+          <Toggle label="My calendar" hint={myCal.data.sources.map((s) => (s === "microsoft" ? "Outlook" : "Google")).join(" and ") + " · only you see it"} checked={ui.showMyCalendar} onChange={(v) => ui.set({ showMyCalendar: v })} />
+        ) : null}
+        <Toggle label="Only mine" hint="Yours and ones you're in" checked={ui.onlyMine} onChange={(v) => ui.set({ onlyMine: v })} />
       </section>
 
       <section>
@@ -106,13 +110,18 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
         <Toggle label="Week numbers" checked={ui.weekNumbers} onChange={(v) => ui.set({ weekNumbers: v })} />
       </section>
 
-      <p className="px-2 text-[11px] leading-relaxed text-faint">
-        Meetings sync from Google Calendar once it&apos;s connected in{" "}
-        <Link href="/settings" className="text-muted underline-offset-2 hover:text-ink hover:underline">
-          Settings
-        </Link>
-        .
-      </p>
+      {myCal.data?.problems.map((p) => (
+        <p key={p} className="px-2 text-[11px] leading-relaxed text-warn-ink">{p}</p>
+      ))}
+      {!myCal.data?.sources.length && (
+        <p className="px-2 text-[11px] leading-relaxed text-faint">
+          Connect Google Calendar or Microsoft 365 in{" "}
+          <Link href="/settings/connections" className="text-muted underline-offset-2 hover:text-ink hover:underline">
+            Settings
+          </Link>{" "}
+          to see your own events here. Only you see them.
+        </p>
+      )}
     </div>
   );
 }

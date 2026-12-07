@@ -3,11 +3,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { addDays, addWeeks, format, parseISO, startOfDay, startOfWeek } from "date-fns";
+import { addDays, addWeeks, format, isSameDay, parseISO, startOfDay, startOfWeek } from "date-fns";
 import { useProjectColors } from "@/lib/project-colors";
 import { getQueryClient, qk } from "@/lib/query-client";
 import { toTask, type ApiTask } from "@/lib/api/types";
-import { calendarService, type UiProject } from "@/services";
+import { calendarService, type MyCalEvent, type UiProject } from "@/services";
 import { useMe } from "@/hooks/api/use-workspace";
 import type { Task } from "@/lib/types";
 
@@ -27,6 +27,8 @@ export type CalEvent = {
   location?: string;
   guests: string[];
   repeat?: "weekly";
+  /** An event from your own Google or Outlook calendar: shown to you only, read-only here. */
+  external?: { source: "google" | "outlook"; link?: string; meet?: string; allDay?: boolean };
 };
 
 /** One scheduled run of an Agent block, worked out on the server from its schedule. */
@@ -97,7 +99,9 @@ export const toHHMM = (min: number) => {
 export const timeLabel = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 export const dayKey = (d: Date) => format(d, "yyyy-MM-dd");
 export const fromDayKey = (k: string) => parseISO(k);
-export const isTimed = (i: CalItem): i is TimedItem => i.kind !== "task";
+export const isTimed = (i: CalItem): i is TimedItem => i.kind !== "task" && !(i.kind === "event" && i.event.external?.allDay);
+/** An event from your own Google or Outlook calendar. */
+export const isExternal = (i: CalItem) => i.kind === "event" && !!i.event.external;
 
 /** Yours: your tasks, and events you made or are a guest of ("Only mine" in the side panel). */
 export function isMine(i: CalItem) {
@@ -198,13 +202,66 @@ function build(d: CalendarData, colors: Record<string, string>, me: { id: string
 const order = (i: CalItem) => (i.kind === "task" ? -1 : i.startMin);
 const EMPTY: CalItem[] = [];
 
-/** Every dated task, event and scheduled agent run in the workspace, kept live. */
+/** Your own calendar's events: a calm blue-gray, so they read as yours and not the team's. */
+const MINE = "#7C8BA1";
+
+/** Your Google or Outlook events as calendar items: one per day they cover. */
+function externalItems(events: MyCalEvent[]): CalItem[] {
+  const items: CalItem[] = [];
+  for (const x of events) {
+    const external = { source: x.source, link: x.link, meet: x.meet, allDay: x.allDay };
+    const base: CalEvent = { id: `ext:${x.source}:${x.id}`, title: x.title || "Busy", date: "", start: "00:00", end: "23:59", location: x.location || x.meet, guests: [], external };
+    if (x.allDay && x.date) {
+      const last = addDays(parseISO(x.endDate || x.date), -1);
+      for (let d = parseISO(x.date), i = 0; d <= last && i < 31; d = addDays(d, 1), i++) {
+        const e = { ...base, date: dayKey(d) };
+        items.push({ ...eventItem(e, d, `${base.id}@${dayKey(d)}`, MINE, true), time: "All day", end: "" });
+      }
+      continue;
+    }
+    const start = new Date(x.start);
+    const end = new Date(x.end);
+    const day = startOfDay(start);
+    const startMin = start.getHours() * 60 + start.getMinutes();
+    // An event past midnight is drawn to the end of its first day.
+    const endMin = isSameDay(start, end) ? end.getHours() * 60 + end.getMinutes() : 24 * 60 - 1;
+    const e: CalEvent = { ...base, date: dayKey(day), start: toHHMM(startMin), end: toHHMM(endMin) };
+    items.push(eventItem(e, day, base.id, MINE, true));
+  }
+  return items;
+}
+
+// Your own calendar is read for a shorter window than the team's (it comes live from Google or Outlook).
+function myWindow() {
+  const wk = startOfWeek(new Date(), { weekStartsOn: 1 });
+  return { from: dayKey(addWeeks(wk, -4)), to: dayKey(addWeeks(wk, 12)) };
+}
+
+/** Your connected calendars, and whether any are connected. */
+export function useMyCalendar() {
+  const range = useMemo(() => myWindow(), []);
+  return useQuery({
+    queryKey: qk.myCalendar,
+    queryFn: () => calendarService.mine(range.from, range.to),
+    staleTime: 60_000,
+    refetchInterval: 2 * 60_000,
+    retry: false,
+  });
+}
+
+/** Every dated task, event and scheduled agent run in the workspace, kept live, plus your own calendar's events. */
 export function useCalendarItems(): CalItem[] {
   const range = useMemo(() => windowRange(), []);
   const { data } = useQuery({ queryKey: qk.calendar, queryFn: () => calendarService.get(range.from, range.to) });
+  const mine = useMyCalendar().data;
   const colors = useProjectColors((s) => s.colors);
   const me = useMe().data?.user;
-  return useMemo(() => (data ? build(data, colors, me && { id: me.id, name: me.name }, range.to) : EMPTY), [data, colors, me, range.to]);
+  return useMemo(() => {
+    if (!data) return EMPTY;
+    const items = build(data, colors, me && { id: me.id, name: me.name }, range.to);
+    if (!mine?.events.length) return items;
+    return [...items, ...externalItems(mine.events)].sort((a, b) => a.date.getTime() - b.date.getTime() || order(a) - order(b));
+  }, [data, mine, colors, me, range.to]);
 }
 
 /** The workspace's projects as last loaded (for names outside React hooks). */
