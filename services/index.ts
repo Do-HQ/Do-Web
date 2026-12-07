@@ -235,8 +235,9 @@ export const decisionService = {
         openCount: recent.filter((d) => d.status === "open").length,
       };
     }),
-  resolve: (id: string, answer: "approved" | "changes" | "declined", note?: string) =>
-    request<ApiDecision>(`decisions/${e(id)}/resolve`, { method: "POST", body: { answer, note } }),
+  /** args: a person's changes to a tool action (the email's text, say), used when approving. */
+  resolve: (id: string, answer: "approved" | "changes" | "declined", note?: string, args?: Record<string, unknown>) =>
+    request<ApiDecision>(`decisions/${e(id)}/resolve`, { method: "POST", body: { answer, note, args } }),
 };
 
 export type { Task };
@@ -266,7 +267,7 @@ export type Usage = {
 };
 
 /** This month's agent runs and what the workspace stores. */
-export type ToolProvider = "google" | "slack" | "gmail" | "github";
+export type ToolProvider = "google" | "slack" | "gmail" | "github" | "calendar";
 /** personal: someone's own account (their Gmail), visible only to them. */
 export type ApiIntegration = { provider: ToolProvider; personal: boolean; account: string; connectedBy: ApiOwner; connectedAt: string };
 /** One thing an agent can do in a tool, and how freely it may. */
@@ -302,8 +303,9 @@ export const integrationService = {
   channels: () => request<{ channels: SlackChannel[] }>("integrations/slack/channels").then((r) => r.channels),
   driveFiles: (q: string) => request<{ files: DriveFile[] }>(`integrations/google/files${q ? `?q=${e(q)}` : ""}`).then((r) => r.files),
   importDrive: (blockId: string, fileId: string) => request<ApiFile>(`blocks/${e(blockId)}/files/drive`, { method: "POST", body: { fileId } }),
-  toGmail: (taskId: string, mail: { to: string; cc: string; subject: string; html?: string; body?: string; outputId?: string }) =>
-    request<{ sent: number }>(`tasks/${e(taskId)}/share/gmail`, { method: "POST", body: mail }),
+  toGmail: (taskId: string, mail: { to: string; cc: string; subject: string; html?: string; body?: string; outputId?: string; draft?: boolean }) =>
+    request<{ sent?: number; url?: string }>(`tasks/${e(taskId)}/share/gmail`, { method: "POST", body: mail }),
+  toSheets: (taskId: string, outputId: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-sheets`, { method: "POST", body: { outputId } }),
   toDocs: (taskId: string, outputId?: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-docs`, { method: "POST", body: { outputId } }),
   toSlack: (taskId: string, channel: string, note: string, outputId?: string) =>
     request<{ url: string }>(`tasks/${e(taskId)}/share/slack`, { method: "POST", body: { channel, note, outputId } }),

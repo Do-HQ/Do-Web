@@ -8,7 +8,7 @@ import { activeWorkspace, sessionToken } from "@/lib/server/session";
  * can finish a connection they didn't start) and trades the code for tokens,
  * which never come back to the web app.
  */
-const PROVIDERS = new Set(["google", "slack", "gmail", "github"]);
+const PROVIDERS = new Set(["google", "slack", "gmail", "github", "calendar"]);
 
 /** Where to go back to: onboarding sets this before leaving, so it can carry on. Only our own pages. */
 const BACK_COOKIE = "sq_connect_back";

@@ -56,7 +56,7 @@ export function TaskThread({
 }) {
   const items = threadItems(comments, outputs);
   // Work that can go to a tool (Gmail, Docs, Slack): written work already saved on the server.
-  const shareable = (o: Output) => ["doc", "email"].includes(o.versions[0]?.content.kind ?? "") && /^[0-9a-fA-F-]{36}$/.test(o.id);
+  const shareable = (o: Output) => ["doc", "email", "sheet"].includes(o.versions[0]?.content.kind ?? "") && /^[0-9a-fA-F-]{36}$/.test(o.id);
 
   return (
     <motion.section variants={rise} className="flex flex-col gap-4">

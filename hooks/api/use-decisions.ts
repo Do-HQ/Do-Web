@@ -27,8 +27,8 @@ export function useOpenDecisionCount(): number {
 export function useResolveDecision() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ decision, answer, note }: { decision: Decision; answer: "approved" | "changes" | "declined"; note?: string; label: string }) =>
-      decisionService.resolve(decision.id, answer, note),
+    mutationFn: ({ decision, answer, note, args }: { decision: Decision; answer: "approved" | "changes" | "declined"; note?: string; label: string; args?: Record<string, unknown> }) =>
+      decisionService.resolve(decision.id, answer, note, answer === "approved" ? args : undefined),
     onMutate: async ({ decision, label }) => {
       await qc.cancelQueries({ queryKey: qk.decisions });
       const prev = qc.getQueryData<Feed>(qk.decisions);

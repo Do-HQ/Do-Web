@@ -109,7 +109,8 @@ export function AgentTools({
                       level !== a.level && set.mutate({ action: a.id, level })
                     }
                     options={LEVELS.filter(
-                      (l) => !(a.locked && l.value === "auto"),
+                      // Locked by a rule, or a personal tool (done from the approver's account): never automatic.
+                      (l) => !((a.locked || a.personal) && l.value === "auto"),
                     )}
                     className={cn(
                       "min-w-[82px]",

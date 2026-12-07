@@ -12,6 +12,7 @@ import { Sheet, CloseButton } from "@/components/ui/dialog";
 import { useHotkeys } from "react-hotkeys-hook";
 import type { Decision } from "@/lib/workspace-store";
 import { useDecisions, useResolveDecision } from "@/hooks/api/use-decisions";
+import { ActionPreview } from "@/components/needs/action-preview";
 
 const NO_DECISIONS: Decision[] = [];
 const NO_RESOLVED: Record<string, string> = {};
@@ -67,12 +68,14 @@ export function NeedsView() {
     result: string,
     approved = false,
     note?: string,
+    args?: Record<string, unknown>,
   ) => {
     resolveMut.mutate({
       decision: d,
       answer: approved ? "approved" : note ? "changes" : "declined",
       note,
       label: result,
+      args,
     });
     // Move on to the next open decision after the confirmation has a moment to land.
     const i = visible.findIndex((x) => x.id === d.id);
@@ -98,7 +101,8 @@ export function NeedsView() {
   useHotkeys(
     "a",
     () => {
-      if (!current || resolved[current.id]) return;
+      // A tool action is approved by clicking, after looking at (and maybe changing) what goes out.
+      if (!current || resolved[current.id] || current.action) return;
       if (current.yes) decide(current, current.yes.result, true);
       else if (current.options?.[0]) decide(current, current.options[0].result);
     },
@@ -300,9 +304,12 @@ function DecisionDetail({
     result: string,
     approved?: boolean,
     note?: string,
+    args?: Record<string, unknown>,
   ) => void;
 }) {
   const [reply, setReply] = useState("");
+  // A person's changes to a tool action (the email's text), sent with Approve.
+  const [edits, setEdits] = useState<Record<string, unknown>>({});
   const accent = useProjectAccent(d.projectId);
   return (
     <motion.div
@@ -324,6 +331,8 @@ function DecisionDetail({
         <h2 className={type.detail}>{d.title}</h2>
         <p className="text-[15px] leading-relaxed text-ink-2">{d.why}</p>
       </div>
+
+      {d.action && <ActionPreview key={d.id} action={d.action} onEdit={setEdits} readOnly={!!result} />}
 
       {d.preview && (
         <div className="flex flex-col gap-2">
@@ -412,7 +421,7 @@ function DecisionDetail({
                   <Button
                     variant="accent"
                     size="lg"
-                    onClick={() => onDecide(d, d.yes!.result, true)}
+                    onClick={() => onDecide(d, d.yes!.result, true, undefined, d.action ? edits : undefined)}
                   >
                     {d.yes.label}
                   </Button>

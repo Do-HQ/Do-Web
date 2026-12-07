@@ -4,7 +4,7 @@
  */
 import { addYears, differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import type { Project, Task, Owner } from "@/lib/types";
-import type { Decision } from "@/lib/workspace-store";
+import type { Decision, DecisionAction } from "@/lib/workspace-store";
 import { normalizeContent, type Output, type OutputContent } from "@/lib/outputs";
 import type { Step } from "@/lib/agent-steps";
 import type { Comment } from "@/lib/project-store";
@@ -338,8 +338,30 @@ const RESULT: Record<ApiDecision["status"], string> = {
   declined: "Declined. The agent stopped.",
 };
 
+const ACTION_VERB: Record<string, { yes: string; rule: string; done: string }> = {
+  "gmail.send": { yes: "Send email", rule: "It goes out from your Gmail when you approve. Change anything first.", done: "Sent." },
+  "slack.post": { yes: "Post to Slack", rule: "Posted in the channel when you approve. Change the message first if you like.", done: "Posted." },
+  "google.save_doc": { yes: "Save the Doc", rule: "Saved as a new Google Doc in the team's Drive when you approve.", done: "Saved." },
+  "google.save_sheet": { yes: "Save the Sheet", rule: "Saved as a new Google Sheet in the team's Drive when you approve.", done: "Saved." },
+  "calendar.create_event": { yes: "Add to my calendar", rule: "Added to your Google Calendar, with invites from you, when you approve.", done: "Added." },
+};
+
+function actionView(a: DecisionAction, agent: string) {
+  const v = ACTION_VERB[a.kind];
+  return {
+    action: a,
+    rule: v?.rule ?? `${agent} asks before anything goes out.`,
+    replyHint: "Or say what to change,",
+    yes: { label: v?.yes ?? "Approve", result: v?.done ?? RESULT.approved },
+    no: { label: "Decline", result: RESULT.declined },
+  };
+}
+
 export function toDecision(d: ApiDecision): Decision {
   const agent = d.from ?? "Agent";
+  const p = d.payload ?? {};
+  const action: DecisionAction | undefined =
+    typeof p.action === "string" ? { kind: p.action, args: (p.args as Record<string, unknown>) ?? {}, done: p.done as string | undefined, link: p.link as string | undefined } : undefined;
   const question = d.kind === "question" || d.kind === "choice";
   return {
     id: d.id,
@@ -366,6 +388,7 @@ export function toDecision(d: ApiDecision): Decision {
           yes: { label: "Approve", result: RESULT.approved },
           no: { label: "Decline", result: RESULT.declined },
         }),
+    ...(action ? actionView(action, agent) : {}),
   };
 }
 

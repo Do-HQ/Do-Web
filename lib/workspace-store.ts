@@ -7,6 +7,9 @@ import { getProjectStore } from "@/lib/project-store";
 
 /* ---------- Decisions ("Needs you") ---------- */
 
+/** A tool action an agent asked for: Squircle does it when it's approved. */
+export type DecisionAction = { kind: string; args: Record<string, unknown>; done?: string; link?: string };
+
 export type Decision = {
   id: string;
   kind: DecisionKind;
@@ -29,6 +32,7 @@ export type Decision = {
   spend?: { what: string; terms: string };
   yes?: { label: string; result: string };
   no?: { label: string; result: string };
+  action?: DecisionAction;
 };
 
 export const PROJECT_COLORS: Record<string, string> = {

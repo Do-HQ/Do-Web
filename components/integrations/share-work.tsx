@@ -13,6 +13,7 @@ import { integrationService } from "@/services";
 import type { OutputContent } from "@/lib/outputs";
 import { qk } from "@/lib/query-client";
 import { cn } from "@/lib/utils";
+import { textToHtml } from "@/lib/markdown-lite";
 
 /**
  * What you can do with a task's work in your connected tools: send an email
@@ -26,6 +27,7 @@ export function ShareWork({ taskId, outputId, title, content }: { taskId: string
   const [slackOpen, setSlackOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
   const isEmail = content?.kind === "email";
+  const isSheet = content?.kind === "sheet";
   const canMail = isEmail || (gmail && content?.kind === "doc");
 
   const docs = useMutation({
@@ -34,7 +36,24 @@ export function ShareWork({ taskId, outputId, title, content }: { taskId: string
     onError: (err) => toast.error(err.message),
   });
 
+  const sheets = useMutation({
+    mutationFn: () => integrationService.toSheets(taskId, outputId!),
+    onSuccess: ({ url }) => toast.success("Saved to Google Sheets", { action: { label: "Open", onClick: () => window.open(url, "_blank", "noopener,noreferrer") } }),
+    onError: (err) => toast.error(err.message),
+  });
+
   if (!google && !slack && !canMail) return null;
+  if (isSheet) {
+    if (!google || !outputId) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button variant="soft" size="sm" className="gap-2" onClick={() => sheets.mutate()} disabled={sheets.isPending}>
+          <BrandLogo brand="googleSheets" size={14} />
+          {sheets.isPending ? "Saving…" : "Save to Google Sheets"}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {canMail &&
@@ -122,24 +141,6 @@ function fromDoc(html: string, title: string): Draft {
   return { to, subject, html: doc.body.innerHTML.trim() };
 }
 
-/** Plain text (as an agent wrote an email) to simple HTML: paragraphs, line breaks, **bold**, [links](url). */
-function textToHtml(text: string): string {
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const inline = (s: string) =>
-    esc(s)
-      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
-  return text
-    .replace(/\r\n/g, "\n")
-    .split(/\n{2,}/)
-    .map((para) => {
-      const lines = para.split("\n");
-      if (lines.every((l) => /^\s*[-*•]\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-*•]\s+/, ""))}</li>`).join("")}</ul>`;
-      return `<p>${lines.map(inline).join("<br>")}</p>`;
-    })
-    .join("");
-}
-
 const field = "rounded-[9px] bg-hover-soft px-3 text-[16px] text-ink outline-none placeholder:text-ghost focus:bg-hover sm:text-[13px]";
 
 /** Check the email, change anything, send it from your own Gmail. Nothing goes out until you press Send. */
@@ -156,8 +157,16 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
   const send = useMutation({
     mutationFn: () => integrationService.toGmail(taskId, { to: form.to, cc: form.cc, subject: form.subject, html: form.html, outputId }),
     onSuccess: ({ sent }) => {
-      toast.success(sent === 1 ? "Email sent" : `Email sent to ${sent} people`);
+      toast.success(!sent || sent === 1 ? "Email sent" : `Email sent to ${sent} people`);
       qc.invalidateQueries({ queryKey: qk.task(taskId) });
+      onOpenChange(false);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const saveDraft = useMutation({
+    mutationFn: () => integrationService.toGmail(taskId, { to: form.to, cc: form.cc, subject: form.subject, html: form.html, outputId, draft: true }),
+    onSuccess: ({ url }) => {
+      toast.success("Saved to your Gmail drafts", url ? { action: { label: "Open Gmail", onClick: () => window.open(url, "_blank", "noopener,noreferrer") } } : undefined);
       onOpenChange(false);
     },
     onError: (err) => toast.error(err.message),
@@ -194,7 +203,10 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" variant="accent" className="gap-2" disabled={!ready || send.isPending}>
+          <Button type="button" variant="soft" disabled={!form.html.trim() || saveDraft.isPending || send.isPending} onClick={() => saveDraft.mutate()}>
+            {saveDraft.isPending ? "Saving…" : "Save as draft"}
+          </Button>
+          <Button type="submit" variant="accent" className="gap-2" disabled={!ready || send.isPending || saveDraft.isPending}>
             <BrandLogo brand="gmail" size={14} />
             {send.isPending ? "Sending…" : "Send"}
           </Button>
