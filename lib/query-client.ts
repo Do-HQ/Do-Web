@@ -27,6 +27,7 @@ export const qk = {
   githubRepos: ["integrations", "github", "repos"] as const,
   slackChannels: ["integrations", "slack", "channels"] as const,
   driveFiles: (q: string) => ["integrations", "google", "files", q] as const,
+  notionPages: (q: string) => ["integrations", "notion", "pages", q] as const,
   billing: ["billing"] as const,
 };
 

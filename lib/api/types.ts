@@ -339,11 +339,12 @@ const RESULT: Record<ApiDecision["status"], string> = {
 };
 
 const ACTION_VERB: Record<string, { yes: string; rule: string; done: string }> = {
-  "gmail.send": { yes: "Send email", rule: "It goes out from your Gmail when you approve. Change anything first.", done: "Sent." },
+  "gmail.send": { yes: "Send email", rule: "It goes out from your Gmail (or Outlook) when you approve. Change anything first.", done: "Sent." },
+  "notion.save_page": { yes: "Save to Notion", rule: "Saved as a new page in the team's Notion when you approve.", done: "Saved." },
   "slack.post": { yes: "Post to Slack", rule: "Posted in the channel when you approve. Change the message first if you like.", done: "Posted." },
   "google.save_doc": { yes: "Save the Doc", rule: "Saved as a new Google Doc in the team's Drive when you approve.", done: "Saved." },
   "google.save_sheet": { yes: "Save the Sheet", rule: "Saved as a new Google Sheet in the team's Drive when you approve.", done: "Saved." },
-  "calendar.create_event": { yes: "Add to my calendar", rule: "Added to your Google Calendar, with invites from you, when you approve.", done: "Added." },
+  "calendar.create_event": { yes: "Add to my calendar", rule: "Added to your Google or Outlook calendar, with invites from you, when you approve.", done: "Added." },
 };
 
 function actionView(a: DecisionAction, agent: string) {

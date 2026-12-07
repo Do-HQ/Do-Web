@@ -67,6 +67,22 @@ export const TOOLS: Record<ToolProvider, Tool> = {
     can: ["Post to the channels you pick", "Join a public channel the first time it posts there"],
     cant: ["Read messages or DMs", "Post in private channels it wasn't invited to"],
   },
+  microsoft: {
+    name: "Microsoft 365",
+    what: "For Outlook users: agents' emails and events go out from your Outlook once you approve, and work saves to Word and Excel in your OneDrive.",
+    mark: { brand: "microsoft" },
+    provider: "Microsoft",
+    can: ["Send an email you approved, from your Outlook", "Add an event you approved to your Outlook calendar, with invites", "Save work as a Word or Excel file in a Squircle folder in your OneDrive"],
+    cant: ["Read your mail or what your events are about", "Send anything you haven't approved", "Change or delete files already in OneDrive"],
+  },
+  notion: {
+    name: "Notion",
+    what: "Bring Notion pages into projects, and save agents' work as new pages.",
+    mark: { brand: "notion" },
+    provider: "Notion",
+    can: ["Read the pages you share with it when connecting", "Copy a page into a project as a file", "Create a new page under a page you shared"],
+    cant: ["See pages you didn't share with it", "Change or delete existing pages"],
+  },
   github: {
     name: "GitHub",
     what: "Code tasks get their own branch. Watch the changes live, then review and merge the pull request.",

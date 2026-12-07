@@ -267,7 +267,10 @@ export type Usage = {
 };
 
 /** This month's agent runs and what the workspace stores. */
-export type ToolProvider = "google" | "slack" | "gmail" | "github" | "calendar";
+export type ToolProvider = "google" | "slack" | "gmail" | "github" | "calendar" | "microsoft" | "notion";
+
+/** A Notion page shared with Squircle. */
+export type NotionPage = { id: string; title: string; url: string; icon?: string; edited: string };
 /** personal: someone's own account (their Gmail), visible only to them. */
 export type ApiIntegration = { provider: ToolProvider; personal: boolean; account: string; connectedBy: ApiOwner; connectedAt: string };
 /** One thing an agent can do in a tool, and how freely it may. */
@@ -303,8 +306,12 @@ export const integrationService = {
   channels: () => request<{ channels: SlackChannel[] }>("integrations/slack/channels").then((r) => r.channels),
   driveFiles: (q: string) => request<{ files: DriveFile[] }>(`integrations/google/files${q ? `?q=${e(q)}` : ""}`).then((r) => r.files),
   importDrive: (blockId: string, fileId: string) => request<ApiFile>(`blocks/${e(blockId)}/files/drive`, { method: "POST", body: { fileId } }),
-  toGmail: (taskId: string, mail: { to: string; cc: string; subject: string; html?: string; body?: string; outputId?: string; draft?: boolean }) =>
+  toGmail: (taskId: string, mail: { to: string; cc: string; subject: string; html?: string; body?: string; outputId?: string; draft?: boolean; via?: "gmail" | "outlook" }) =>
     request<{ sent?: number; url?: string }>(`tasks/${e(taskId)}/share/gmail`, { method: "POST", body: mail }),
+  toMicrosoft: (taskId: string, outputId: string) => request<{ url: string; app: "Word" | "Excel" }>(`tasks/${e(taskId)}/share/microsoft`, { method: "POST", body: { outputId } }),
+  toNotion: (taskId: string, outputId: string, parent: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/notion`, { method: "POST", body: { outputId, parent } }),
+  notionPages: (q: string) => request<{ pages: NotionPage[] }>(`integrations/notion/pages${q ? `?q=${e(q)}` : ""}`).then((r) => r.pages),
+  importNotion: (blockId: string, pageId: string) => request<ApiFile>(`blocks/${e(blockId)}/files/notion`, { method: "POST", body: { pageId } }),
   toSheets: (taskId: string, outputId: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-sheets`, { method: "POST", body: { outputId } }),
   toDocs: (taskId: string, outputId?: string) => request<{ url: string }>(`tasks/${e(taskId)}/share/google-docs`, { method: "POST", body: { outputId } }),
   toSlack: (taskId: string, channel: string, note: string, outputId?: string) =>

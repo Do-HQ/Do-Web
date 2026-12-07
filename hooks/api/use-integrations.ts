@@ -48,6 +48,10 @@ export function useDriveFiles(q: string, enabled: boolean) {
   return useQuery({ queryKey: qk.driveFiles(q), queryFn: () => integrationService.driveFiles(q), enabled, staleTime: 60_000, retry: false, placeholderData: (prev) => prev });
 }
 
+export function useNotionPages(q: string, enabled: boolean) {
+  return useQuery({ queryKey: qk.notionPages(q), queryFn: () => integrationService.notionPages(q), enabled, staleTime: 60_000, retry: false, placeholderData: (prev) => prev });
+}
+
 /** Links the GitHub account picked when the app is installed on more than one. */
 export function useChooseGitHub() {
   const qc = useQueryClient();

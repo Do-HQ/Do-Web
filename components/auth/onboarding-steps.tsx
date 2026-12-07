@@ -14,7 +14,7 @@ import type { ToolProvider } from "@/services";
 import { springLayout } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const SHORT: Record<ToolProvider, string> = { gmail: "Gmail", google: "Drive", slack: "Slack", github: "GitHub", calendar: "Calendar" };
+const SHORT: Record<ToolProvider, string> = { gmail: "Gmail", google: "Drive", slack: "Slack", github: "GitHub", calendar: "Calendar", microsoft: "Microsoft 365", notion: "Notion" };
 
 /** Which tools each starter agent is allowed to use (mirrors the API's starter teams). */
 const USES: Record<string, ToolProvider[]> = {

@@ -20,8 +20,9 @@ import { Tip } from "@/components/ui/tooltip";
 import { useAddUploaded, useFiles, useRemoveFile } from "@/hooks/api/use-files";
 import { useConnected } from "@/hooks/api/use-integrations";
 import { DrivePicker } from "@/components/integrations/drive-picker";
+import { NotionPicker } from "@/components/integrations/notion-picker";
 import { BrandLogo } from "@/components/integrations/brand-logos";
-import { fileService, fileUrl, type ApiFile } from "@/services";
+import { fileService, fileUrl, integrationService, type ApiFile } from "@/services";
 import type { Block } from "@/lib/types";
 import { rise, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -99,7 +100,9 @@ export function FilesBlock({ block }: { block: Block }) {
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const drive = useConnected("google");
+  const notion = useConnected("notion");
   const [picking, setPicking] = useState(false);
+  const [notionOpen, setNotionOpen] = useState(false);
 
   const add = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -200,13 +203,41 @@ export function FilesBlock({ block }: { block: Block }) {
           }}
         />
       </div>
-      {drive && /^[0-9a-fA-F-]{36}$/.test(block.id) && (
-        <div className="mt-2 flex">
-          <Button variant="ghost" size="sm" className="gap-2" onClick={() => setPicking(true)}>
-            <BrandLogo brand="googleDrive" size={14} />
-            Add from Google Drive
-          </Button>
-          <DrivePicker open={picking} onOpenChange={setPicking} blockId={block.id} onAdded={added} />
+      {(drive || notion) && /^[0-9a-fA-F-]{36}$/.test(block.id) && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {drive && (
+            <>
+              <Button variant="ghost" size="sm" className="gap-2" onClick={() => setPicking(true)}>
+                <BrandLogo brand="googleDrive" size={14} />
+                Add from Google Drive
+              </Button>
+              <DrivePicker open={picking} onOpenChange={setPicking} blockId={block.id} onAdded={added} />
+            </>
+          )}
+          {notion && (
+            <>
+              <Button variant="ghost" size="sm" className="gap-2" onClick={() => setNotionOpen(true)}>
+                <BrandLogo brand="notion" size={14} />
+                Add from Notion
+              </Button>
+              <NotionPicker
+                open={notionOpen}
+                onOpenChange={setNotionOpen}
+                title="Add from Notion"
+                description="Squircle copies the page into this project as a document, so agents can use it."
+                onPick={async (p) => {
+                  try {
+                    const f = await integrationService.importNotion(block.id, p.id);
+                    added(f);
+                    toast.success(`Added ${f.name}`);
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                    throw err;
+                  }
+                }}
+              />
+            </>
+          )}
         </div>
       )}
 

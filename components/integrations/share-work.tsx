@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/integrations/brand-logos";
 import { EmailEditor } from "@/components/integrations/email-editor";
+import { NotionPicker } from "@/components/integrations/notion-picker";
 import { useConnected, useSlackChannels } from "@/hooks/api/use-integrations";
 import { integrationService } from "@/services";
 import type { OutputContent } from "@/lib/outputs";
@@ -17,74 +18,109 @@ import { textToHtml } from "@/lib/markdown-lite";
 
 /**
  * What you can do with a task's work in your connected tools: send an email
- * from your Gmail, save to Google Docs, post to Slack. An email always offers
- * Gmail; if yours isn't connected, the button says how.
+ * from your Gmail or Outlook, save to Google Docs or Sheets, to Word or Excel
+ * in OneDrive, or to Notion, and post to Slack. An email always offers a way
+ * to send it; if no mail account is connected, the button says how.
  */
 export function ShareWork({ taskId, outputId, title, content }: { taskId: string; outputId?: string; title?: string; content?: OutputContent }) {
   const google = useConnected("google");
   const slack = useConnected("slack");
   const gmail = useConnected("gmail");
+  const microsoft = useConnected("microsoft");
+  const notion = useConnected("notion");
   const [slackOpen, setSlackOpen] = useState(false);
-  const [mailOpen, setMailOpen] = useState(false);
+  const [mail, setMail] = useState<"gmail" | "outlook" | null>(null);
+  const [notionOpen, setNotionOpen] = useState(false);
   const isEmail = content?.kind === "email";
   const isSheet = content?.kind === "sheet";
-  const canMail = isEmail || (gmail && content?.kind === "doc");
+  const mailable = isEmail || content?.kind === "doc";
+  const anyMail = gmail || microsoft;
 
-  const docs = useMutation({
-    mutationFn: () => integrationService.toDocs(taskId, outputId),
-    onSuccess: ({ url }) => toast.success("Saved to Google Docs", { action: { label: "Open", onClick: () => window.open(url, "_blank", "noopener,noreferrer") } }),
+  const opened = (what: string) => ({ url }: { url: string }) =>
+    toast.success(`Saved to ${what}`, { action: { label: "Open", onClick: () => window.open(url, "_blank", "noopener,noreferrer") } });
+  const docs = useMutation({ mutationFn: () => integrationService.toDocs(taskId, outputId), onSuccess: opened("Google Docs"), onError: (err) => toast.error(err.message) });
+  const sheets = useMutation({ mutationFn: () => integrationService.toSheets(taskId, outputId!), onSuccess: opened("Google Sheets"), onError: (err) => toast.error(err.message) });
+  const office = useMutation({
+    mutationFn: () => integrationService.toMicrosoft(taskId, outputId!),
+    onSuccess: (r) => opened(`${r.app} in OneDrive`)(r),
     onError: (err) => toast.error(err.message),
   });
 
-  const sheets = useMutation({
-    mutationFn: () => integrationService.toSheets(taskId, outputId!),
-    onSuccess: ({ url }) => toast.success("Saved to Google Sheets", { action: { label: "Open", onClick: () => window.open(url, "_blank", "noopener,noreferrer") } }),
-    onError: (err) => toast.error(err.message),
-  });
-
-  if (!google && !slack && !canMail) return null;
-  if (isSheet) {
-    if (!google || !outputId) return null;
-    return (
-      <div className="flex flex-wrap items-center gap-1.5">
+  const saved = !!outputId;
+  const show = (isEmail || (anyMail && mailable)) || google || slack || (microsoft && saved) || (notion && saved && !isSheet);
+  if (!show) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {mailable && gmail && (
+        <Button variant={isEmail ? "accent" : "soft"} size="sm" className="gap-2" onClick={() => setMail("gmail")}>
+          <BrandLogo brand="gmail" size={14} />
+          Send with Gmail
+        </Button>
+      )}
+      {mailable && microsoft && (
+        <Button variant={isEmail && !gmail ? "accent" : "soft"} size="sm" className="gap-2" onClick={() => setMail("outlook")}>
+          <BrandLogo brand="microsoft" size={13} />
+          Send with Outlook
+        </Button>
+      )}
+      {isEmail && !anyMail && (
+        <Button variant="soft" size="sm" className="gap-2" asChild>
+          <Link href="/settings/connections">
+            <BrandLogo brand="gmail" size={14} />
+            Connect your email to send
+          </Link>
+        </Button>
+      )}
+      {google && isSheet && saved && (
         <Button variant="soft" size="sm" className="gap-2" onClick={() => sheets.mutate()} disabled={sheets.isPending}>
           <BrandLogo brand="googleSheets" size={14} />
           {sheets.isPending ? "Saving…" : "Save to Google Sheets"}
         </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {canMail &&
-        (gmail ? (
-          <Button variant={isEmail ? "accent" : "soft"} size="sm" className="gap-2" onClick={() => setMailOpen(true)}>
-            <BrandLogo brand="gmail" size={14} />
-            Send with Gmail
-          </Button>
-        ) : (
-          <Button variant="soft" size="sm" className="gap-2" asChild>
-            <Link href="/settings/connections">
-              <BrandLogo brand="gmail" size={14} />
-              Connect Gmail to send
-            </Link>
-          </Button>
-        ))}
-      {google && !isEmail && (
+      )}
+      {google && !isEmail && !isSheet && (
         <Button variant="soft" size="sm" className="gap-2" onClick={() => docs.mutate()} disabled={docs.isPending}>
           <BrandLogo brand="googleDocs" size={14} />
           {docs.isPending ? "Saving…" : "Save to Google Docs"}
         </Button>
       )}
-      {slack && (
+      {microsoft && saved && (
+        <Button variant="soft" size="sm" className="gap-2" onClick={() => office.mutate()} disabled={office.isPending}>
+          <BrandLogo brand="microsoft" size={13} />
+          {office.isPending ? "Saving…" : isSheet ? "Save to Excel" : "Save to Word"}
+        </Button>
+      )}
+      {notion && saved && !isSheet && (
+        <Button variant="soft" size="sm" className="gap-2" onClick={() => setNotionOpen(true)}>
+          <BrandLogo brand="notion" size={14} />
+          Save to Notion
+        </Button>
+      )}
+      {slack && !isSheet && (
         <Button variant="soft" size="sm" className="gap-2" onClick={() => setSlackOpen(true)}>
           <BrandLogo brand="slack" size={13} />
           Send to Slack
         </Button>
       )}
       {slack && <SlackDialog open={slackOpen} onOpenChange={setSlackOpen} taskId={taskId} outputId={outputId} />}
-      {gmail && canMail && content && (
-        <GmailDialog open={mailOpen} onOpenChange={setMailOpen} taskId={taskId} outputId={outputId} draft={draftOf(content, title)} />
+      {anyMail && mailable && content && (
+        <GmailDialog open={!!mail} onOpenChange={(o) => !o && setMail(null)} via={mail ?? "gmail"} taskId={taskId} outputId={outputId} draft={draftOf(content, title)} />
+      )}
+      {notion && saved && (
+        <NotionPicker
+          open={notionOpen}
+          onOpenChange={setNotionOpen}
+          title="Save to Notion"
+          description="Pick the page to put it under. It's saved as a new page; nothing else in Notion changes."
+          onPick={async (p) => {
+            try {
+              const r = await integrationService.toNotion(taskId, outputId!, p.id);
+              opened(`Notion, under ${p.title}`)(r);
+            } catch (err) {
+              toast.error((err as Error).message);
+              throw err;
+            }
+          }}
+        />
       )}
     </div>
   );
@@ -144,7 +180,8 @@ function fromDoc(html: string, title: string): Draft {
 const field = "rounded-[9px] bg-hover-soft px-3 text-[16px] text-ink outline-none placeholder:text-ghost focus:bg-hover sm:text-[13px]";
 
 /** Check the email, change anything, send it from your own Gmail. Nothing goes out until you press Send. */
-function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: boolean; onOpenChange: (o: boolean) => void; taskId: string; outputId?: string; draft: Draft }) {
+function GmailDialog({ open, onOpenChange, via, taskId, outputId, draft }: { open: boolean; onOpenChange: (o: boolean) => void; via: "gmail" | "outlook"; taskId: string; outputId?: string; draft: Draft }) {
+  const outlook = via === "outlook";
   const qc = useQueryClient();
   const [form, setForm] = useState<Draft & { cc: string }>({ ...draft, cc: "" });
   const [shown, setShown] = useState(false);
@@ -155,7 +192,7 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
   }
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const send = useMutation({
-    mutationFn: () => integrationService.toGmail(taskId, { to: form.to, cc: form.cc, subject: form.subject, html: form.html, outputId }),
+    mutationFn: () => integrationService.toGmail(taskId, { to: form.to, cc: form.cc, subject: form.subject, html: form.html, outputId, via }),
     onSuccess: ({ sent }) => {
       toast.success(!sent || sent === 1 ? "Email sent" : `Email sent to ${sent} people`);
       qc.invalidateQueries({ queryKey: qk.task(taskId) });
@@ -174,7 +211,7 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
   const ready = form.to.trim() && form.subject.trim() && form.html.trim();
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Send with Gmail" description="It goes out from your Gmail, formatted as you see it here. The task notes that it was sent." className="sm:max-w-[640px]">
+    <Modal open={open} onOpenChange={onOpenChange} title={outlook ? "Send with Outlook" : "Send with Gmail"} description={`It goes out from your ${outlook ? "Outlook" : "Gmail"}, formatted as you see it here. The task notes that it was sent.`} className="sm:max-w-[640px]">
       <form
         className="flex flex-col gap-3 pt-3"
         onSubmit={(e) => {
@@ -203,11 +240,13 @@ function GmailDialog({ open, onOpenChange, taskId, outputId, draft }: { open: bo
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" variant="soft" disabled={!form.html.trim() || saveDraft.isPending || send.isPending} onClick={() => saveDraft.mutate()}>
-            {saveDraft.isPending ? "Saving…" : "Save as draft"}
-          </Button>
+          {!outlook && (
+            <Button type="button" variant="soft" disabled={!form.html.trim() || saveDraft.isPending || send.isPending} onClick={() => saveDraft.mutate()}>
+              {saveDraft.isPending ? "Saving…" : "Save as draft"}
+            </Button>
+          )}
           <Button type="submit" variant="accent" className="gap-2" disabled={!ready || send.isPending || saveDraft.isPending}>
-            <BrandLogo brand="gmail" size={14} />
+            <BrandLogo brand={outlook ? "microsoft" : "gmail"} size={outlook ? 13 : 14} />
             {send.isPending ? "Sending…" : "Send"}
           </Button>
         </div>

@@ -28,7 +28,7 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
 
   if (action.kind === "gmail.send") {
     return (
-      <Frame brand="gmail" label="Email, sent from your Gmail">
+      <Frame brand="gmail" label="Email, sent from your Gmail or Outlook">
         <div className="flex flex-col rounded-[11px] bg-bg">
           <label className={line}>
             <span className="w-14 text-faint">To</span>
@@ -74,6 +74,13 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
       </Frame>
     );
   }
+  if (action.kind === "notion.save_page") {
+    return (
+      <Frame brand="notion" label={`New Notion page under ${str("parent")}: ${str("title")}`}>
+        <div className="squircle-prose max-h-[45svh] overflow-y-auto rounded-[11px] bg-bg px-4 py-3" dangerouslySetInnerHTML={{ __html: textToHtml(str("content")) }} />
+      </Frame>
+    );
+  }
   if (action.kind === "google.save_sheet") {
     const t = parseTable(str("content"));
     return (
@@ -104,7 +111,7 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
     };
     const end = new Date(str("end"));
     return (
-      <Frame brand="googleCalendar" label="Event on your Google Calendar">
+      <Frame brand="googleCalendar" label="Event on your Google or Outlook calendar">
         <div className="flex flex-col gap-1.5 rounded-[11px] bg-bg px-4 py-3 text-[14px]">
           <span className="font-semibold">{str("title")}</span>
           <span className="text-ink-2">
@@ -121,7 +128,7 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
   return null;
 }
 
-function Frame({ brand, label, children }: { brand: "gmail" | "slack" | "googleDocs" | "googleSheets" | "googleCalendar"; label: string; children: React.ReactNode }) {
+function Frame({ brand, label, children }: { brand: "gmail" | "slack" | "googleDocs" | "googleSheets" | "googleCalendar" | "notion"; label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <span className="inline-flex items-center gap-1.5 text-[12px] text-faint">
