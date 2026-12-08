@@ -23,6 +23,30 @@ const compact = (n: number) => new Intl.NumberFormat(undefined, { notation: "com
 const storage = (n: number) =>
   n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1e3))} KB` : "Nothing yet";
 
+/**
+ * One thing the plan limits: how much is used, out of how much, and a thin
+ * meter. The meter turns accent when it's full. A limit of -1 has no ceiling.
+ */
+function Allowance({ label, hint, used, limit, show = (n: number) => n.toLocaleString() }: { label: string; hint?: string; used: number; limit: number; show?: (n: number) => string }) {
+  const unlimited = limit < 0;
+  const none = limit === 0;
+  const full = !unlimited && used >= limit;
+  return (
+    <Row label={label} hint={hint} inline>
+      <span className="flex items-center gap-3">
+        {!unlimited && !none && (
+          <span aria-hidden className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-track sm:block">
+            <span className="block h-full rounded-full transition-[width] duration-300 ease-out" style={{ width: `${Math.min(100, Math.max(used > 0 ? 3 : 0, (used / limit) * 100))}%`, background: full ? "var(--accent)" : "var(--ghost)" }} />
+          </span>
+        )}
+        <span className={full && !none ? "tabular-nums text-accent-ink" : "tabular-nums text-muted"}>
+          {none ? "Not included" : unlimited ? `${show(used)} · no limit` : `${show(used)} of ${show(limit)}`}
+        </span>
+      </span>
+    </Row>
+  );
+}
+
 /** Friendly name for the model the agents run on ("ollama/qwen2.5:3b" → "qwen2.5:3b, on this machine"). */
 function modelLabel(model: string) {
   if (!model) return "Not set";
@@ -231,6 +255,17 @@ export function PlanSettings() {
           </div>
         )}
       </Section>
+
+      {data.limits && data.counts && (
+        <Section title="Included in your plan" hint="When something is full you can't add more of it. Nothing you already have is taken away.">
+          <Allowance label="Agent runs this month" hint="Jobs your Squircle agents finished. Agents you connect yourself don't count." used={data.counts.runs} limit={data.limits.runs} />
+          <Allowance label="People" hint="Admins and members, counting open invites." used={data.counts.people + data.counts.invitedPeople} limit={data.limits.people} />
+          <Allowance label="Guests" hint="Counting open invites." used={data.counts.guests + data.counts.invitedGuests} limit={data.limits.guests} />
+          <Allowance label="Projects" hint="Archived projects don't count." used={data.counts.projects} limit={data.limits.projects} />
+          <Allowance label="Squircle agents" used={data.counts.agents} limit={data.limits.agents} />
+          <Allowance label="File storage" used={data.counts.storageBytes} limit={data.limits.storageBytes} show={storage} />
+        </Section>
+      )}
 
       <Section title="Workspace">
         <Row label="Members" hint="People who can sign in. Guests only see what's shared with them." inline>

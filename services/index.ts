@@ -365,8 +365,14 @@ export const billingService = {
   portal: () => request<{ url: string }>("billing/portal", { method: "POST", body: {} }),
 };
 
+/** What a plan includes. -1 means no limit. */
+export type PlanLimits = { runs: number; people: number; guests: number; projects: number; agents: number; storageBytes: number; moreTools: boolean; code: boolean };
+/** How much of each limited thing the workspace has. Open invites hold a place. */
+export type PlanCounts = { plan: string; runs: number; people: number; guests: number; invitedPeople: number; invitedGuests: number; projects: number; agents: number; storageBytes: number };
+
 export const usageService = {
-  get: () => request<{ usage: Usage; model: string }>("usage"),
+  /** `counts` and `limits` come only from servers with billing set up; without it nothing is limited. */
+  get: () => request<{ usage: Usage; model: string; counts?: PlanCounts; limits?: PlanLimits }>("usage"),
 };
 
 export type ApiFile = {
