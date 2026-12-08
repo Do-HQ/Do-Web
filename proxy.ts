@@ -67,6 +67,7 @@ export const config = {
     "/p/:path*",
     "/new/:path*",
     "/onboarding",
+    "/admin/:path*",
     "/sign-in",
     "/sign-up",
     "/verify",

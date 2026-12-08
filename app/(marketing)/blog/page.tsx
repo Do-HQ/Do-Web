@@ -12,17 +12,17 @@ export const metadata: Metadata = {
   alternates: { canonical: "/blog" },
 };
 
-/** The newest post leads, then each topic's latest three. Posts live in content/blog. */
-export default function BlogPage() {
-  const [first] = allPosts();
-  const topics = allTopics();
+/** The newest post leads, then each topic's latest three. Posts are written in /admin. */
+export default async function BlogPage() {
+  const [first] = await allPosts();
+  const topics = await allTopics();
   return (
     <BlogShell>
       {!first && <p className="text-[13px] text-muted">The first post is on its way.</p>}
 
       {first && (
         <Link href={`/blog/${first.slug}`} className="group flex flex-col outline-none">
-          <PostCover post={first} priority className="aspect-[1.9] transition-opacity duration-150 group-hover:opacity-90 group-focus-visible:opacity-90" />
+          <PostCover post={first} priority large className="aspect-[1.9] transition-opacity duration-150 group-hover:opacity-90 group-focus-visible:opacity-90" />
           <h1 className={cn(serif, "mt-6 max-w-[720px] text-balance text-[30px] leading-[1.08] decoration-from-font underline-offset-[6px] group-hover:underline group-focus-visible:underline sm:text-[40px]")}>{first.title}</h1>
           <p className="mt-3 max-w-[640px] text-pretty text-[17px] leading-snug text-muted">{first.summary}</p>
           <Byline post={first} className="mt-4" />

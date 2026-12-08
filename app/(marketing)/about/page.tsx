@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { LEGAL } from "@/components/marketing/legal";
 import { SITE_COLUMN } from "@/components/marketing/site-chrome";
-import { AgentGlyph } from "@/components/ui/identity";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "The team",
-  description: "The people and agents who make Squircle, why it exists and how we work.",
+  description: "Who makes Squircle, why it exists and how we work.",
   alternates: { canonical: "/about" },
 };
 
@@ -16,13 +15,6 @@ export const metadata: Metadata = {
   goes in public/team/ and its path in `photo`; without one their initials show).
 */
 const PEOPLE: { name: string; initials: string; role: string; photo?: string }[] = [{ name: "Tobenna Ezimorah", initials: "TE", role: "Founder" }];
-
-/** The agents we work with every day, by what they do. */
-const AGENTS = [
-  { name: "Writing agent", role: "Drafts, emails and docs" },
-  { name: "Research agent", role: "Finds out and sums up" },
-  { name: "Coding agent", role: "Opens pull requests" },
-];
 
 const WHY = [
   "Most work tools were made for project managers. They ask you to learn their words, fill in their fields and keep their boards tidy before any work gets done.",
@@ -44,38 +36,31 @@ const tile = "flex aspect-square w-full items-center justify-center rounded-[16p
 export default function AboutPage() {
   return (
     <main className={cn(SITE_COLUMN, "flex-1 pb-20 pt-14")}>
+      {/* The headline on the left, the people on the right. More people fill the grid two across. */}
       <div className={split}>
-        <h1 className="text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">The team behind Squircle</h1>
-        <p className={cn(lead, "max-w-[460px] md:pt-2")}>
-          We’re a small team of people and agents, making a place to work for anyone with things to get done, whether or not they have ever opened a project tool.
-        </p>
+        <div>
+          <h1 className="text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">The team behind Squircle</h1>
+          <p className={cn(lead, "mt-4 max-w-[440px]")}>
+            We’re a small team making a place to work for anyone with things to get done, whether or not they have ever opened a project tool. Agents do most of the work here, and people make the calls.
+          </p>
+        </div>
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 max-md:mt-6">
+          {PEOPLE.map((p) => (
+            <li key={p.name} className="flex flex-col">
+              {p.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.photo} alt="" className={cn(tile, "object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10")} />
+              ) : (
+                <span aria-hidden className={cn(tile, "bg-person text-[32px] font-semibold tracking-[-0.03em] text-person-ink")}>
+                  {p.initials}
+                </span>
+              )}
+              <span className="mt-3 text-[14px] font-medium text-ink">{p.name}</span>
+              <span className="text-[13px] text-muted">{p.role}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-
-      <ul className="mt-12 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 md:mt-16">
-        {PEOPLE.map((p) => (
-          <li key={p.name} className="flex flex-col">
-            {p.photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.photo} alt="" className={cn(tile, "object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10")} />
-            ) : (
-              <span aria-hidden className={cn(tile, "bg-person text-[32px] font-semibold tracking-[-0.03em] text-person-ink")}>
-                {p.initials}
-              </span>
-            )}
-            <span className="mt-3 text-[14px] font-medium text-ink">{p.name}</span>
-            <span className="text-[13px] text-muted">{p.role}</span>
-          </li>
-        ))}
-        {AGENTS.map((a) => (
-          <li key={a.name} className="flex flex-col">
-            <span aria-hidden className={cn(tile, "bg-accent-soft text-accent-ink")}>
-              <AgentGlyph size={40} />
-            </span>
-            <span className="mt-3 text-[14px] font-medium text-ink">{a.name}</span>
-            <span className="text-[13px] text-muted">{a.role}</span>
-          </li>
-        ))}
-      </ul>
 
       <section className={cn(split, "mt-20 md:mt-28")}>
         <h2 className={h2}>Why we’re building it</h2>
