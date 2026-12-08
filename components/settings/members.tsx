@@ -35,6 +35,8 @@ const ROLE_HINT: Record<ApiRole, string> = {
 };
 const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 const ROW_H = 56;
+/** A block that opens and closes in place. */
+const REVEAL = { hidden: { opacity: 0, height: 0 }, show: { opacity: 1, height: "auto" } };
 
 function ago(iso: string) {
   return formatDistanceToNowStrict(new Date(iso), { addSuffix: true });
@@ -100,7 +102,11 @@ export function MembersSettings() {
     >
       <AnimatePresence initial={false}>
         {pending.length > 0 && (
-          <motion.div key="invites" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring} className="-my-6 overflow-hidden py-6">
+          // Named states, not inline values: the Section inside takes its own
+          // hidden/show from the nearest parent that names them. With inline
+          // values here it never heard "show" when invites loaded after the
+          // page, and stayed invisible (an empty gap where the list should be).
+          <motion.div key="invites" variants={REVEAL} initial="hidden" animate="show" exit="hidden" transition={spring} className="-my-6 overflow-hidden py-6">
             <PendingInvites invites={pending} />
           </motion.div>
         )}
