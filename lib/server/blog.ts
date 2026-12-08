@@ -14,6 +14,7 @@ import { textToHtml } from "@/lib/markdown-lite";
  *   topic: Product
  *   author: Ada Okafor        (optional)
  *   role: Engineering         (optional)
+ *   cover: /blog/hello.png    (optional: a picture in public/; without one a cover is drawn)
  *   ---
  *
  * Then the post: paragraphs, "## Section" headings, **bold**, *italic*,
@@ -32,6 +33,8 @@ export type Post = {
   topic: string;
   author?: string;
   role?: string;
+  /** A picture in public/, when the post has its own. */
+  cover?: string;
   html: string;
   /** The post's sections, for "In this post". */
   sections: { id: string; title: string }[];
@@ -72,6 +75,7 @@ function read(file: string): Post | null {
     topic: meta.topic || "Product",
     author: meta.author || undefined,
     role: meta.role || undefined,
+    cover: meta.cover?.startsWith("/") ? meta.cover : undefined,
     html,
     sections,
     minutes: Math.max(1, Math.round(body.split(/\s+/).length / 220)),
@@ -91,7 +95,25 @@ export function allPosts(): Post[] {
   return cached;
 }
 
+/** A topic's address: "Product" is /blog/topic/product. */
+export const topicSlug = (topic: string) => slugify(topic);
+
+/** The topics that have posts, most posts first. */
+export function allTopics(): { slug: string; name: string; posts: Post[] }[] {
+  const by = new Map<string, { slug: string; name: string; posts: Post[] }>();
+  for (const p of allPosts()) {
+    const slug = topicSlug(p.topic);
+    if (!by.has(slug)) by.set(slug, { slug, name: p.topic, posts: [] });
+    by.get(slug)!.posts.push(p);
+  }
+  return [...by.values()].sort((a, b) => b.posts.length - a.posts.length || a.name.localeCompare(b.name));
+}
+
 export const getPost = (slug: string) => allPosts().find((p) => p.slug === slug);
+
+/** "Dec 5, 2026", for cards. */
+export const postDay = (date: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 /** "December 5, 2026" */
 export const postDate = (date: string) =>

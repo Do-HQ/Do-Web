@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_COLUMN } from "@/components/marketing/site-chrome";
-import { allPosts, postDate } from "@/lib/server/blog";
+import { Byline, PostCard, PostCover, serif } from "@/components/marketing/blog-kit";
+import { BlogShell } from "@/components/marketing/blog-shell";
+import { ArrowRight } from "@/components/ui/icons";
+import { allPosts, allTopics } from "@/lib/server/blog";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -10,54 +12,39 @@ export const metadata: Metadata = {
   alternates: { canonical: "/blog" },
 };
 
-/** The newest post leads; the rest follow as a list. Posts live in content/blog. */
+/** The newest post leads, then each topic's latest three. Posts live in content/blog. */
 export default function BlogPage() {
-  const [first, ...rest] = allPosts();
+  const [first] = allPosts();
+  const topics = allTopics();
   return (
-    <main className={cn(SITE_COLUMN, "flex-1 pb-16 pt-14")}>
-      <h1 className="text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em]">Blog</h1>
-      <p className="mt-3 max-w-[520px] text-pretty text-[15px] leading-relaxed text-ink-2">
-        What we shipped, how we work with agents, and what we learned along the way.
-      </p>
-
-      {!first && <p className="mt-10 text-[13px] text-muted">The first post is on its way.</p>}
+    <BlogShell>
+      {!first && <p className="text-[13px] text-muted">The first post is on its way.</p>}
 
       {first && (
-        <Link
-          href={`/blog/${first.slug}`}
-          className="-mx-4 mt-8 flex flex-col gap-2.5 rounded-[16px] bg-hover-soft p-4 transition-colors duration-150 hover:bg-hover sm:-mx-5 sm:p-5 sm:py-6"
-        >
-          <span className="flex gap-2.5 text-[12px] text-muted">
-            <span className="font-medium text-accent-ink">{first.topic}</span>
-            <time dateTime={first.date}>{postDate(first.date)}</time>
-          </span>
-          <span className="max-w-[720px] text-balance text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink">{first.title}</span>
-          <span className="max-w-[560px] text-pretty text-[14px] leading-relaxed text-ink-2">{first.summary}</span>
-          <span className="text-[13px] text-muted">
-            {first.author ? `${first.author} · ` : ""}
-            {first.minutes} min read
-          </span>
+        <Link href={`/blog/${first.slug}`} className="group flex flex-col outline-none">
+          <PostCover post={first} priority className="aspect-[1.9] transition-opacity duration-150 group-hover:opacity-90 group-focus-visible:opacity-90" />
+          <h1 className={cn(serif, "mt-6 max-w-[720px] text-balance text-[30px] leading-[1.08] decoration-from-font underline-offset-[6px] group-hover:underline group-focus-visible:underline sm:text-[40px]")}>{first.title}</h1>
+          <p className="mt-3 max-w-[640px] text-pretty text-[17px] leading-snug text-muted">{first.summary}</p>
+          <Byline post={first} className="mt-4" />
         </Link>
       )}
 
-      {rest.length > 0 && (
-        <ul className="-mx-3 mt-3 flex flex-col">
-          {rest.map((p) => (
-            <li key={p.slug}>
-              <Link href={`/blog/${p.slug}`} className="flex flex-wrap gap-x-6 gap-y-1.5 rounded-[10px] px-3 py-4 transition-colors duration-150 hover:bg-hover-soft">
-                <time dateTime={p.date} className="w-[124px] shrink-0 whitespace-nowrap pt-0.5 text-[12px] tabular-nums text-muted">
-                  {postDate(p.date)}
-                </time>
-                <span className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-                  <span className="text-[15px] font-medium text-ink">{p.title}</span>
-                  <span className="max-w-[560px] text-pretty text-[13px] leading-relaxed text-muted">{p.summary}</span>
-                </span>
-                <span className="pt-0.5 text-[12px] text-muted">{p.topic}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+      {topics.map((t) => (
+        <section key={t.slug} className="mt-20">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className={cn(serif, "text-[28px] leading-none")}>{t.name}</h2>
+            <Link href={`/blog/topic/${t.slug}`} className="group -mr-2 inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] text-muted outline-none transition-colors duration-150 hover:text-ink focus-visible:text-ink">
+              View all
+              <ArrowRight size={13} className="transition-transform duration-150 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {t.posts.slice(0, 3).map((p) => (
+              <PostCard key={p.slug} post={p} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </BlogShell>
   );
 }
