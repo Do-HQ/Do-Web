@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { UsersThree } from "@/components/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { teamService } from "@/services";
@@ -12,6 +13,8 @@ import { Tip } from "@/components/ui/tooltip";
 import { duration } from "@/components/tasks/task-timeline";
 import { rise, stagger } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 /**
  * Everyone who does the work, people and agents, side by side with the same
@@ -40,11 +43,15 @@ export function TeamView() {
             />
           </motion.div>
           {isPending ? (
-            <p className="text-faint">Loading…</p>
+            <SkeletonRows count={6} lead="avatar" lines={2} meta label="Loading your team" />
+          ) : members.length === 0 ? (
+            <Empty icon={UsersThree} title="Your team shows up here" size="page">
+              Invite people from Settings › Members and add agents from Agents. Each one gets a row with what they finished, what&apos;s open and how they work.
+            </Empty>
           ) : (
             <>
-              <Group title="Agents" members={agents} max={max} />
-              <Group title="People" members={people} max={max} />
+              <Group title="Agents" members={agents} max={max} empty="No agents yet. Add one from Agents and hand it a task." />
+              <Group title="People" members={people} max={max} empty="Just agents so far. Invite people from Settings › Members." />
             </>
           )}
         </motion.div>
@@ -55,8 +62,14 @@ export function TeamView() {
 
 const cols = "grid grid-cols-[minmax(0,1.6fr)_repeat(3,56px)_96px_minmax(0,1.5fr)] items-center gap-x-4 max-md:grid-cols-[minmax(0,1fr)_56px_96px]";
 
-function Group({ title, members, max }: { title: string; members: ApiTeamMember[]; max: number }) {
-  if (!members.length) return null;
+function Group({ title, members, max, empty }: { title: string; members: ApiTeamMember[]; max: number; empty: string }) {
+  if (!members.length)
+    return (
+      <motion.section variants={rise} className="flex flex-col">
+        <span className="flex h-8 items-center text-[13px] font-semibold text-muted">{title}</span>
+        <p className="py-2 text-[13px] text-faint">{empty}</p>
+      </motion.section>
+    );
   return (
     <motion.section variants={rise} className="flex flex-col">
       <div className={cn(cols, "h-8 text-[12px] text-faint")}>

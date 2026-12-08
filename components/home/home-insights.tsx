@@ -296,7 +296,20 @@ function AgentOutput({ agents, done, working }: { agents: ApiAgentActivity[] | u
     .sort((a, b) => b.doneWeek - a.doneWeek)
     .slice(0, 4);
   const max = Math.max(1, ...list.map((a) => a.doneWeek));
-  if (!agents?.length) return null;
+  if (agents && !agents.length)
+    return (
+      <div className="flex flex-col">
+        <h3 className="text-[13px] font-medium text-ink">Done by agents</h3>
+        <p className="mt-1 text-[12px] text-muted">
+          No agents yet.{" "}
+          <Link href="/agents" className="text-accent-ink hover:underline">
+            Add one
+          </Link>{" "}
+          and what it finishes each week shows up here.
+        </p>
+      </div>
+    );
+  if (!agents) return null;
   const top = list[0] ?? { name: "", doneWeek: 0 };
   return (
     <div className="flex flex-col">

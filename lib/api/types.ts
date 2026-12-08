@@ -145,7 +145,7 @@ export type ApiProject = {
   stats?: { tasks: number; done: number; agentsWorking: number; waiting: number };
 };
 
-export type ApiTaskStatus = { id: string; name: string; kind: "todo" | "doing" | "done" };
+export type ApiTaskStatus = { id: string; name: string; kind: "todo" | "doing" | "done"; icon?: string };
 
 export type ApiTask = {
   id: string;

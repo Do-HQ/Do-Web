@@ -26,6 +26,7 @@ import { agentService, knowledgeService } from "@/services";
 import { toast } from "sonner";
 import { safeNext } from "./pending";
 import { FieldMessage, inputClass, TextField } from "./fields";
+import { SkeletonFields } from "@/components/ui/skeleton";
 
 type Step = "name" | "workspace" | "org" | "tools" | "team" | "goal";
 
@@ -130,7 +131,7 @@ export function OnboardingFlow() {
   if (account.error)
     return <p className="text-center text-faint">{account.error.message}</p>;
   if (!account.data || !steps || done)
-    return <p className="text-center text-faint">Loading…</p>;
+    return <SkeletonFields count={3} label="Getting your workspace ready" className="mx-auto w-full max-w-[420px]" />;
   return <Flow steps={steps} initialName={account.data.user.name} />;
 }
 

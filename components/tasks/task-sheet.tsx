@@ -167,7 +167,7 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
         <div className="-ml-2 flex flex-wrap items-center gap-0.5 text-ink-2">
           <StatusMenu task={task}>
             <button type="button" className={cn(field, task.status === "doing" && "text-accent-ink")}>
-              <StatusIcon status={task.status} size={13} />
+              <StatusIcon status={task.status} icon={status.icon} size={13} />
               <span className="max-w-[160px] truncate">{status.name}</span>
             </button>
           </StatusMenu>

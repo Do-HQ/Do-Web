@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import type { Billing } from "@/services";
 import { springSoft } from "@/lib/motion";
 import { Row, Section, SettingsPage } from "./settings-ui";
+import { SkeletonFields } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
+import { ChartBar } from "@/components/ui/icons";
 
 const font = "var(--font-geist-sans), system-ui, sans-serif";
 
@@ -134,7 +137,7 @@ export function PlanSettings() {
   if (isPending || !u) {
     return (
       <SettingsPage title="Plan and usage" lead="What your agents did this month, and what your workspace holds.">
-        <p className="text-muted">{isError ? "Couldn't load usage. Try again in a moment." : "Loading usage…"}</p>
+        {isError ? <p className="text-muted">Couldn&apos;t load usage. Try again in a moment.</p> : <SkeletonFields count={4} label="Loading usage" />}
       </SettingsPage>
     );
   }
@@ -200,7 +203,9 @@ export function PlanSettings() {
 
       <Section title="By agent">
         {byAgent.length === 0 ? (
-          <p className="pt-1 text-muted">No agent has finished anything this month.</p>
+          <Empty icon={ChartBar} title="No agent runs this month">
+            Each agent&apos;s finished work and what it cost show up here as it happens.
+          </Empty>
         ) : (
           <div className="flex flex-col gap-1 pt-1">
             {byAgent.map((a, i) => (

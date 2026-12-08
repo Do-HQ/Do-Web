@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, Reorder, useDragControls } from "motion/react";
-import { ArrowDown, ArrowUp, DotsSixVertical, DotsThree, Kanban, Plus, Trash } from "@/components/ui/icons";
+import { ArrowDown, ArrowUp, DotsSixVertical, DotsThree, Kanban, Plus, Shapes, Trash } from "@/components/ui/icons";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useProject } from "@/lib/project-store";
 import type { Block } from "@/lib/types";
@@ -17,6 +17,7 @@ import { TasksBlock } from "./tasks-block";
 import { NoteBlock } from "./note-block";
 import { CanvasBlock } from "./canvas-block";
 import { ChartBlock } from "./chart-block";
+import { Empty } from "@/components/ui/empty";
 
 function BlockBody({ block }: { block: Block }) {
   switch (block.type) {
@@ -53,6 +54,11 @@ export function BlockList() {
 
   return (
     <>
+      {blocks.length === 0 && (
+        <Empty icon={Shapes} title="A blank canvas" className="mb-3">
+          Build this page from blocks: tasks, notes, files, a chart, or an agent that runs on a schedule. Type / or use the button below.
+        </Empty>
+      )}
       <Reorder.Group axis="y" values={blocks} onReorder={reorder} as="div" className="flex flex-col">
         <AnimatePresence initial={false}>
           {blocks.map((b) => (

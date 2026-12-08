@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import TextareaAutosize from "react-textarea-autosize";
 import { formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
-import { DotsThree, FileText, Globe } from "@/components/ui/icons";
+import { BookOpen, DotsThree, FileText, Globe } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { LiveDot } from "@/components/ui/identity";
@@ -16,6 +16,8 @@ import type { ApiKnowledgeItem } from "@/lib/api/types";
 import { spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { DANGER_TEXT, Section, SettingsPage } from "./settings-ui";
+import { SkeletonFields } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 const TEXT_FILES = ".txt,.md,.markdown,.csv,.json,.html,.htm";
 const area =
@@ -60,7 +62,7 @@ export function KnowledgeSettings() {
       lead="What agents should know about your organization. They read the relevant parts with every task and plan, and follow it unless the task, its comments or a reviewer say otherwise."
     >
       {!k ? (
-        <p className="text-faint">{q.error?.message ?? "Loading…"}</p>
+        q.error ? <p className="text-faint">{q.error.message}</p> : <SkeletonFields count={3} label="Loading knowledge" />
       ) : (
         <>
           <Section title="About your organization" hint="What you do, for whom, and anything every agent should keep in mind.">
@@ -154,7 +156,9 @@ export function KnowledgeSettings() {
             )}
 
             {k.items.length === 0 ? (
-              <p className="py-4 text-faint">{admin ? "No sources yet. Your website is a good first one." : "No sources yet."}</p>
+              <Empty icon={BookOpen} title="No sources yet">
+                {admin ? "Add pages agents should read, like your website, docs or a style guide. Your website is a good first one." : "An admin can add pages for agents to read, like your website or docs."}
+              </Empty>
             ) : (
               <div className="flex flex-col">
                 <AnimatePresence initial={false}>

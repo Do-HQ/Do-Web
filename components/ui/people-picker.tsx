@@ -12,6 +12,7 @@ import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { searchDirectory, useDirectory } from "@/lib/directory";
 import type { Person } from "@/lib/people";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 export type PickChoice =
   | { kind: "agent"; name: string }
@@ -97,9 +98,13 @@ export function PeopleCommand({
         />
       </div>
       <Command.List className="max-h-75 overflow-y-auto overscroll-contain">
-        <Command.Empty className="px-2 py-4 text-[13px] text-faint">
-          {dir.ready ? <>No one in this workspace matches “{q}”. Invite them from Settings → Members.</> : "Loading people…"}
-        </Command.Empty>
+        {dir.ready ? (
+          <Command.Empty className="px-2 py-4 text-[13px] text-faint">
+            No one in this workspace matches “{q}”. Invite them from Settings → Members.
+          </Command.Empty>
+        ) : (
+          <SkeletonRows count={4} lead="avatar" label="Loading people" className="px-2" />
+        )}
         {agentList.length > 0 && (
           <Command.Group heading="Agents" className={heading}>
             {agentList.map((a) => {

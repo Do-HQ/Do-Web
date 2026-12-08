@@ -7,7 +7,8 @@ import { addDays, addWeeks, format, isSameDay, parseISO, startOfDay, startOfWeek
 import { useProjectColors } from "@/lib/project-colors";
 import { getQueryClient, qk } from "@/lib/query-client";
 import { toTask, type ApiTask } from "@/lib/api/types";
-import { calendarService, type MyCalEvent, type UiProject } from "@/services";
+import { calendarService, projectService, type MyCalEvent, type UiProject } from "@/services";
+import { statusOf, type StatusDef } from "@/components/ui/status";
 import { useMe } from "@/hooks/api/use-workspace";
 import type { Task } from "@/lib/types";
 
@@ -56,6 +57,8 @@ export type TaskItem = Base & {
   lead?: boolean;
   /** Owner and priority on the chip (the project calendar), instead of the project dot. */
   rich?: boolean;
+  /** Its project status's icon, when the calendar knows the project's statuses. */
+  statusIcon?: string;
 };
 export type EventItem = Base & {
   kind: "event";
@@ -149,7 +152,7 @@ function eventItem(e: CalEvent, date: Date, id: string, color: string, mine: boo
 
 const GRAY = "#8C8C8C";
 
-function build(d: CalendarData, colors: Record<string, string>, me: { id: string; name: string } | undefined, to: string): CalItem[] {
+function build(d: CalendarData, colors: Record<string, string>, me: { id: string; name: string } | undefined, to: string, statuses: Record<string, StatusDef[]>): CalItem[] {
   const color = (id?: string | null) => (id && colors[id]) || GRAY;
   const items: CalItem[] = [];
 
@@ -157,7 +160,8 @@ function build(d: CalendarData, colors: Record<string, string>, me: { id: string
     const t: Task & { dueDate?: string } = toTask(raw);
     if (!t.dueDate) continue;
     const mine = !!me && t.owner.kind === "person" && t.owner.id === me.id;
-    items.push({ kind: "task", id: `${t.projectId}:${t.id}`, date: parseISO(t.dueDate), title: t.title, projectId: t.projectId, color: color(t.projectId), mine, task: t });
+    const own = statuses[t.projectId];
+    items.push({ kind: "task", id: `${t.projectId}:${t.id}`, date: parseISO(t.dueDate), title: t.title, projectId: t.projectId, color: color(t.projectId), mine, task: t, statusIcon: own && statusOf(t, own).icon });
   }
 
   const end = parseISO(to);
@@ -256,12 +260,15 @@ export function useCalendarItems(): CalItem[] {
   const mine = useMyCalendar().data;
   const colors = useProjectColors((s) => s.colors);
   const me = useMe().data?.user;
+  // Each project's statuses, so a task shows its own status's icon.
+  const projects = useQuery({ queryKey: qk.projects, queryFn: projectService.list }).data;
+  const statuses = useMemo(() => Object.fromEntries((projects ?? []).map((p) => [p.id, p.statuses ?? []])), [projects]);
   return useMemo(() => {
     if (!data) return EMPTY;
-    const items = build(data, colors, me && { id: me.id, name: me.name }, range.to);
+    const items = build(data, colors, me && { id: me.id, name: me.name }, range.to, statuses);
     if (!mine?.events.length) return items;
     return [...items, ...externalItems(mine.events)].sort((a, b) => a.date.getTime() - b.date.getTime() || order(a) - order(b));
-  }, [data, mine, colors, me, range.to]);
+  }, [data, mine, colors, me, range.to, statuses]);
 }
 
 /** The workspace's projects as last loaded (for names outside React hooks). */

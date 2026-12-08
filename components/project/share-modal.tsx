@@ -20,6 +20,7 @@ import { useSendInvites } from "@/hooks/api/use-members";
 import { projectGuestService } from "@/services";
 import { qk } from "@/lib/query-client";
 import { rise } from "@/lib/motion";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
@@ -174,7 +175,7 @@ export function ShareModal({
               Guests with access
             </span>
             {guestsQ.isPending ? (
-              <p className="py-2 text-faint">Loading…</p>
+              <SkeletonRows count={2} lead="avatar" label="Loading guests" />
             ) : guests.length === 0 ? (
               <p className="py-2 text-faint">No guests yet.</p>
             ) : (

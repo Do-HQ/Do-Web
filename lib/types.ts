@@ -6,7 +6,7 @@
 import type { Priority, TaskStatus } from "@/components/ui/status";
 
 /** One column of a project's board. Its kind is what the rest of the app reads (open or done). */
-export type ProjectStatus = { id: string; name: string; kind: TaskStatus };
+export type ProjectStatus = { id: string; name: string; kind: TaskStatus; icon?: string };
 
 export type Id = string;
 

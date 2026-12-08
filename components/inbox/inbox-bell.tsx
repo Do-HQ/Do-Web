@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell } from "@/components/ui/icons";
+import { Bell, Tray } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useInbox, useUpdateInbox } from "@/hooks/api/use-inbox";
 import type { ApiNotification } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { NotificationFace, NotificationLine, href, when } from "./inbox-view";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 /** The bell: unread count, and the latest notifications in a popup. "View all" opens the full inbox. */
 export function InboxBell({ className, align = "start" }: { className?: string; align?: "start" | "end" }) {
@@ -61,9 +63,11 @@ export function InboxBell({ className, align = "start" }: { className?: string; 
         </div>
         <div className="flex max-h-[min(420px,60svh)] flex-col overflow-y-auto overscroll-contain p-1.5">
           {isPending ? (
-            <p className="px-2 py-6 text-center text-faint">Loading…</p>
+            <SkeletonRows count={4} lead="avatar" lines={2} label="Loading your inbox" className="px-2" />
           ) : items.length === 0 ? (
-            <p className="px-2 py-6 text-center text-faint">Nothing yet. When someone assigns you a task or @mentions you, it shows up here.</p>
+            <Empty icon={Tray} title="All clear" size="inline">
+              When someone assigns you a task or @mentions you, it shows up here.
+            </Empty>
           ) : (
             items.map((n) => {
               const unreadItem = !n.readAt;

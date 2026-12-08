@@ -17,6 +17,7 @@ import { CodeBlock, CopyField } from "./copy";
 import { mcpURL } from "./mcp-setup";
 import { isA2A, isMCP, isRelayed, platformOf } from "./platforms";
 import { SetupGuide, WebhookField } from "./setup-guide";
+import { SkeletonFields } from "@/components/ui/skeleton";
 
 export { PLATFORMS, PlatformMark } from "./platforms";
 
@@ -61,7 +62,7 @@ export function ConnectionPanel({
     );
   }
   if (!c)
-    return <p className="text-faint">{conn.error?.message ?? "Loading…"}</p>;
+    return conn.error ? <p className="text-faint">{conn.error.message}</p> : <SkeletonFields count={3} label="Loading connection" />;
 
   // A tool someone runs by hand: no key or webhook, just its email address and how it works.
   if (relayed) {

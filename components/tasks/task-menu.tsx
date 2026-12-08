@@ -108,9 +108,9 @@ export function TaskMenu({ task, children }: { task: Task; children: ReactElemen
             </Item>
             <Sep />
 
-            <Sub icon={<StatusIcon status={task.status} size={13} />} label="Status" value={status.name}>
+            <Sub icon={<StatusIcon status={task.status} icon={status.icon} size={13} />} label="Status" value={status.name}>
               {statuses.map((s) => (
-                <Item key={s.id} icon={<StatusIcon status={s.kind} size={13} />} checked={status.id === s.id} onSelect={() => a.setStatus(task.id, s)}>
+                <Item key={s.id} icon={<StatusIcon status={s.kind} icon={s.icon} size={13} />} checked={status.id === s.id} onSelect={() => a.setStatus(task.id, s)}>
                   {s.name}
                 </Item>
               ))}

@@ -4,10 +4,12 @@ import { useDeferredValue, useState } from "react";
 import { formatDistanceToNowStrict, parseISO } from "date-fns";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { MagnifyingGlass } from "@/components/ui/icons";
+import { FileText, MagnifyingGlass } from "@/components/ui/icons";
 import { useNotionPages } from "@/hooks/api/use-integrations";
 import type { NotionPage } from "@/services";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 /**
  * Search the pages the team shared with Squircle in Notion and pick one:
@@ -60,13 +62,13 @@ export function NotionPicker({
         </label>
         <div className={cn("-mx-2 flex max-h-[min(380px,50svh)] flex-col overflow-y-auto transition-opacity", isFetching && !isPending && "opacity-70")}>
           {isPending ? (
-            <p className="px-2 py-6 text-center text-muted">Loading Notion…</p>
+            <SkeletonRows count={5} lead="icon" label="Loading Notion pages" className="px-2" />
           ) : isError ? (
             <p className="px-2 py-6 text-center text-muted">{(error as Error).message}</p>
           ) : !data?.length ? (
-            <p className="px-2 py-6 text-center text-muted">
-              {query ? `No shared pages called "${query}".` : "No pages are shared with Squircle yet."} Share a page from its ••• menu in Notion, under Connections.
-            </p>
+            <Empty icon={FileText} title={query ? `No shared pages called “${query}”` : "No pages shared yet"} size="inline">
+              Share a page from its ••• menu in Notion, under Connections.
+            </Empty>
           ) : (
             data.map((p) => (
               <button

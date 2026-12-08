@@ -18,6 +18,7 @@ import { rise, spring } from "@/lib/motion";
 import { type } from "@/components/ui/page";
 import { Confirm, DANGER_TEXT, Section, SettingsPage } from "./settings-ui";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 /** A tool's mark: its logo, or letters on its brand color for tools without one here. */
 type Mark = { brand: Brand } | { letters: string; bg: string };
@@ -248,7 +249,7 @@ export function IntegrationSettings() {
       lead="The tools your agents can work in. An agent only uses a tool you've allowed it to, and it asks a person before anything leaves the workspace."
     >
       {isPending ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows count={5} lead="icon" lines={2} label="Loading connections" />
       ) : isError ? (
         <p className="text-muted">Couldn&apos;t load connections. Try again in a moment.</p>
       ) : guest ? (

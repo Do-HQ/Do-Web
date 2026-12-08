@@ -13,6 +13,7 @@ import { useAgents } from "@/hooks/api/use-workspace";
 import type { ToolProvider } from "@/services";
 import { springLayout } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 const SHORT: Record<ToolProvider, string> = { gmail: "Gmail", google: "Drive", slack: "Slack", github: "GitHub", calendar: "Calendar", microsoft: "Microsoft 365", notion: "Notion" };
 
@@ -46,7 +47,7 @@ export function OnboardingTools() {
     router.replace("/onboarding?step=tools", { scroll: false });
   }, [params, router]);
 
-  if (isPending) return <p className="text-faint">Loading…</p>;
+  if (isPending) return <SkeletonRows count={4} lead="icon" lines={2} label="Loading tools" />;
   const offered = (data?.available ?? []).filter((p) => TOOLS[p]);
   const personal = new Set(data?.personal ?? []);
   const connected = new Set((data?.integrations ?? []).map((i) => i.provider));
@@ -93,11 +94,14 @@ export type TeamChoice = { remove: string[] };
 export function OnboardingTeam({ value, onChange }: { value: TeamChoice; onChange: (v: TeamChoice) => void }) {
   const agents = useAgents().data;
   const connected = new Set((useIntegrations().data?.integrations ?? []).map((i) => i.provider));
-  if (!agents) return <p className="text-faint">Loading…</p>;
+  if (!agents) return <SkeletonRows count={3} lead="icon" lines={2} label="Loading agents" />;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="-mx-3 flex flex-col gap-1.5">
+        {agents.length === 0 && (
+          <p className="px-3 text-faint">No starter agents in this workspace. You can add your own from Agents later, or skip this step.</p>
+        )}
         {agents.map((a) => {
           const on = !value.remove.includes(a.id);
           const uses = USES[a.name] ?? [];

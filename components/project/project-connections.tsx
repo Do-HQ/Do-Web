@@ -12,6 +12,7 @@ import { useGitHubRepos, useProjectRepo } from "@/hooks/api/use-code";
 import { useIsAdmin } from "@/hooks/api/use-workspace";
 import { cn } from "@/lib/utils";
 import { RepoPanel } from "./project-repo";
+import { Empty } from "@/components/ui/empty";
 
 /**
  * The tools a project works with, each set up for this project only: a GitHub
@@ -111,6 +112,11 @@ export function ProjectConnectionsButton({ projectId, projectName }: { projectId
                       <Row key={t.id} tool={t} onOpen={() => setView(t.id)} />
                     ))}
                   </Group>
+                )}
+                {connected.length === 0 && !(admin && available.length > 0) && (
+                  <Empty icon={Plugs} title="No tools connected">
+                    {admin ? "No tools are set up on this Squircle server yet." : "An admin can connect tools like GitHub for this project."}
+                  </Empty>
                 )}
                 {admin && available.length > 0 && (
                   <Group label={connected.length ? "Add another" : "Connect a tool"}>

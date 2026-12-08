@@ -4,14 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { format, isToday, differenceInDays } from "date-fns";
-import { Plus, X } from "@/components/ui/icons";
+import { ListChecks, Plus, X } from "@/components/ui/icons";
 import { useIsWide } from "@/hooks/use-media";
 import { Sheet, CloseButton } from "@/components/ui/dialog";
 import TextareaAutosize from "react-textarea-autosize";
 import { easeOut, rise, springLayout } from "@/lib/motion";
 import { SplitDetail, SplitList, SplitPage } from "@/components/ui/split";
 import { Button } from "@/components/ui/button";
-import { AgentMark, LiveDot } from "@/components/ui/identity";
+import { AgentGlyph, AgentMark, LiveDot } from "@/components/ui/identity";
 import { AgentLookPicker } from "./agent-look-picker";
 import { AgentTools } from "./agent-tools";
 import { ConnectionPanel, PlatformMark, connectedLine } from "./connected";
@@ -30,6 +30,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useIsAdmin } from "@/hooks/api/use-workspace";
 import type { ApiAgentActivity, ApiAgentStats, ApiAgentWork } from "@/lib/api/types";
 import { duration } from "@/components/tasks/task-timeline";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -125,8 +127,13 @@ export function AgentsView() {
           </motion.div>
         }
       >
-        {q.isPending && <p className="py-6 text-faint">Loading agents…</p>}
+        {q.isPending && <SkeletonRows count={5} lead="icon" lines={2} label="Loading agents" className="py-2" />}
         {q.error && <p className="py-6 text-faint">{q.error.message}</p>}
+        {q.isSuccess && agents.length === 0 && !wide && (
+          <Empty icon={AgentGlyph} title="No agents yet">
+            {admin ? "Describe one below, like “writes our weekly update”, or connect one you already use." : "An admin can add agents. Once they're here, you can hand them tasks."}
+          </Empty>
+        )}
 
         <div className="-mx-2.5 flex flex-col gap-0.5">
           <AnimatePresence initial={false}>
@@ -247,6 +254,15 @@ export function AgentsView() {
         )}
       </SplitList>
 
+      {q.isSuccess && agents.length === 0 && wide && (
+        <SplitDetail label="Agent details" resetKey="none">
+          <Empty icon={AgentGlyph} title="No agents yet" size="page" className="h-full">
+            {admin
+              ? "Agents take on tasks, show their work and ask before anything important. Describe one on the left, or connect one you already use, like Claude or Cursor."
+              : "Agents take on tasks, show their work and ask before anything important. An admin can add them."}
+          </Empty>
+        </SplitDetail>
+      )}
       {current &&
         (wide ? (
           <SplitDetail label="Agent details" resetKey={current.id}>
@@ -439,6 +455,9 @@ function AgentDetail({
         <span className="text-[12px] text-faint">
           Always asks a person before it
         </span>
+        {workspaceRules.length === 0 && own.length === 0 && !admin && (
+          <span className="text-[13px] text-faint">Nothing extra. It still never sends, posts or books anything without asking first.</span>
+        )}
         {workspaceRules.map((k) => (
           <span key={k} className="flex items-center gap-2.5">
             <span aria-hidden className="size-1 rounded-full bg-disabled" />
@@ -530,9 +549,9 @@ function AgentDetail({
       <div className="flex flex-col">
         <span className="mb-1.5 text-[12px] text-faint">Recent work</span>
         {a.recent.length === 0 ? (
-          <span className="text-ghost">
-            Nothing yet. Give it a task in a project.
-          </span>
+          <Empty icon={ListChecks} title="No work yet" className="min-h-[150px]">
+            Give it a task in a project, and what it finishes shows up here.
+          </Empty>
         ) : (
           a.recent.map((r, i) => (
             <RecentLink

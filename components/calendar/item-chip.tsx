@@ -36,7 +36,7 @@ export function ChipBody({ item, dense = true }: { item: CalItem; dense?: boolea
   const owner = item.kind === "task" ? item.task.owner : null;
   return (
     <>
-      {item.kind === "task" && <StatusIcon status={item.task.status} size={dense ? 11 : 12} />}
+      {item.kind === "task" && <StatusIcon status={item.task.status} icon={item.statusIcon} size={dense ? 11 : 12} />}
       {item.kind === "event" && <span aria-hidden className="w-[3px] shrink-0 self-stretch rounded-full" style={{ background: item.color, margin: dense ? "4px 0" : "6px 0" }} />}
       {item.kind === "run" && <AgentMark size={dense ? 11 : 12} />}
       {item.kind !== "task" && <span className={cn("shrink-0 tabular-nums", dense ? "text-[11px]" : "text-[12px]", item.kind === "run" ? "text-faint" : "text-muted")}>{item.time}</span>}

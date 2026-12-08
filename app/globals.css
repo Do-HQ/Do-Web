@@ -146,6 +146,32 @@
   --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
   --animate-menu-in: menu-in 200ms var(--ease-out) both;
   --animate-menu-out: menu-out 140ms ease-in both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+}
+
+/* Skeletons: a soft light sweeps across the fill while something loads. */
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.skeleton {
+  background-color: var(--hover-soft);
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--rule) 55%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+}
+
+/* Empty states sit on a dotted canvas that fades out at the edges. */
+.empty-canvas {
+  background-image: radial-gradient(circle, var(--rule) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
 }
 
 @keyframes pulse-dot {

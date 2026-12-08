@@ -84,7 +84,7 @@ export function TaskBoard({ scope }: { scope: string }) {
                 )}
               >
                 <header className="flex h-8 items-center gap-2 pl-2 pr-1">
-                  <StatusIcon status={status.kind} size={13} />
+                  <StatusIcon status={status.kind} icon={status.icon} size={13} />
                   <span className="min-w-0 truncate font-medium text-ink" title={status.name}>
                     {status.name}
                   </span>
@@ -292,7 +292,7 @@ function Card({
               aria-label={`Status: ${status.name}. Click to change`}
               className="mt-[2px] inline-flex shrink-0 rounded-full active:scale-90"
             >
-              <StatusIcon status={t.status} />
+              <StatusIcon status={t.status} icon={status.icon} />
             </button>
             <span
               className={cn(

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { AGENDA_DAYS } from "./calendar-store";
 import { tint, type OpenFn } from "./item-chip";
 import { useNow } from "./use-now";
+import { Empty } from "@/components/ui/empty";
 
 const projectName = (id?: string) => (id ? projectsNow().find((p) => p.id === id)?.name : undefined) ?? "Workspace";
 
@@ -41,21 +42,19 @@ export function Agenda({ from, items, onOpen, onCreate, rangeKey, dir }: { from:
   return (
     <motion.div key={rangeKey} initial={{ opacity: 0, x: dir * 32 }} animate={{ opacity: 1, x: 0 }} transition={springSoft} className="flex flex-col">
       {!hasAny ? (
-        <div className="flex flex-col items-start gap-3 py-16 sm:items-center sm:text-center">
-          <span className="inline-flex size-10 items-center justify-center rounded-[12px] bg-hover-soft text-faint">
-            <CalendarBlank size={20} />
-          </span>
-          <div>
-            <p className="font-medium text-ink">Nothing scheduled</p>
-            <p className="mt-0.5 text-[12px] text-faint">
-              {format(from, "MMM d")} to {format(addDays(from, AGENDA_DAYS - 1), "MMM d")} is clear. Try another range, or loosen the filters.
-            </p>
-          </div>
-          <Button variant="accent" size="sm" onClick={() => onCreate(from)}>
-            <Plus size={13} />
-            New event
-          </Button>
-        </div>
+        <Empty
+          icon={CalendarBlank}
+          title="Nothing scheduled"
+          size="page"
+          action={
+            <Button variant="accent" size="sm" onClick={() => onCreate(from)}>
+              <Plus size={13} />
+              New event
+            </Button>
+          }
+        >
+          {format(from, "MMM d")} to {format(addDays(from, AGENDA_DAYS - 1), "MMM d")} is clear. Try another range, or loosen the filters.
+        </Empty>
       ) : (
         <motion.div variants={stagger(0.03)} initial="hidden" animate="show" className="flex flex-col">
           {groups.map(({ day, list }) => (
@@ -113,7 +112,7 @@ function AgendaRow({ item, onOpen }: { item: CalItem; onOpen: OpenFn }) {
       </span>
 
       {item.kind === "task" ? (
-        <StatusIcon status={item.task.status} size={13} />
+        <StatusIcon status={item.task.status} icon={item.statusIcon} size={13} />
       ) : item.kind === "run" ? (
         <AgentMark size={13} />
       ) : (

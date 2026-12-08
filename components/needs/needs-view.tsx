@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, X } from "@/components/ui/icons";
+import { Check, CheckCircle, X } from "@/components/ui/icons";
+import { Empty } from "@/components/ui/empty";
 import { useIsWide } from "@/hooks/use-media";
 import { Sheet, CloseButton } from "@/components/ui/dialog";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -24,6 +25,7 @@ import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { type } from "@/components/ui/page";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 type Filter = "all" | DecisionKind;
 const TABS: { key: Filter; label: string }[] = [
@@ -115,13 +117,15 @@ export function NeedsView() {
         <h1 className="text-[18px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[18px]">
           Needs you
         </h1>
-        <p className="mt-1.5 text-muted text-xs font-medium">
-          {isPending
-            ? "Loading…"
-            : error
-              ? error.message
-              : "Nothing needs you right now. When an agent needs a decision, it shows up here."}
-        </p>
+        {isPending ? (
+          <SkeletonRows count={5} lead="icon" lines={2} label="Loading decisions" className="mt-4 max-w-[560px]" />
+        ) : error ? (
+          <p className="mt-1.5 text-xs font-medium text-muted">{error.message}</p>
+        ) : (
+          <Empty icon={CheckCircle} title="Nothing needs you" size="page" className="mt-6 flex-1">
+            When an agent needs a decision, like approving an email before it goes out, it waits for you here.
+          </Empty>
+        )}
       </main>
     );
   }

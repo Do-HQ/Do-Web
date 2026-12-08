@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { CaretRight } from "@/components/ui/icons";
+import { CaretRight, CheckCircle } from "@/components/ui/icons";
 import { StatusIcon } from "@/components/ui/status";
 import { ProjectMark } from "@/components/ui/project-dot";
 import { AgentMark } from "@/components/ui/identity";
@@ -13,6 +13,7 @@ import { type } from "@/components/ui/page";
 import { rise, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useUi } from "@/lib/ui-store";
+import { Empty } from "@/components/ui/empty";
 
 type FocusItem = Awaited<ReturnType<typeof insightService.focus>>[number];
 
@@ -106,11 +107,13 @@ export function HomeFocus() {
             {isPending ? (
               <div aria-hidden className="flex flex-col gap-2 py-1">
                 {[0, 1, 2].map((i) => (
-                  <span key={i} className="h-12 rounded-[10px] bg-hover-soft" style={{ opacity: 1 - i * 0.3 }} />
+                  <span key={i} className="skeleton h-12 rounded-[10px]" style={{ opacity: 1 - i * 0.3 }} />
                 ))}
               </div>
             ) : items.length === 0 ? (
-              <p className="py-2 text-muted">Nothing assigned to you right now. When there is, it shows up here with what it holds up.</p>
+              <Empty icon={CheckCircle} title="Nothing on your plate">
+                When a task is assigned to you, it shows up here with what it holds up, most pressing first.
+              </Empty>
             ) : (
               <div className="-mx-2.5 flex flex-col">
                 {shown.map((i) => (

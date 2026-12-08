@@ -30,7 +30,7 @@ import { MonthGrid, type DayDecor } from "@/components/calendar/month-grid";
 import { DragLayer, dragJustEnded, dragSource, useDrag, type DropFn } from "@/components/calendar/drag";
 import { ChipWrapContext, isOverdue, tint } from "@/components/calendar/item-chip";
 import { AgentMark, LiveDot, OwnerChip, PersonAvatar } from "@/components/ui/identity";
-import { PriorityIcon, PRIORITY_LABEL, StatusIcon, statusOf } from "@/components/ui/status";
+import { PriorityIcon, PRIORITY_LABEL, StatusIcon, TaskStatusIcon, statusOf, type StatusDef } from "@/components/ui/status";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsPhone } from "@/hooks/use-media";
@@ -81,7 +81,8 @@ export function TaskCalendar() {
   const deadline = !deadlineISO || deadlineISO === "—" ? undefined : /^\d{4}-\d{2}-\d{2}$/.test(deadlineISO) ? parseISO(deadlineISO) : parseDue(deadlineISO);
   const dated = useMemo(() => tasks.filter((t) => dueOf(t)), [tasks]);
   const undated = useMemo(() => tasks.filter((t) => !dueOf(t)), [tasks]);
-  const items = useMemo(() => monthItems(dated, projectId, color), [dated, projectId, color]);
+  const statuses = useProjectStatuses();
+  const items = useMemo(() => monthItems(dated, projectId, color, statuses), [dated, projectId, color, statuses]);
 
   const go = (n: number) => {
     setDir(n);
@@ -167,6 +168,11 @@ export function TaskCalendar() {
       <ChipWrapContext.Provider value={wrap}>
         <div className={cn("flex flex-col gap-4", view !== "list" && undated.length > 0 && "xl:flex-row xl:items-start")}>
           <div className="min-w-0 flex-1">
+            {view === "month" && dated.length === 0 && (
+              <p className="mb-2 text-[13px] text-faint">
+                No dates yet. Click a day to add a task, or drag one in from No date.
+              </p>
+            )}
             {view === "month" && (
               <MonthGrid
                 month={startOfMonth(cursor)}
@@ -217,13 +223,13 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (v: View) => v
 }
 
 /** Calendar items for the month grid: one chip on the due day, or one per day of a task that starts earlier. */
-function monthItems(tasks: DatedTask[], projectId: string, color: string): CalItem[] {
+function monthItems(tasks: DatedTask[], projectId: string, color: string, statuses: StatusDef[]): CalItem[] {
   const spans: TaskItem[] = [];
   const singles: TaskItem[] = [];
   for (const t of tasks) {
     const due = dueOf(t)!;
     const start = startOf(t);
-    const base = { kind: "task" as const, title: t.title, projectId, color, task: t, rich: true };
+    const base = { kind: "task" as const, title: t.title, projectId, color, task: t, rich: true, statusIcon: statusOf(t, statuses).icon };
     if (!start || differenceInCalendarDays(due, start) <= 0) {
       singles.push({ ...base, id: t.id, date: due });
       continue;
@@ -261,7 +267,7 @@ function TaskPreview({ task: t, children, ...pass }: { task: DatedTask; children
       <TooltipContent side="top" className="w-[260px] rounded-xl p-3 text-[13px]">
         <span className="flex items-center gap-2 text-[11px] text-faint">
           <span className="tabular-nums">{t.key}</span>
-          <StatusIcon status={t.status} size={11} />
+          <StatusIcon status={t.status} icon={status.icon} size={11} />
           <span className="max-w-[110px] truncate">{status.name}</span>
           {t.priority > 0 && (
             <>
@@ -333,6 +339,7 @@ function AddOnDay({ day, onDone }: { day: Date; onDone: () => void }) {
 /** Tasks without a date. Drag one onto a day to schedule it, or right-click it. */
 function NoDateTray({ tasks, projectId, color, onDrop }: { tasks: DatedTask[]; projectId: string; color: string; onDrop: DropFn }) {
   const openTask = useProject((s) => s.openTask);
+  const statuses = useProjectStatuses();
   if (!tasks.length) return null;
   return (
     <aside aria-label="Tasks without a date" className="flex flex-col gap-1.5 rounded-[14px] bg-float/70 p-2 dark:bg-hover-soft xl:sticky xl:top-16 xl:w-[248px] xl:shrink-0">
@@ -351,7 +358,7 @@ function NoDateTray({ tasks, projectId, color, onDrop }: { tasks: DatedTask[]; p
                 onClick={() => !dragJustEnded() && openTask(t.id)}
                 className="flex min-w-0 cursor-grab select-none items-center gap-2 rounded-[9px] bg-bg px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-hover-soft active:cursor-grabbing dark:bg-hover dark:hover:bg-selected"
               >
-                <StatusIcon status={t.status} size={12} />
+                <TaskStatusIcon task={t} statuses={statuses} size={12} />
                 <span className="min-w-0 flex-1 truncate text-ink-2">{t.title}</span>
                 <OwnerMark owner={t.owner} />
               </button>
@@ -388,6 +395,7 @@ function TaskWeek({
   onCreate: (d: Date) => void;
 }) {
   const openTask = useProject((s) => s.openTask);
+  const statuses = useProjectStatuses();
   const days = eachDayOfInterval({ start: week, end: addDays(week, 6) });
   const end = days[6]!;
 
@@ -485,7 +493,7 @@ function TaskWeek({
                       clipEnd ? "mr-0 rounded-r-none" : "mr-1 rounded-r-[7px]",
                     )}
                   >
-                    <StatusIcon status={t.status} size={11} />
+                    <TaskStatusIcon task={t} statuses={statuses} size={11} />
                     <span className={cn("min-w-0 flex-1 truncate font-medium", t.status === "done" ? "text-faint line-through" : late ? "text-warn-ink" : "text-ink")}>{t.title}</span>
                     {t.priority >= 3 && t.status !== "done" && <PriorityIcon priority={t.priority} />}
                     <OwnerMark owner={t.owner} />
@@ -504,6 +512,7 @@ function TaskWeek({
 /** Overdue, today, this week, later and no date: the calendar as a list (the default on phones). */
 function TaskAgenda({ tasks, deadline }: { tasks: DatedTask[]; deadline?: Date }) {
   const openTask = useProject((s) => s.openTask);
+  const statuses = useProjectStatuses();
   const now = startOfDay(new Date());
   const weekEnd = endOfWeek(now, WEEK);
   const open = tasks.filter((t) => t.status !== "done");
@@ -538,7 +547,7 @@ function TaskAgenda({ tasks, deadline }: { tasks: DatedTask[]; deadline?: Date }
               return (
                 <TaskMenu key={t.id} task={t}>
                   <button type="button" onClick={() => openTask(t.id)} className="flex min-h-10 min-w-0 items-center gap-2.5 rounded-[9px] px-2 text-left transition-colors hover:bg-hover-soft">
-                    <StatusIcon status={t.status} />
+                    <TaskStatusIcon task={t} statuses={statuses} />
                     <span className="min-w-0 flex-1 truncate font-medium text-ink">{t.title}</span>
                     <OwnerMark owner={t.owner} />
                     <span className={cn("w-[92px] shrink-0 text-right tabular-nums text-[12px]", g.tone === "warn" ? "text-warn-ink" : "text-faint")}>

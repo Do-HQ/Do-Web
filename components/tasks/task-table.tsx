@@ -4,7 +4,7 @@ import { useTaskActions } from "@/hooks/api/use-tasks";
 import { TaskFilterContext, useVisibleTasks } from "@/lib/task-filter";
 import { useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CaretRight, Plus } from "@/components/ui/icons";
+import { CaretRight, ListChecks, Plus } from "@/components/ui/icons";
 import { Tip } from "@/components/ui/tooltip";
 import { StatusEditor, StatusOptions } from "./status-editor";
 import { useProject } from "@/lib/project-store";
@@ -26,6 +26,7 @@ import { DuePicker, OwnerMenu, PriorityMenu, SectionPicker } from "./task-fields
 import { HelperStack, TeamChip } from "./task-team";
 import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
+import { Empty } from "@/components/ui/empty";
 
 
 // Phone: status · title · owner avatar. sm+: the full Linear-style row.
@@ -70,9 +71,9 @@ export function TaskTable() {
   // A filter with nothing in it says so; an empty project still shows its statuses, like the board.
   if (tasks.length === 0 && filter !== "all") {
     return (
-      <p className="px-2.5 py-3 text-faint">
-        {filter === "mine" ? "No tasks assigned to you here." : "No tasks with agents here."}
-      </p>
+      <Empty icon={ListChecks} title={filter === "mine" ? "Nothing assigned to you here" : "No agent tasks here"}>
+        {filter === "mine" ? "Tasks on this project that you own or help with show up here." : "Hand a task to an agent and it shows up here while the agent works on it."}
+      </Empty>
     );
   }
 
@@ -81,7 +82,9 @@ export function TaskTable() {
   return (
     <div className="@container -mx-2.5">
       {tasks.length === 0 && (
-        <p className="px-2.5 pb-1 pt-3 text-faint">No tasks yet. Add one above, or ask an agent to plan this project.</p>
+        <Empty icon={ListChecks} title="No tasks yet" className="mx-2.5">
+          Add one above, or ask an agent in chat to plan this project.
+        </Empty>
       )}
       <AnimatePresence initial={false}>
         {items.map((it) =>
@@ -210,7 +213,7 @@ function GroupHeader({
         >
           <CaretRight size={10} weight="bold" />
         </motion.span>
-        <StatusIcon status={status.kind} size={12} />
+        <StatusIcon status={status.kind} icon={status.icon} size={12} />
         <span className="truncate font-medium">{status.name}</span>
         <motion.span
           key={count}
@@ -255,7 +258,7 @@ function GroupAdd({ status, onDone }: { status: StatusDef; onDone: () => void })
       transition={springLayout}
       className="flex items-center gap-2.5 overflow-hidden rounded-md bg-hover-soft px-2.5"
     >
-      <StatusIcon status={status.kind} size={14} />
+      <StatusIcon status={status.kind} icon={status.icon} size={14} />
       <label className="sr-only" htmlFor={`group-add-${status.id}`}>
         New task in {status.name}
       </label>
@@ -323,7 +326,7 @@ function TaskRow({ task, height, status }: { task: Task; height: number; status:
           aria-label={`Status: ${status.name}. Click to change`}
           className="inline-flex size-[18px] items-center justify-center rounded-full active:scale-90"
         >
-          <StatusIcon status={task.status} />
+          <StatusIcon status={task.status} icon={status.icon} />
         </button>
         <button
           type="button"

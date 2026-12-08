@@ -7,9 +7,11 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useArchiveProject, useProjects } from "@/hooks/api/use-projects";
 import type { UiProject } from "@/services";
-import { CaretRight } from "@/components/ui/icons";
+import { CaretRight, Kanban } from "@/components/ui/icons";
 import { springSoft } from "@/lib/motion";
 import { LiveDot } from "@/components/ui/identity";
+import { Empty } from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
 
 /** Rows of projects: used on Home and the Projects page (which also lists the archived ones). */
 export function ProjectList({
@@ -26,9 +28,19 @@ export function ProjectList({
   return (
     <div className="flex flex-col gap-8">
       {projects.length === 0 ? (
-        <p className="py-4 text-faint">
-          {archived.length ? "No active projects. Start one from New project, or restore one below." : "No projects yet. Start one from New project."}
-        </p>
+        <Empty
+          icon={Kanban}
+          title={archived.length ? "No active projects" : "No projects yet"}
+          action={
+            <Button asChild variant="accent" size="sm">
+              <Link href="/new">New project</Link>
+            </Button>
+          }
+        >
+          {archived.length
+            ? "Start a new one, or restore an archived project below."
+            : "Describe a goal and Squircle drafts the plan, or start from a blank page. Agents pick up their tasks as soon as you create it."}
+        </Empty>
       ) : (
         <Rows projects={projects} colors={colors} showSummary={showSummary} />
       )}
@@ -140,7 +152,7 @@ function ListSkeleton() {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="h-9 rounded-[9px] bg-hover-soft"
+          className="skeleton h-9 rounded-[9px]"
           style={{ opacity: 1 - i * 0.25 }}
         />
       ))}

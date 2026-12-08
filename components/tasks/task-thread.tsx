@@ -9,6 +9,8 @@ import { ShareWork } from "@/components/integrations/share-work";
 import { Mentions } from "@/lib/mentions";
 import { rise } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { Empty } from "@/components/ui/empty";
+import { ChatCircle } from "@/components/ui/icons";
 
 /**
  * The task's conversation, oldest first, like a chat: what people said, and
@@ -78,7 +80,11 @@ export function TaskThread({
           ),
         )}
       </AnimatePresence>
-      {items.length === 0 && <p className="text-faint">Nothing yet. Comment below, or mention someone with @ to bring them in.</p>}
+      {items.length === 0 && (
+        <Empty icon={ChatCircle} title="No conversation yet" className="min-h-[150px]">
+          Comment below, or mention someone with @ to bring them in. Work the agent hands in shows up here too.
+        </Empty>
+      )}
     </motion.section>
   );
 }

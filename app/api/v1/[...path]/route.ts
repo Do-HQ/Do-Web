@@ -154,9 +154,9 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const sp = req.nextUrl.searchParams;
   const date = /^\d{4}-\d{2}-\d{2}$/;
   const query =
-    path === "calendar" && date.test(sp.get("from") ?? "") && date.test(sp.get("to") ?? "")
+    (path === "calendar" || path === "me/calendar") && date.test(sp.get("from") ?? "") && date.test(sp.get("to") ?? "")
       ? `?from=${sp.get("from")}&to=${sp.get("to")}`
-      : path === "integrations/google/files" && sp.get("q")
+      : (path === "integrations/google/files" || path === "integrations/notion/pages") && sp.get("q")
         ? `?q=${encodeURIComponent((sp.get("q") ?? "").slice(0, 200))}`
         : sp.get("all")
           ? "?all=1"

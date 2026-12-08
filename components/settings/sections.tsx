@@ -9,12 +9,14 @@ import { ruleText, useAgentActivity, usePauseAll, useSetAgentRules, useUpdateAge
 import { useIsAdmin, useMembers, useWorkspaceName } from "@/hooks/api/use-workspace";
 import { useAccount, useDeleteAccount, useDeleteWorkspace, useRenameWorkspace, useSignOutEverywhere, useUpdateProfile } from "@/hooks/api/use-auth";
 import { Button } from "@/components/ui/button";
-import { PersonAvatar, AgentMark } from "@/components/ui/identity";
+import { PersonAvatar, AgentGlyph, AgentMark } from "@/components/ui/identity";
 import { Switch } from "@/components/ui/switch";
 import { springSoft } from "@/lib/motion";
 import { Confirm, CONTROL_W, DANGER_TEXT, Row, Section, SegmentedControl, SelectMenu, SettingsPage, TextField, ToggleRow } from "./settings-ui";
 import { cn } from "@/lib/utils";
 import type { ApiEmailPrefs } from "@/lib/api/types";
+import { Skeleton, SkeletonFields, SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 export { MembersSettings } from "./members";
 export { IntegrationSettings } from "./integrations";
@@ -76,7 +78,7 @@ export function ProfileSettings() {
   const file = useRef<HTMLInputElement>(null);
   const pick = () => file.current?.click();
 
-  if (!p) return <SettingsPage title="Profile" lead={account.error?.message ?? "Loading…"}>{null}</SettingsPage>;
+  if (!p) return <SettingsPage title="Profile" lead={account.error?.message}>{!account.error && <SkeletonFields count={5} label="Loading your profile" />}</SettingsPage>;
 
   const stored = p.prefs ?? {};
   const tz = stored.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -260,7 +262,7 @@ export function NotificationSettings() {
   const admin = useIsAdmin();
   const update = useUpdateProfile();
   const p = account.data?.user;
-  if (!p) return <SettingsPage title="Notifications" lead={account.error?.message ?? "Loading…"}>{null}</SettingsPage>;
+  if (!p) return <SettingsPage title="Notifications" lead={account.error?.message}>{!account.error && <SkeletonFields count={5} label="Loading notifications" />}</SettingsPage>;
 
   const stored = p.prefs ?? {};
   const email = stored.email ?? {};
@@ -384,7 +386,7 @@ export function WorkspaceSettings() {
               onSave={(v) => v.trim() && v.trim() !== name && rename.mutate(v.trim(), { onSuccess: () => saved("Workspace name") })}
             />
           ) : (
-            <span className="text-faint">Loading…</span>
+            <Skeleton className="h-7 w-[200px] rounded-[8px]" />
           )}
         </Row>
         <Row label="Who can join" hint="People join by invite. Admins invite them from Members." inline>
@@ -489,7 +491,12 @@ export function AgentSettings() {
         title="Your agents"
         hint={q.data ? `${activeCount} of ${agents.length} active. Open an agent from Agents to change its job and rules.` : undefined}
       >
-        {q.isPending && <p className="py-4 text-faint">Loading agents…</p>}
+        {q.isPending && <SkeletonRows count={3} lead="icon" lines={2} label="Loading agents" />}
+        {q.isSuccess && agents.length === 0 && (
+          <Empty icon={AgentGlyph} title="No agents yet">
+            Add one from Agents. Its job, tools and ask-first rules show up here.
+          </Empty>
+        )}
         {agents.map((ag) => (
           <div key={ag.id} className="flex min-h-14 items-center gap-3 py-2">
             <AgentMark size={18} muted={ag.paused} agent={ag} />

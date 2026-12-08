@@ -54,14 +54,14 @@ export function useStatusActions() {
 
   return {
     /** A new status after the last one of its kind. Returns it, so a task can move straight in. */
-    add: (name: string, kind: TaskStatus): StatusDef | undefined => {
+    add: (name: string, kind: TaskStatus, icon?: string): StatusDef | undefined => {
       const clean = name.trim().slice(0, 40);
       if (!clean) return;
       if (statuses.length >= 20) {
         toast.info("A project can have up to 20 statuses.");
         return;
       }
-      const s: StatusDef = { id: `s-${crypto.randomUUID().slice(0, 12)}`, name: clean, kind };
+      const s: StatusDef = { id: `s-${crypto.randomUUID().slice(0, 12)}`, name: clean, kind, ...(icon ? { icon } : {}) };
       let at = 0;
       statuses.forEach((x, i) => {
         if (KIND_ORDER[x.kind] <= KIND_ORDER[kind]) at = i + 1;
@@ -69,12 +69,21 @@ export function useStatusActions() {
       save.mutate([...statuses.slice(0, at), s, ...statuses.slice(at)]);
       return s;
     },
-    rename: (id: string, name: string) => {
-      const clean = name.trim().slice(0, 40);
-      if (clean) save.mutate(statuses.map((s) => (s.id === id ? { ...s, name: clean } : s)));
+    /** Change a status's name, kind or icon in one save. The built-ins keep their kind; an empty icon means its kind's. */
+    edit: (id: string, patch: { name?: string; kind?: TaskStatus; icon?: string }) => {
+      const name = patch.name?.trim().slice(0, 40);
+      save.mutate(
+        statuses.map((s) => {
+          if (s.id !== id) return s;
+          const next: StatusDef = { ...s, ...(name ? { name } : {}), ...(patch.kind && !isBuiltin(id) ? { kind: patch.kind } : {}) };
+          if (patch.icon !== undefined) {
+            if (patch.icon) next.icon = patch.icon;
+            else delete next.icon;
+          }
+          return next;
+        }),
+      );
     },
-    /** The built-ins keep their kind. */
-    setKind: (id: string, kind: TaskStatus) => save.mutate(statuses.map((s) => (s.id === id ? { ...s, kind } : s))),
     /** Its tasks go back to the built-in status of the same kind. */
     remove: (id: string) => save.mutate(statuses.filter((s) => s.id !== id)),
     move: (id: string, by: -1 | 1) => {

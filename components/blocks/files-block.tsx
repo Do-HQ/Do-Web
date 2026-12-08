@@ -27,6 +27,7 @@ import type { Block } from "@/lib/types";
 import { rise, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { PdfPages, type PdfInfo } from "./pdf-pages";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Kind = "image" | "pdf" | "video" | "audio" | "text" | "csv" | "doc" | "design" | "other";
 
@@ -171,6 +172,15 @@ export function FilesBlock({ block }: { block: Block }) {
               </span>
             </motion.button>
           ))}
+          {isPending &&
+            !isError &&
+            [0, 1].map((i) => (
+              <div key={`sk-${i}`} aria-hidden className="flex min-w-0 flex-col gap-2 p-1.5" style={{ opacity: 1 - i * 0.35 }}>
+                <Skeleton className="h-[92px] w-full rounded-[10px]" />
+                <Skeleton className="h-3 w-3/4" />
+                <Skeleton className="h-2.5 w-1/2" />
+              </div>
+            ))}
           {uploading.map((u) => (
             <motion.div key={u.key} layout variants={rise} initial="hidden" animate="show" exit="exit" className="flex min-w-0 flex-col gap-2 p-1.5">
               <span className="relative flex h-[92px] w-full items-end overflow-hidden rounded-[10px] bg-hover-soft p-2.5">
@@ -190,7 +200,7 @@ export function FilesBlock({ block }: { block: Block }) {
           className="flex h-[92px] flex-col items-center justify-center gap-1 rounded-xl text-[12px] text-faint transition-colors hover:bg-hover-soft hover:text-ink-2 disabled:opacity-50"
         >
           <Plus size={16} />
-          {isPending && !isError ? "Loading files…" : isError ? "Couldn't load files" : "Add or drop files"}
+          {isError ? "Couldn't load files" : "Add or drop files"}
         </button>
         <input
           ref={input}

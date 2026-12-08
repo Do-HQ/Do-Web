@@ -92,6 +92,13 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
                 <tr>{t.columns.map((c, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-left font-medium text-muted">{c}</th>)}</tr>
               </thead>
               <tbody>
+                {t.rows.length === 0 && (
+                  <tr className="border-t border-rule">
+                    <td colSpan={Math.max(1, t.columns.length)} className="px-3 py-3 text-faint">
+                      Just the header row. The sheet has no data yet.
+                    </td>
+                  </tr>
+                )}
                 {t.rows.map((r, i) => (
                   <tr key={i} className="border-t border-rule">{r.map((c, j) => <td key={j} className="whitespace-nowrap px-3 py-1.5">{c}</td>)}</tr>
                 ))}

@@ -5,10 +5,12 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { MagnifyingGlass } from "@/components/ui/icons";
+import { File, MagnifyingGlass } from "@/components/ui/icons";
 import { useDriveFiles } from "@/hooks/api/use-integrations";
 import { integrationService, type ApiFile, type DriveFile } from "@/services";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 const kind = (mime: string) =>
   mime.includes("document") ? "Doc" : mime.includes("spreadsheet") ? "Sheet" : mime.includes("presentation") ? "Slides" : mime.startsWith("image/") ? "Image" : mime === "application/pdf" ? "PDF" : "File";
@@ -50,11 +52,13 @@ export function DrivePicker({ open, onOpenChange, blockId, onAdded }: { open: bo
         </label>
         <div className={cn("-mx-2 flex max-h-[min(380px,50svh)] flex-col overflow-y-auto transition-opacity", isFetching && !isPending && "opacity-70")}>
           {isPending ? (
-            <p className="px-2 py-6 text-center text-muted">Loading Drive…</p>
+            <SkeletonRows count={5} lead="icon" label="Loading Drive files" className="px-2" />
           ) : isError ? (
             <p className="px-2 py-6 text-center text-muted">{(error as Error).message}</p>
           ) : !data?.length ? (
-            <p className="px-2 py-6 text-center text-muted">{query ? `No files called "${query}"` : "Nothing in this Drive yet."}</p>
+            <Empty icon={File} title={query ? `No files called “${query}”` : "Nothing in this Drive yet"} size="inline">
+              {query ? "Try another name." : "Files you add to Google Drive show up here."}
+            </Empty>
           ) : (
             data.map((f) => (
               <button

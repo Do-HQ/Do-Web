@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, DotsThree, PencilSimple, Trash } from "@/components/ui/icons";
-import { KIND_LABEL, StatusIcon, type StatusDef, type TaskStatus } from "@/components/ui/status";
+import { DEFAULT_ICON, KIND_LABEL, STATUS_ICONS, StatusIcon, iconOf, type StatusDef, type TaskStatus } from "@/components/ui/status";
 import { isBuiltin, useProjectStatuses, useStatusActions } from "@/hooks/api/use-statuses";
 import { cn } from "@/lib/utils";
 
@@ -48,15 +48,17 @@ function Form({ status, defaultKind, onCreated, close }: { status?: StatusDef; d
   const a = useStatusActions();
   const [name, setName] = useState(status?.name ?? "");
   const [kind, setKind] = useState<TaskStatus>(status?.kind ?? defaultKind);
+  // Empty: the kind's own icon, which follows the kind if it changes.
+  const [icon, setIcon] = useState(status?.icon && iconOf(status.kind, status.icon) === status.icon ? status.icon : "");
   const fixedKind = !!status && isBuiltin(status.id);
+  const shown = iconOf(kind, icon);
 
   const submit = () => {
     if (!name.trim()) return;
     if (status) {
-      if (name.trim() !== status.name) a.rename(status.id, name);
-      if (kind !== status.kind) a.setKind(status.id, kind);
+      if (name.trim() !== status.name || kind !== status.kind || icon !== (status.icon ?? "")) a.edit(status.id, { name, kind, icon });
     } else {
-      const s = a.add(name, kind);
+      const s = a.add(name, kind, icon || undefined);
       if (s) onCreated?.(s);
     }
     close();
@@ -81,8 +83,34 @@ function Form({ status, defaultKind, onCreated, close }: { status?: StatusDef; d
           className="h-9 rounded-[9px] bg-hover-soft px-3 text-[16px] text-ink outline-none placeholder:text-ghost focus:bg-hover sm:text-[13px]"
         />
       </label>
+      <fieldset className="flex flex-col">
+        <legend className="mb-1.5 text-[12px] text-muted">Icon</legend>
+        <div role="radiogroup" aria-label="Icon" className="grid grid-cols-10 gap-0.5 rounded-[10px] bg-hover-soft p-1">
+          {STATUS_ICONS.map((g) => {
+            const on = shown === g.name;
+            return (
+              <button
+                key={g.name}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={g.label}
+                title={g.label}
+                // Picking the kind's own icon stores nothing, so it keeps following the kind.
+                onClick={() => setIcon(g.name === DEFAULT_ICON[kind] ? "" : g.name)}
+                className={cn(
+                  "inline-flex aspect-square items-center justify-center rounded-[7px] transition-colors",
+                  on ? "bg-bg shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:bg-selected" : "hover:bg-hover",
+                )}
+              >
+                <StatusIcon status={kind} icon={g.name} size={15} />
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       <fieldset className="flex flex-col gap-1.5" disabled={fixedKind}>
-        <legend className="mb-1.5 text-[12px] text-muted">{fixedKind ? "Kind (fixed for this status)" : "Kind"}</legend>
+        <legend className="mb-1.5 text-[12px] text-muted">{fixedKind ? "Counts as (fixed for this status)" : "Counts as"}</legend>
         <div role="radiogroup" className="grid grid-cols-3 gap-1 rounded-[10px] bg-hover-soft p-1">
           {KINDS.map((k) => (
             <button
@@ -96,11 +124,12 @@ function Form({ status, defaultKind, onCreated, close }: { status?: StatusDef; d
                 kind === k ? "bg-bg font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:bg-selected" : "text-muted hover:text-ink",
               )}
             >
-              <StatusIcon status={k} size={12} />
+              <StatusIcon status={k} icon={icon || undefined} size={12} />
               {KIND_LABEL[k]}
             </button>
           ))}
         </div>
+        <p className="mt-1.5 text-[12px] text-faint">What reminders, progress and agents go by. It also sets the icon&apos;s color.</p>
       </fieldset>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={close}>

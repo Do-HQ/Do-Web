@@ -9,6 +9,7 @@ import { MarkTile, TOOLS } from "@/components/settings/integrations";
 import { SelectMenu } from "@/components/settings/settings-ui";
 import type { AgentPermission, ToolProvider } from "@/services";
 import { cn } from "@/lib/utils";
+import { SkeletonFields } from "@/components/ui/skeleton";
 
 const LEVELS: {
   value: AgentPermission["level"];
@@ -38,7 +39,7 @@ export function AgentTools({
   const { data, isPending, error } = useAgentPermissions(agentId);
   const set = useSetAgentPermission(agentId);
 
-  if (isPending) return <p className="text-faint">Loading…</p>;
+  if (isPending) return <SkeletonFields count={4} label="Loading tools" />;
   if (error) return <p className="text-faint">{error.message}</p>;
   if (!data?.length) {
     return (

@@ -7,7 +7,7 @@ import type { Comment } from "@/lib/project-store";
 const NO_MESSAGES: Comment[] = [];
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, X } from "@/components/ui/icons";
+import { ArrowUp, ChatCircle, X } from "@/components/ui/icons";
 import { useJumpTo, useProject } from "@/lib/project-store";
 import { rise, slideIn } from "@/lib/motion";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
@@ -15,11 +15,13 @@ import { CloseButton } from "@/components/ui/dialog";
 import { MentionInput } from "@/components/ui/mention-input";
 import { Mentions } from "@/lib/mentions";
 import { useDirectory } from "@/lib/directory";
+import { Empty } from "@/components/ui/empty";
 
 /** Chat contents. Shown beside the page on wide screens, in a sheet on narrow ones. */
 export function ChatBody({ inSheet }: { inSheet?: boolean }) {
   const projectId = useProject((s) => s.projectId);
-  const messages = useChat(projectId).data ?? NO_MESSAGES;
+  const chat = useChat(projectId);
+  const messages = chat.data ?? NO_MESSAGES;
   // Opened from a notification: land on that message, briefly highlighted.
   const lit = useJumpTo("message", messages.map((m) => m.id));
   const sendMessage = useSendMessage(projectId);
@@ -72,10 +74,13 @@ export function ChatBody({ inSheet }: { inSheet?: boolean }) {
         )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-4 pb-4 pt-2">
+        {chat.isSuccess && messages.length === 0 && (
+          <Empty icon={ChatCircle} title="Start the conversation" className="my-auto">
+            Ask a question, share an update, or @mention an agent to hand it work. Everyone on the project sees it.
+          </Empty>
+        )}
         <AnimatePresence initial={false}>
           {messages.map((m) => {
-            console.log(m, messages);
-
             return (
               <motion.div
                 key={m.id}

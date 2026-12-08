@@ -87,6 +87,7 @@ export function AgentBlock({ block }: { block: Block }) {
             </button>
           </MenuTrigger>
           <MenuContent>
+            {agents.length === 0 && <p className="max-w-[220px] px-2 py-1.5 text-[12px] text-faint">No agents yet. Add one from Agents, then pick it here.</p>}
             {agents.map((a) => (
               <MenuItem
                 key={a.id}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { differenceInMinutes, format, isToday, differenceInDays, parseISO } from "date-fns";
-import { Archive, Clock, Envelope, EnvelopeOpen } from "@/components/ui/icons";
+import { Archive, CheckCircle, Clock, Envelope, EnvelopeOpen, Tray } from "@/components/ui/icons";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { ProjectDot } from "@/components/ui/project-dot";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { useInbox, useUpdateInbox } from "@/hooks/api/use-inbox";
 import type { ApiNotification } from "@/lib/api/types";
 import { rise, springLayout } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import { Empty } from "@/components/ui/empty";
 
 type Filter = "unread" | "all";
 
@@ -154,13 +156,19 @@ export function InboxView() {
         </div>
 
         {isPending ? (
-          <p className="py-6 text-faint">Loading…</p>
+          <SkeletonRows count={6} lead="avatar" lines={2} meta label="Loading your inbox" className="py-2" />
         ) : error ? (
           <p className="py-6 text-faint">{error.message}</p>
         ) : visible.length === 0 ? (
-          <p className="py-6 text-faint">
-            {filter === "unread" && items.length > 0 ? "You're all caught up." : "Nothing here yet. When someone assigns you a task or @mentions you, it shows up here."}
-          </p>
+          filter === "unread" && items.length > 0 ? (
+            <Empty icon={CheckCircle} title="You're all caught up" size="page">
+              Everything here has been read. New mentions and assignments land at the top.
+            </Empty>
+          ) : (
+            <Empty icon={Tray} title="Your inbox is clear" size="page">
+              When someone assigns you a task, @mentions you or an agent hands you work, it shows up here.
+            </Empty>
+          )
         ) : (
           <ul className="-mx-2.5 flex flex-col gap-0.5">
             <AnimatePresence initial={false} mode="popLayout">

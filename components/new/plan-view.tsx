@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, ArrowsLeftRight, CalendarBlank, X } from "@/components/ui/icons";
+import { ArrowRight, ArrowsLeftRight, CalendarBlank, ListChecks, X } from "@/components/ui/icons";
 import { type } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import { dueToISO, guessAgentName, useDraft, type Plan } from "@/lib/draft-store";
@@ -19,6 +19,7 @@ import { format, parseISO } from "date-fns";
 import { useAgents, useMe } from "@/hooks/api/use-workspace";
 import { useCreateProject, useDraftPlan, useProjects } from "@/hooks/api/use-projects";
 import { COLOR_OPTIONS } from "@/lib/project-colors";
+import { Empty } from "@/components/ui/empty";
 
 /** Counts up while the planner works, so a slow local model doesn't look stuck. */
 function useElapsed(running: boolean) {
@@ -189,6 +190,11 @@ export function PlanView() {
         {plan && !drafting && (
           <>
             <p className="text-faint">Click an owner to hand a task between an agent and you. Nothing starts until you create the project.</p>
+            {plan.stages.length === 0 && (
+              <Empty icon={ListChecks} title="The plan came back empty">
+                Try describing the goal with a little more detail, like who it&apos;s for and when it&apos;s due, then draft it again.
+              </Empty>
+            )}
             <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="flex flex-col gap-8">
               {plan.stages.map((st, i) => (
                 <motion.section key={`${st.name}-${i}`} variants={stagger(0.04)} className="flex flex-col">

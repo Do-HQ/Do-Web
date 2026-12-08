@@ -23,6 +23,7 @@ import type { ApiInvite, ApiMember, ApiRole } from "@/lib/api/types";
 import { rise, spring, springLayout } from "@/lib/motion";
 import { Confirm, DANGER_TEXT, Section, SettingsPage } from "./settings-ui";
 import { cn } from "@/lib/utils";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 const ROLES: ApiRole[] = ["admin", "member", "guest"];
 const LABEL: Record<ApiRole, string> = { admin: "Admin", member: "Member", guest: "Guest" };
@@ -157,7 +158,7 @@ export function MembersSettings() {
         </div>
 
         {members.isPending ? (
-          <p className="py-10 text-center text-faint">Loading people…</p>
+          <SkeletonRows count={4} lead="avatar" lines={2} meta label="Loading people" />
         ) : members.error ? (
           <p className="py-10 text-center text-faint">{members.error.message}</p>
         ) : shown.length ? (

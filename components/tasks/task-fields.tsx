@@ -28,7 +28,7 @@ export function StatusMenu({ task, children }: { task: Task; children: React.Rea
         <MenuTrigger asChild>{children}</MenuTrigger>
         <MenuContent className="max-w-[260px]">
           {statuses.map((s) => (
-            <MenuItem key={s.id} icon={<StatusIcon status={s.kind} size={13} />} checked={current.id === s.id} onSelect={() => setStatus(task.id, s)}>
+            <MenuItem key={s.id} icon={<StatusIcon status={s.kind} icon={s.icon} size={13} />} checked={current.id === s.id} onSelect={() => setStatus(task.id, s)}>
               {s.name}
             </MenuItem>
           ))}
