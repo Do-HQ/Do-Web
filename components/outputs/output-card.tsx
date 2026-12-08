@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TextareaAutosize from "react-textarea-autosize";
 import {
@@ -22,8 +22,6 @@ import {
   ListBullets,
   Plus,
   Table,
-  TextB,
-  TextItalic,
   Trash,
   Upload,
   X,
@@ -36,6 +34,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PlatformMark } from "@/components/agents/platforms";
+import { NoteToolbar } from "@/components/blocks/note-toolbar";
 import { cn } from "@/lib/utils";
 
 const KIND_ICON = { doc: FileText, sheet: Table, image: ImageIcon, email: Envelope, checklist: ListBullets, file: FileText, link: LinkSimple } as const;
@@ -51,6 +50,8 @@ export function OutputCard({ taskId, output, agent }: { taskId: string; output: 
   const Icon = KIND_ICON[cur.content.kind];
   const onChange = (content: OutputContent) => saveOutput.mutate({ title: output.title, content });
   const canExpand = cur.content.kind === "doc" || cur.content.kind === "sheet" || cur.content.kind === "image";
+  // Writing sits straight on the page, like a note. Everything else keeps its tray.
+  const writing = cur.content.kind === "doc";
 
   const header = (inViewer: boolean) => (
     <div className={cn("flex items-center gap-2", inViewer && "h-14 shrink-0 px-4")}>
@@ -60,15 +61,24 @@ export function OutputCard({ taskId, output, agent }: { taskId: string; output: 
         <span className="text-[12px] text-faint">· {outputSummary(cur.content)}</span>
       </span>
       <VersionBadge output={output} />
-      {agent && !inViewer && <AskForChanges taskId={taskId} agent={agent} output={output.title} />}
-      <History taskId={taskId} output={output} />
-      {canExpand && !inViewer && (
-        <Tip label="Open full screen">
-          <Button variant="ghost" size="icon-sm" aria-label="Open full screen" onClick={() => setFull(true)}>
-            <ArrowsOut size={14} />
-          </Button>
-        </Tip>
-      )}
+      {/* Out of the way until you're on the work (or a menu of theirs is open); always there on touch. */}
+      <span
+        className={cn(
+          "flex shrink-0 items-center gap-0.5",
+          !inViewer &&
+            "opacity-0 transition-opacity duration-150 group-focus-within/work:opacity-100 group-hover/work:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100",
+        )}
+      >
+        {agent && !inViewer && <AskForChanges taskId={taskId} agent={agent} output={output.title} />}
+        <History taskId={taskId} output={output} />
+        {canExpand && !inViewer && (
+          <Tip label="Open full screen">
+            <Button variant="ghost" size="icon-sm" aria-label="Open full screen" onClick={() => setFull(true)}>
+              <ArrowsOut size={14} />
+            </Button>
+          </Tip>
+        )}
+      </span>
       {inViewer && (
         <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setFull(false)}>
           <X size={16} />
@@ -78,20 +88,20 @@ export function OutputCard({ taskId, output, agent }: { taskId: string; output: 
   );
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="group/work flex flex-col gap-2.5">
       {header(false)}
-      <div className="rounded-[14px] bg-hover-soft p-1">
+      <div className={cn(!writing && "rounded-[14px] bg-hover-soft p-1")}>
         <Body key={cur.id} content={cur.content} onChange={onChange} />
       </div>
       {cur.content.source && <SourceLink url={cur.content.source} />}
       <Viewer open={full} onOpenChange={setFull} title={output.title}>
         {header(true)}
-        <div className="min-h-0 flex-1 overflow-auto bg-hover-soft px-3 py-6 sm:px-10">
-          <div className={cn("mx-auto rounded-2xl bg-bg p-2 sm:p-6", cur.content.kind === "sheet" ? "max-w-[1400px]" : "max-w-[760px]")}>
+        <div className={cn("min-h-0 flex-1 overflow-auto px-4 sm:px-10", writing ? "pb-16 pt-4 sm:pt-8" : "bg-hover-soft py-6")}>
+          <div className={cn("mx-auto", writing ? "max-w-[680px]" : "rounded-2xl bg-bg p-2 sm:p-6", cur.content.kind === "sheet" ? "max-w-[1400px]" : !writing && "max-w-[760px]")}>
             <Body key={`full-${cur.id}`} content={cur.content} onChange={onChange} large />
           </div>
           {cur.content.source && (
-            <div className="mx-auto mt-3 max-w-[760px]">
+            <div className={cn("mx-auto mt-3", writing ? "max-w-[680px]" : "max-w-[760px]")}>
               <SourceLink url={cur.content.source} />
             </div>
           )}
@@ -288,13 +298,17 @@ function SourceLink({ url }: { url: string }) {
 
 /* ---------- Doc ---------- */
 
+/**
+ * Writing an agent handed in: plain type on the page, edited in place. Select
+ * text for the same floating toolbar a note has. Edits save as you type.
+ */
 function DocEditor({ html, onChange, large }: { html: string; onChange: (html: string) => void; large?: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [StarterKit.configure({ heading: { levels: [2, 3] } })],
+    extensions: [StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true, defaultProtocol: "https" } })],
     content: html,
-    editorProps: { attributes: { class: cn("squircle-prose outline-none", large ? "min-h-[50svh]" : "min-h-[80px]") } },
+    editorProps: { attributes: { "aria-label": "Document", class: cn("squircle-prose outline-none", large && "min-h-[50svh]") } },
     onUpdate: ({ editor: e }) => {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => onChange(e.getHTML()), 400);
@@ -302,44 +316,14 @@ function DocEditor({ html, onChange, large }: { html: string; onChange: (html: s
   });
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
-    <div className="flex flex-col">
-      <DocToolbar editor={editor} />
-      <EditorContent editor={editor} className={cn("rounded-[11px] bg-bg", large ? "px-2 py-2 sm:px-6" : "px-4 py-3")} />
-    </div>
+    <>
+      {editor && <NoteToolbar editor={editor} without={DOC_WITHOUT} />}
+      <EditorContent editor={editor} className="max-w-full" />
+    </>
   );
 }
-
-function DocToolbar({ editor }: { editor: Editor | null }) {
-  const [, force] = useState(0);
-  useEffect(() => {
-    if (!editor) return;
-    const re = () => force((n) => n + 1);
-    editor.on("selectionUpdate", re).on("transaction", re);
-    return () => {
-      editor.off("selectionUpdate", re).off("transaction", re);
-    };
-  }, [editor]);
-  if (!editor) return <div className="h-8" />;
-  const btn = (on: boolean) => cn("inline-flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-[12px] transition-colors", on ? "bg-bg text-ink" : "text-muted hover:bg-hover hover:text-ink");
-  return (
-    <div className="flex items-center gap-0.5 px-1 pb-1">
-      <button type="button" aria-label="Heading" aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} className={cn(btn(editor.isActive("heading", { level: 2 })), "font-semibold")}>
-        H
-      </button>
-      <button type="button" aria-label="Bold" aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()} className={btn(editor.isActive("bold"))}>
-        <TextB size={14} />
-      </button>
-      <button type="button" aria-label="Italic" aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()} className={btn(editor.isActive("italic"))}>
-        <TextItalic size={14} />
-      </button>
-      <button type="button" aria-label="Bulleted list" aria-pressed={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()} className={btn(editor.isActive("bulletList"))}>
-        <ListBullets size={14} />
-      </button>
-      <span className="flex-1" />
-      <span className="pr-1.5 text-[11px] text-ghost">Edits save as you type</span>
-    </div>
-  );
-}
+// A handed-in doc has two heading sizes and no to-do lists.
+const DOC_WITHOUT = ["h1", "todo"];
 
 /* ---------- Sheet ---------- */
 

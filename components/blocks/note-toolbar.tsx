@@ -54,7 +54,7 @@ const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator
  * heading, list, to-do, quote or code, and mark text bold, italic, underlined,
  * struck through, as code or as a link. Every button keeps the selection.
  */
-export function NoteToolbar({ editor }: { editor: Editor }) {
+export function NoteToolbar({ editor, without }: { editor: Editor; /** Kinds this editor can't make, by key (like "todo"). */ without?: string[] }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -72,6 +72,7 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState(false);
   const run = (fn: (c: Chain) => Chain) => fn(editor.chain().focus()).run();
   const kind = KINDS.find((k) => k.key === s.kind)!;
+  const kinds = without ? MENU.filter((k) => !without.includes(k.key)) : MENU;
 
   // A new selection starts fresh (typing a link moves focus out of the editor, so blur can't be the signal).
   useEffect(() => {
@@ -110,7 +111,7 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
             {menu && (
               <div role="menu" className="float-surface absolute left-0 top-full z-10 mt-2 w-[208px] rounded-xl bg-float p-1.5">
                 <p className="px-2 pb-1 pt-1 text-[12px] text-faint">Turn into</p>
-                {MENU.map((k) => (
+                {kinds.map((k) => (
                   <button
                     key={k.key}
                     type="button"
