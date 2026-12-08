@@ -5,7 +5,8 @@ import { motion } from "motion/react";
 import { ArrowRight } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { springSoft } from "@/lib/motion";
-import { BrandLogo } from "./logo";
+import { cn } from "@/lib/utils";
+import { SITE_COLUMN } from "./site-chrome";
 
 const SENSES = [
   {
@@ -28,22 +29,17 @@ const item = {
 };
 
 /**
- * The whole homepage: a dictionary entry, as on the original Squircle, and the
- * two doors in. Everything else lives in the app.
+ * The homepage: a dictionary entry, as on the original Squircle, and the two
+ * doors in. The header and footer come from the marketing layout.
  */
 export function Hero({ signedIn }: { signedIn: boolean }) {
   return (
-    <section className="flex min-h-svh flex-col">
-      <header className="flex justify-center px-4 pt-6">
-        <BrandLogo size="lg" />
-      </header>
-
-      <div className="mx-auto flex w-full max-w-[640px] flex-1 items-center px-6 pb-16 sm:px-10">
+    <section className={cn(SITE_COLUMN, "flex flex-1 items-center pb-16 pt-6")}>
         <motion.div
           initial="hidden"
           animate="show"
           transition={{ staggerChildren: 0.08, delayChildren: 0.1 }}
-          className="w-full"
+          className="w-full max-w-[560px]"
         >
           <motion.h1
             variants={item}
@@ -114,11 +110,6 @@ export function Hero({ signedIn }: { signedIn: boolean }) {
             )}
           </motion.div>
         </motion.div>
-      </div>
-
-      <footer className="pb-6 text-center text-[12px] text-faint">
-        © {new Date().getFullYear()} Squircle
-      </footer>
     </section>
   );
 }
