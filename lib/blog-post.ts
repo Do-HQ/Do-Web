@@ -6,9 +6,18 @@ import { textToHtml } from "@/lib/markdown-lite";
   while writing is what gets published.
 
   A post's body can use paragraphs, "## Section" headings, **bold**, *italic*,
-  [links](https://…) and bullet or numbered lists. Any HTML typed into it is
-  shown as text, never run.
+  [links](https://…), bullet or numbered lists, and pictures uploaded from the
+  admin: ![what it shows](its address) on a line of its own. Any HTML typed
+  into it is shown as text, never run.
 */
+
+/** Where an uploaded blog picture is served. */
+export const blogImagePath = (id: string) => `/api/blog/images/${id}`;
+const IMAGE_PATH = "/api/blog/images/[0-9a-fA-F-]{36}";
+/** Whether a cover is one of our own uploaded pictures. */
+export const isBlogImage = (src: string) => new RegExp(`^${IMAGE_PATH}$`).test(src);
+// A paragraph that is one uploaded picture. Only our own pictures: the site loads no others.
+const PICTURE = new RegExp(`<p>!\\[([^\\]]*)\\]\\((${IMAGE_PATH})\\)</p>`, "g");
 
 /** A post as the API stores it. */
 export type StoredPost = {
@@ -19,7 +28,7 @@ export type StoredPost = {
   topic: string;
   author: string;
   role: string;
-  /** A picture's address; empty means a cover is drawn. */
+  /** An uploaded picture's address; empty means a cover is drawn. */
   cover: string;
   /** Markdown. */
   body: string;
@@ -65,6 +74,7 @@ export function renderBody(body: string): { html: string; sections: Post["sectio
   // "## Section" is the post's top heading level (the title is the page's h1).
   const html = textToHtml(body.replace(/</g, LT).replace(/^##\s+/gm, "# "))
     .replaceAll(LT, "&lt;")
+    .replace(PICTURE, (_, alt: string, src: string) => `<img src="${src}" alt="${alt.replace(/"/g, "&quot;")}" loading="lazy">`)
     .replace(/<h2>(.*?)<\/h2>/g, (_, title: string) => {
       const id = slugify(title) || `section-${sections.length + 1}`;
       sections.push({ id, title: title.replace(/<[^>]+>/g, "") });

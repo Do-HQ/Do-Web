@@ -1,23 +1,19 @@
 import Link from "next/link";
-import { Besley } from "next/font/google";
 import { type Post, postDay } from "@/lib/blog-post";
 import { cn } from "@/lib/utils";
 import { CoverPattern, Sticker, coverLook } from "./cover-art";
 
 /*
-  The blog is the one colorful corner of the site: a serif for headlines and a
-  bright cover on every post. Everything else keeps the site's type and tokens.
+  The blog is the one colorful corner of the site: a bright cover on every
+  post. Its type is the site's own, like everywhere else.
 */
-const besley = Besley({ subsets: ["latin"], variable: "--font-blog", display: "swap" });
 
-/** Put on the blog's outermost element, so `serif` has a font to use. */
-export const blogFont = besley.variable;
 /** Blog headlines. */
-export const serif = "font-[family-name:var(--font-blog),Georgia,serif] font-normal tracking-[-0.015em] text-ink";
+export const headline = "font-semibold tracking-[-0.03em] text-ink";
 
 /** How a post's body is set: the same on the post page and in the admin's preview. */
 export const articleClass =
-  "flex min-w-0 flex-col gap-[1.1em] text-[17px] leading-[1.7] text-ink-2 [&_a]:text-accent-ink [&_a]:underline [&_a]:decoration-from-font [&_a]:underline-offset-2 [&_h2]:mt-7 [&_h2]:scroll-mt-8 [&_h2]:text-balance [&_h2]:font-[family-name:var(--font-blog),Georgia,serif] [&_h2]:text-[26px] [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:tracking-[-0.015em] [&_h2]:text-ink [&_h3]:mt-2 [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3]:leading-snug [&_h3]:text-ink [&_li]:mt-1.5 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-ink [&_ul]:list-disc [&_ul]:pl-5";
+  "flex min-w-0 flex-col gap-[1.1em] text-[17px] leading-[1.7] text-ink-2 [&_a]:text-accent-ink [&_a]:underline [&_a]:decoration-from-font [&_a]:underline-offset-2 [&_h2]:mt-7 [&_h2]:scroll-mt-8 [&_h2]:text-balance [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:leading-[1.25] [&_h2]:tracking-[-0.02em] [&_h2]:text-ink [&_img]:my-2 [&_img]:w-full [&_img]:rounded-[6px] [&_img]:outline [&_img]:outline-1 [&_img]:-outline-offset-1 [&_img]:outline-black/10 dark:[&_img]:outline-white/10 [&_h3]:mt-2 [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3]:leading-snug [&_h3]:text-ink [&_li]:mt-1.5 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-ink [&_ul]:list-disc [&_ul]:pl-5";
 
 /* ---------- Covers ---------- */
 
@@ -77,7 +73,7 @@ export function PostCard({ post }: { post: Post }) {
   return (
     <Link href={`/blog/${post.slug}`} className="group flex min-w-0 flex-col outline-none">
       <PostCover post={post} className="transition-opacity duration-150 group-hover:opacity-90 group-focus-visible:opacity-90" />
-      <span className={cn(serif, "mt-4 text-balance text-[21px] leading-[1.2] decoration-from-font underline-offset-4 group-hover:underline group-focus-visible:underline")}>{post.title}</span>
+      <span className={cn(headline, "mt-4 text-balance text-[17px] leading-[1.3] tracking-[-0.015em] decoration-from-font underline-offset-4 group-hover:underline group-focus-visible:underline")}>{post.title}</span>
       <span className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{post.summary}</span>
       <Byline post={post} className="mt-3" />
     </Link>

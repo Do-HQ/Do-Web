@@ -6,15 +6,31 @@ import { useRouter } from "next/navigation";
 import TextareaAutosize from "react-textarea-autosize";
 import { toast } from "sonner";
 import { deletePost, savePost, type PostDraft } from "@/app/admin/actions";
-import { Byline, PostCover, articleClass, blogFont, serif } from "@/components/marketing/blog-kit";
+import { Byline, PostCover, articleClass, headline } from "@/components/marketing/blog-kit";
 import { SITE_COLUMN } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
-import { ArrowRight, ArrowUpRight, Trash, Upload } from "@/components/ui/icons";
+import { ArrowRight, ArrowUpRight, Image as ImageIcon, Trash, Upload } from "@/components/ui/icons";
 import { readMinutes, readPostFile, renderBody, slugify, type StoredPost } from "@/lib/blog-post";
 import { cn } from "@/lib/utils";
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+const PICTURES = "image/png,image/jpeg,image/webp";
+
+/** Sends a picture to the blog and answers with its address, or says what went wrong. */
+async function uploadPicture(f: File): Promise<{ url: string } | { message: string }> {
+  if (!PICTURES.split(",").includes(f.type)) return { message: "Choose a PNG, JPEG or WebP picture." };
+  if (f.size > 5 << 20) return { message: "Pictures can be up to 5 MB. Choose a smaller one." };
+  try {
+    const res = await fetch("/api/admin/blog/images", { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } });
+    const data = (await res.json().catch(() => null)) as { url?: string; error?: { message?: string } } | null;
+    if (res.ok && data?.url) return { url: data.url };
+    return { message: data?.error?.message ?? "The picture didn't upload. Try again." };
+  } catch {
+    return { message: "The picture didn't upload. Check your connection and try again." };
+  }
+}
 
 const field = "w-full rounded-lg bg-hover-soft px-2.5 text-[16px] text-ink outline-none transition-colors duration-150 placeholder:text-ghost focus:bg-hover sm:text-[13px]";
 const label = "mb-1.5 block text-[12px] text-muted";
@@ -38,6 +54,11 @@ export function PostEditor({ post, author, role }: { post: StoredPost | null; au
   const [confirming, setConfirming] = useState(false);
   const [busy, start] = useTransition();
   const file = useRef<HTMLInputElement>(null);
+  const coverFile = useRef<HTMLInputElement>(null);
+  const pictureFile = useRef<HTMLInputElement>(null);
+  const bodyBox = useRef<HTMLTextAreaElement>(null);
+  // Which picture is on its way up, so only that button waits.
+  const [uploading, setUploading] = useState<"cover" | "picture" | null>(null);
 
   const set = <K extends keyof PostDraft>(k: K, v: PostDraft[K]) => setD((cur) => ({ ...cur, [k]: v, ...(k === "title" && !ownSlug ? { slug: slugify(String(v)).slice(0, 80) } : {}) }));
   const dirty = !saved || (Object.keys(d) as (keyof PostDraft)[]).some((k) => d[k] !== saved[k]);
@@ -88,8 +109,39 @@ export function PostEditor({ post, author, role }: { post: StoredPost | null; au
     toast.success(`Brought in ${f.name}. Check it, then save.`);
   };
 
+  const addCover = async (f?: File) => {
+    if (!f) return;
+    setError("");
+    setUploading("cover");
+    const res = await uploadPicture(f);
+    setUploading(null);
+    if ("message" in res) return setError(res.message);
+    set("cover", res.url);
+  };
+
+  /** Uploads a picture and puts it in the post where the cursor is, on a line of its own. */
+  const addPicture = async (f?: File) => {
+    if (!f) return;
+    const box = bodyBox.current;
+    const at = box ? box.selectionStart : d.body.length;
+    setError("");
+    setUploading("picture");
+    const res = await uploadPicture(f);
+    setUploading(null);
+    if ("message" in res) return setError(res.message);
+    const before = d.body.slice(0, at).replace(/\n*$/, "");
+    const after = d.body.slice(at).replace(/^\n*/, "");
+    const lead = before ? `${before}\n\n![` : "![";
+    set("body", `${lead}](${res.url})${after ? `\n\n${after}` : ""}`);
+    // Leave the cursor where the picture's description goes.
+    requestAnimationFrame(() => {
+      box?.focus();
+      box?.setSelectionRange(lead.length, lead.length);
+    });
+  };
+
   return (
-    <main className={cn(SITE_COLUMN, blogFont, "flex-1 pb-24 pt-8")}>
+    <main className={cn(SITE_COLUMN, "flex-1 pb-24 pt-8")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/admin/blog" className="-ml-2.5 inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px] text-muted outline-none transition-colors duration-150 hover:bg-hover hover:text-ink focus-visible:bg-hover">
           <ArrowRight size={14} className="rotate-180" />
@@ -198,20 +250,65 @@ export function PostEditor({ post, author, role }: { post: StoredPost | null; au
             </div>
           </div>
           <div>
-            <label htmlFor="post-cover" className={label}>
+            <span id="post-cover-label" className={label}>
               Cover picture (optional)
-            </label>
-            <input id="post-cover" value={d.cover} onChange={(e) => set("cover", e.target.value)} maxLength={500} inputMode="url" spellCheck={false} placeholder="https://… Leave empty and a cover is drawn for you" className={cn(field, "h-9")} />
+            </span>
+            <div role="group" aria-labelledby="post-cover-label" className="flex items-center gap-3">
+              {d.cover && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={d.cover} alt="The cover you chose" className="aspect-[16/9] h-[54px] shrink-0 rounded-[6px] object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10" />
+              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button variant="soft" size="md" disabled={uploading !== null} onClick={() => coverFile.current?.click()} className="active:scale-[0.96]">
+                  <Upload size={13} />
+                  {uploading === "cover" ? "Uploading…" : d.cover ? "Replace picture" : "Upload a picture"}
+                </Button>
+                {d.cover && (
+                  <Button variant="quiet" size="md" disabled={uploading !== null} onClick={() => set("cover", "")}>
+                    Remove
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={coverFile}
+                type="file"
+                accept={PICTURES}
+                hidden
+                onChange={(e) => {
+                  void addCover(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-pretty text-[12px] leading-relaxed text-muted">
+              {d.cover ? "Remove it and a cover is drawn for you." : "PNG, JPEG or WebP, up to 5 MB. Wide pictures fit best. Leave it empty and a cover is drawn for you."}
+            </p>
           </div>
           <div>
             <div className="mb-1.5 flex items-end justify-between gap-3">
               <label htmlFor="post-body" className="text-[12px] text-muted">
                 Post
               </label>
-              <Button variant="quiet" size="sm" onClick={() => file.current?.click()}>
-                <Upload size={12} />
-                Bring in a Markdown file
-              </Button>
+              <span className="flex flex-wrap items-center justify-end gap-1">
+                <Button variant="quiet" size="sm" disabled={uploading !== null} onClick={() => pictureFile.current?.click()}>
+                  <ImageIcon size={12} />
+                  {uploading === "picture" ? "Uploading…" : "Add a picture"}
+                </Button>
+                <Button variant="quiet" size="sm" onClick={() => file.current?.click()}>
+                  <Upload size={12} />
+                  Bring in a Markdown file
+                </Button>
+              </span>
+              <input
+                ref={pictureFile}
+                type="file"
+                accept={PICTURES}
+                hidden
+                onChange={(e) => {
+                  void addPicture(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
               <input
                 ref={file}
                 type="file"
@@ -225,6 +322,7 @@ export function PostEditor({ post, author, role }: { post: StoredPost | null; au
             </div>
             <TextareaAutosize
               id="post-body"
+              ref={bodyBox}
               value={d.body}
               onChange={(e) => set("body", e.target.value)}
               minRows={16}
@@ -232,7 +330,7 @@ export function PostEditor({ post, author, role }: { post: StoredPost | null; au
               className={cn(field, "resize-none py-2.5 leading-[1.6]")}
             />
             <p className="mt-1.5 text-pretty text-[12px] leading-relaxed text-muted">
-              Start a line with ## for a section heading. Use **bold**, *italic*, [a link](https://…), and lines starting with - or 1. for lists.
+              Start a line with ## for a section heading. Use **bold**, *italic*, [a link](https://…), and lines starting with - or 1. for lists. A picture you add shows as ![ ](…); write what it shows between the square brackets, for people who can’t see it.
             </p>
           </div>
           {saved && (
@@ -247,7 +345,7 @@ export function PostEditor({ post, author, role }: { post: StoredPost | null; au
         <section aria-label="Preview" className="min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100svh-48px)] lg:self-start lg:overflow-y-auto">
           <p className="mb-3 text-[12px] text-muted">Preview</p>
           <PostCover post={{ slug: d.slug || "new-post", topic: d.topic || "Product", cover: /^(https:\/\/|\/)/.test(d.cover) ? d.cover : undefined }} large />
-          <h2 className={cn(serif, "mt-6 text-balance text-[30px] leading-[1.08]")}>{d.title || "Your title"}</h2>
+          <h2 className={cn(headline, "mt-6 text-balance text-[28px] leading-[1.12]")}>{d.title || "Your title"}</h2>
           <span className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
             <Byline post={{ author: d.author || undefined, date: d.date }} />
             <span aria-hidden>·</span>

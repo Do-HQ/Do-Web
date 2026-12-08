@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PostSections } from "@/components/marketing/post-sections";
 import { SITE_COLUMN } from "@/components/marketing/site-chrome";
-import { Byline, PostCard, PostCover, articleClass, blogFont, serif } from "@/components/marketing/blog-kit";
+import { Byline, PostCard, PostCover, articleClass, headline } from "@/components/marketing/blog-kit";
 import { allPosts, getPost, topicSlug } from "@/lib/server/blog";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,7 @@ export default async function PostPage({ params }: Props) {
     .slice(0, 3);
 
   return (
-    <main className={cn(SITE_COLUMN, blogFont, "flex-1 pb-20 pt-12")}>
+    <main className={cn(SITE_COLUMN, "flex-1 pb-20 pt-12")}>
       <header className="flex flex-col items-center text-center">
         <nav aria-label="Where this post is" className="flex items-center gap-0.5 text-[13px] text-muted">
           <Link href="/blog" className={crumb}>
@@ -50,7 +50,7 @@ export default async function PostPage({ params }: Props) {
             {post.topic}
           </Link>
         </nav>
-        <h1 className={cn(serif, "mt-4 text-balance text-[34px] leading-[1.06] sm:text-[52px]")}>{post.title}</h1>
+        <h1 className={cn(headline, "mt-4 max-w-[860px] text-balance text-[32px] leading-[1.1] sm:text-[44px]")}>{post.title}</h1>
         <span className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[13px] text-muted">
           <Byline post={post} />
           <span aria-hidden>·</span>
@@ -80,7 +80,7 @@ export default async function PostPage({ params }: Props) {
 
       {more.length > 0 && (
         <section className="mt-24">
-          <h2 className={cn(serif, "text-[28px] leading-none")}>Keep reading</h2>
+          <h2 className={cn(headline, "text-[22px] leading-none")}>Keep reading</h2>
           <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {more.map((p) => (
               <PostCard key={p.slug} post={p} />

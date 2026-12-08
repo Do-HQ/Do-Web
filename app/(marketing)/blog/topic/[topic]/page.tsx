@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PostCard, serif } from "@/components/marketing/blog-kit";
+import { PostCard, headline } from "@/components/marketing/blog-kit";
 import { BlogShell } from "@/components/marketing/blog-shell";
 import { allTopics } from "@/lib/server/blog";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export default async function TopicPage({ params }: Props) {
   if (!topic) notFound();
   return (
     <BlogShell>
-      <h1 className={cn(serif, "text-[32px] leading-none md:pt-0.5")}>{topic.name}</h1>
+      <h1 className={cn(headline, "text-[28px] leading-none md:pt-0.5")}>{topic.name}</h1>
       <div className="mt-8 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
         {topic.posts.map((p) => (
           <PostCard key={p.slug} post={p} />

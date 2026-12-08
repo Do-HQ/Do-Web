@@ -49,7 +49,7 @@ type Font = { name: string; data: ArrayBuffer; weight: 400 | 500 | 600; style: "
  * fails the image is still drawn, in the built-in typeface.
  */
 const fonts = new Map<string, Promise<Font | null>>();
-function font(name: "Geist" | "Besley", weight: Font["weight"]): Promise<Font | null> {
+function font(name: "Geist", weight: Font["weight"]): Promise<Font | null> {
   const key = `${name}-${weight}`;
   if (!fonts.has(key)) {
     const load = (async (): Promise<Font | null> => {
@@ -79,19 +79,18 @@ export type ShareImage = {
   note?: string;
   /** Decides the cover: a post's own address gives the post's own cover. */
   cover: string;
-  /** Blog posts set their title in the blog's serif. */
-  serif?: boolean;
+  /** The post's own cover picture, as a data: address, shown in place of the drawn one. */
+  picture?: string;
 };
 
 /** Draws the share picture. */
-export async function shareImage({ kicker, title, note, cover, serif }: ShareImage) {
-  const loaded = (await Promise.all([font("Geist", 500), font("Geist", 600), serif ? font("Besley", 400) : null])).filter((f): f is Font => f !== null);
+export async function shareImage({ kicker, title, note, cover, picture }: ShareImage) {
+  const loaded = (await Promise.all([font("Geist", 500), font("Geist", 600)])).filter((f): f is Font => f !== null);
   const has = (name: string) => loaded.some((f) => f.name === name);
   const sans = has("Geist") ? "Geist" : undefined;
-  const display = serif && has("Besley") ? "Besley" : sans;
   const shown = title.length > 110 ? `${title.slice(0, 108).trimEnd()}…` : title;
   // Long titles step down so they stay inside four lines.
-  const big = serif ? (shown.length > 70 ? 50 : shown.length > 40 ? 58 : 68) : shown.length > 60 ? 54 : 66;
+  const big = shown.length > 70 ? 48 : shown.length > 40 ? 56 : 66;
 
   return new ImageResponse(
     (
@@ -105,13 +104,13 @@ export async function shareImage({ kicker, title, note, cover, serif }: ShareIma
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             {kicker && <span style={{ fontSize: 24, fontWeight: 500, color: MUTED, marginBottom: 18 }}>{kicker}</span>}
-            <span style={{ fontFamily: display, fontSize: big, fontWeight: display === "Besley" ? 400 : 600, lineHeight: 1.08, letterSpacing: display === "Besley" ? -1 : -2 }}>{shown}</span>
+            <span style={{ fontSize: big, fontWeight: 600, lineHeight: 1.08, letterSpacing: -2 }}>{shown}</span>
             {note && <span style={{ fontSize: 24, fontWeight: 500, color: MUTED, marginTop: 26 }}>{note}</span>}
           </div>
         </div>
         <div style={{ display: "flex", width: 508, padding: "28px 28px 28px 0" }}>
           {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-          <img src={coverPicture(cover, 480, 574)} width={480} height={574} style={{ borderRadius: 30 }} />
+          <img src={picture ?? coverPicture(cover, 480, 574)} width={480} height={574} style={{ borderRadius: 30, objectFit: "cover" }} />
         </div>
       </div>
     ),
