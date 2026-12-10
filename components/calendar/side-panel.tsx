@@ -4,20 +4,55 @@ import { useProjects } from "@/hooks/api/use-projects";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, isWithinInterval, startOfMonth, startOfWeek } from "date-fns";
-import { CaretLeft, CaretRight, Check, MagnifyingGlass, X } from "@/components/ui/icons";
-import { AgentMark } from "@/components/ui/identity";
+import {
+  addMonths,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  isToday,
+  isWithinInterval,
+  startOfMonth,
+  startOfWeek,
+} from "date-fns";
+import {
+  CaretLeft,
+  CaretRight,
+  Check,
+  MagnifyingGlass,
+  X,
+} from "@/components/ui/icons";
 import { Switch } from "@/components/ui/switch";
 import { useProjectColors } from "@/lib/project-colors";
 import { dayKey, useMyCalendar, type CalItem } from "@/lib/calendar-data";
 import { springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { NO_PROJECT, rangeOf, useCalendarUi, WEEK, type CalView } from "./calendar-store";
+import {
+  NO_PROJECT,
+  rangeOf,
+  useCalendarUi,
+  WEEK,
+  type CalView,
+} from "./calendar-store";
 
 const label = "px-2 pb-1 text-[11px] font-medium text-faint";
 
 /** Mini month, search, project filters and display toggles. Same content in the desktop panel and the phone sheet. */
-export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Date; view: CalView; items: CalItem[]; visible: CalItem[]; onPick: (d: Date) => void }) {
+export function SidePanel({
+  cursor,
+  view,
+  items,
+  visible,
+  onPick,
+}: {
+  cursor: Date;
+  view: CalView;
+  items: CalItem[];
+  visible: CalItem[];
+  onPick: (d: Date) => void;
+}) {
   const ui = useCalendarUi();
   const myCal = useMyCalendar();
   const colors = useProjectColors((s) => s.colors);
@@ -31,13 +66,26 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
     counts[k] = (counts[k] ?? 0) + 1;
   }
 
-  const projects = [...loaded.map((p) => ({ id: p.id, name: p.name, color: colors[p.id] ?? p.color })), { id: NO_PROJECT, name: "No project", color: "var(--faint)" }];
+  const projects = [
+    ...loaded.map((p) => ({
+      id: p.id,
+      name: p.name,
+      color: colors[p.id] ?? p.color,
+    })),
+    { id: NO_PROJECT, name: "No project", color: "var(--faint)" },
+  ];
   const allIds = projects.map((p) => p.id);
   const anyHidden = Object.keys(ui.hidden).length > 0;
 
   return (
     <div className="flex flex-col gap-5">
-      <MiniMonth cursor={cursor} view={view} weekends={ui.weekends} items={visible} onPick={onPick} />
+      <MiniMonth
+        cursor={cursor}
+        view={view}
+        weekends={ui.weekends}
+        items={visible}
+        onPick={onPick}
+      />
 
       <label className="flex h-8 items-center gap-2 rounded-[8px] bg-hover-soft px-2 text-muted transition-colors focus-within:bg-hover">
         <MagnifyingGlass size={14} className="shrink-0" />
@@ -49,7 +97,12 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
           className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-faint"
         />
         {ui.query && (
-          <button type="button" aria-label="Clear search" onClick={() => ui.set({ query: "" })} className="inline-flex size-5 items-center justify-center rounded-[5px] hover:bg-selected hover:text-ink">
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => ui.set({ query: "" })}
+            className="inline-flex size-5 items-center justify-center rounded-[5px] hover:bg-selected hover:text-ink"
+          >
             <X size={11} />
           </button>
         )}
@@ -59,7 +112,11 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
         <div className="flex items-center pr-1">
           <h3 className={cn(label, "flex-1")}>Projects</h3>
           {anyHidden && (
-            <button type="button" onClick={ui.showAllProjects} className="pb-1 text-[11px] font-medium text-faint transition-colors hover:text-ink-2">
+            <button
+              type="button"
+              onClick={ui.showAllProjects}
+              className="pb-1 text-[11px] font-medium text-faint transition-colors hover:text-ink-2"
+            >
               Show all
             </button>
           )}
@@ -77,8 +134,17 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
                   className="flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-[8px] px-2 text-left transition-colors hover:bg-hover"
                 >
                   <Box on={on} color={p.color} />
-                  <span className={cn("min-w-0 flex-1 truncate transition-colors", on ? "text-ink-2" : "text-faint")}>{p.name}</span>
-                  <span className="text-[11px] tabular-nums text-faint transition-opacity group-hover/row:opacity-0">{counts[p.id] ?? ""}</span>
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate transition-colors",
+                      on ? "text-ink-2" : "text-faint",
+                    )}
+                  >
+                    {p.name}
+                  </span>
+                  <span className="text-[11px] tabular-nums text-faint transition-opacity group-hover/row:opacity-0">
+                    {counts[p.id] ?? ""}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -95,28 +161,68 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
 
       <section>
         <h3 className={label}>Show</h3>
-        <Toggle label="Tasks" hint="Due dates" checked={ui.showTasks} onChange={(v) => ui.set({ showTasks: v })} />
-        <Toggle label="Meetings" checked={ui.showMeetings} onChange={(v) => ui.set({ showMeetings: v })} />
-        <Toggle label="Agent runs" icon={<AgentMark size={13} />} checked={ui.showRuns} onChange={(v) => ui.set({ showRuns: v })} />
+        <Toggle
+          label="Tasks"
+          hint="Due dates"
+          checked={ui.showTasks}
+          onChange={(v) => ui.set({ showTasks: v })}
+        />
+        <Toggle
+          label="Meetings"
+          checked={ui.showMeetings}
+          onChange={(v) => ui.set({ showMeetings: v })}
+        />
+        <Toggle
+          label="Agent runs"
+          checked={ui.showRuns}
+          onChange={(v) => ui.set({ showRuns: v })}
+        />
         {myCal.data?.sources.length ? (
-          <Toggle label="My calendar" hint={myCal.data.sources.map((s) => (s === "microsoft" ? "Outlook" : "Google")).join(" and ") + " · only you see it"} checked={ui.showMyCalendar} onChange={(v) => ui.set({ showMyCalendar: v })} />
+          <Toggle
+            label="Calendar"
+            hint={
+              myCal.data.sources
+                .map((s) => (s === "microsoft" ? "Outlook" : "Google"))
+                .join(" and ") + " · only you see it"
+            }
+            checked={ui.showMyCalendar}
+            onChange={(v) => ui.set({ showMyCalendar: v })}
+          />
         ) : null}
-        <Toggle label="Only mine" hint="Yours and ones you're in" checked={ui.onlyMine} onChange={(v) => ui.set({ onlyMine: v })} />
+        <Toggle
+          label="Mine"
+          hint="Yours and ones you're in"
+          checked={ui.onlyMine}
+          onChange={(v) => ui.set({ onlyMine: v })}
+        />
       </section>
 
       <section>
         <h3 className={label}>Layout</h3>
-        <Toggle label="Weekends" checked={ui.weekends} onChange={(v) => ui.set({ weekends: v })} />
-        <Toggle label="Week numbers" checked={ui.weekNumbers} onChange={(v) => ui.set({ weekNumbers: v })} />
+        <Toggle
+          label="Weekends"
+          checked={ui.weekends}
+          onChange={(v) => ui.set({ weekends: v })}
+        />
+        <Toggle
+          label="Week numbers"
+          checked={ui.weekNumbers}
+          onChange={(v) => ui.set({ weekNumbers: v })}
+        />
       </section>
 
       {myCal.data?.problems.map((p) => (
-        <p key={p} className="px-2 text-[11px] leading-relaxed text-warn-ink">{p}</p>
+        <p key={p} className="px-2 text-[11px] leading-relaxed text-warn-ink">
+          {p}
+        </p>
       ))}
       {!myCal.data?.sources.length && (
         <p className="px-2 text-[11px] leading-relaxed text-faint">
           Connect Google Calendar or Microsoft 365 in{" "}
-          <Link href="/settings/connections" className="text-muted underline-offset-2 hover:text-ink hover:underline">
+          <Link
+            href="/settings/connections"
+            className="text-muted underline-offset-2 hover:text-ink hover:underline"
+          >
             Settings
           </Link>{" "}
           to see your own events here. Only you see them.
@@ -128,10 +234,23 @@ export function SidePanel({ cursor, view, items, visible, onPick }: { cursor: Da
 
 function Box({ on, color }: { on: boolean; color: string }) {
   return (
-    <span aria-hidden className={cn("inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] transition-colors duration-150", !on && "bg-track")} style={on ? { background: color } : undefined}>
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] transition-colors duration-150",
+        !on && "bg-track",
+      )}
+      style={on ? { background: color } : undefined}
+    >
       <AnimatePresence initial={false}>
         {on && (
-          <motion.span initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ type: "spring", stiffness: 700, damping: 30 }} className="inline-flex text-white">
+          <motion.span
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.4, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 700, damping: 30 }}
+            className="inline-flex text-white"
+          >
             <Check size={10} />
           </motion.span>
         )}
@@ -140,7 +259,19 @@ function Box({ on, color }: { on: boolean; color: string }) {
   );
 }
 
-function Toggle({ label, hint, icon, checked, onChange }: { label: string; hint?: string; icon?: React.ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  label,
+  hint,
+  icon,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="flex h-8 cursor-pointer items-center gap-2 rounded-[8px] px-2 transition-colors hover:bg-hover">
       {icon}
@@ -152,7 +283,19 @@ function Toggle({ label, hint, icon, checked, onChange }: { label: string; hint?
   );
 }
 
-function MiniMonth({ cursor, view, weekends, items, onPick }: { cursor: Date; view: CalView; weekends: boolean; items: CalItem[]; onPick: (d: Date) => void }) {
+function MiniMonth({
+  cursor,
+  view,
+  weekends,
+  items,
+  onPick,
+}: {
+  cursor: Date;
+  view: CalView;
+  weekends: boolean;
+  items: CalItem[];
+  onPick: (d: Date) => void;
+}) {
   const [shown, setShown] = useState(() => startOfMonth(cursor));
   const [dir, setDir] = useState(0);
   const [seen, setSeen] = useState(cursor.getTime());
@@ -169,18 +312,36 @@ function MiniMonth({ cursor, view, weekends, items, onPick }: { cursor: Date; vi
     setShown((m) => addMonths(m, n));
   };
 
-  const days = eachDayOfInterval({ start: startOfWeek(startOfMonth(shown), WEEK), end: endOfWeek(endOfMonth(shown), WEEK) });
+  const days = eachDayOfInterval({
+    start: startOfWeek(startOfMonth(shown), WEEK),
+    end: endOfWeek(endOfMonth(shown), WEEK),
+  });
   const range = rangeOf(view === "agenda" ? "day" : view, cursor, weekends);
-  const busy = useMemo(() => new Set(items.map((i) => dayKey(i.date))), [items]);
+  const busy = useMemo(
+    () => new Set(items.map((i) => dayKey(i.date))),
+    [items],
+  );
 
   return (
     <div className="px-1">
       <div className="mb-1 flex items-center pl-1">
-        <span className="flex-1 text-[13px] font-semibold">{format(shown, "MMMM yyyy")}</span>
-        <button type="button" aria-label="Previous month" onClick={() => go(-1)} className="inline-flex size-6 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-hover hover:text-ink">
+        <span className="flex-1 text-[13px] font-semibold">
+          {format(shown, "MMMM yyyy")}
+        </span>
+        <button
+          type="button"
+          aria-label="Previous month"
+          onClick={() => go(-1)}
+          className="inline-flex size-6 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-hover hover:text-ink"
+        >
           <CaretLeft size={12} />
         </button>
-        <button type="button" aria-label="Next month" onClick={() => go(1)} className="inline-flex size-6 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-hover hover:text-ink">
+        <button
+          type="button"
+          aria-label="Next month"
+          onClick={() => go(1)}
+          className="inline-flex size-6 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-hover hover:text-ink"
+        >
           <CaretRight size={12} />
         </button>
       </div>
@@ -202,11 +363,19 @@ function MiniMonth({ cursor, view, weekends, items, onPick }: { cursor: Date; vi
             className="grid grid-cols-7 gap-y-px"
           >
             {days.map((d, i) => {
-              const inRange = view !== "month" && view !== "day" && isWithinInterval(d, range);
+              const inRange =
+                view !== "month" &&
+                view !== "day" &&
+                isWithinInterval(d, range);
               const sel = view === "day" ? isSameDay(d, cursor) : false;
               const col = i % 7;
-              const prevIn = col > 0 && inRange && isWithinInterval(days[i - 1]!, range);
-              const nextIn = col < 6 && inRange && i + 1 < days.length && isWithinInterval(days[i + 1]!, range);
+              const prevIn =
+                col > 0 && inRange && isWithinInterval(days[i - 1]!, range);
+              const nextIn =
+                col < 6 &&
+                inRange &&
+                i + 1 < days.length &&
+                isWithinInterval(days[i + 1]!, range);
               return (
                 <button
                   key={d.toISOString()}
@@ -224,14 +393,25 @@ function MiniMonth({ cursor, view, weekends, items, onPick }: { cursor: Date; vi
                   <span
                     className={cn(
                       "inline-flex size-6 items-center justify-center rounded-full",
-                      isToday(d) && "bg-accent-soft font-semibold text-accent-ink",
-                      sel && !isToday(d) && "bg-selected font-semibold text-ink",
+                      isToday(d) &&
+                        "bg-accent-soft font-semibold text-accent-ink",
+                      sel &&
+                        !isToday(d) &&
+                        "bg-selected font-semibold text-ink",
                       sel && isToday(d) && "ring-2 ring-accent/40",
                     )}
                   >
                     {format(d, "d")}
                   </span>
-                  <span aria-hidden className={cn("absolute bottom-[3px] size-[3px] rounded-full bg-faint transition-opacity", busy.has(dayKey(d)) && !isToday(d) ? "opacity-70" : "opacity-0")} />
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute bottom-[3px] size-[3px] rounded-full bg-faint transition-opacity",
+                      busy.has(dayKey(d)) && !isToday(d)
+                        ? "opacity-70"
+                        : "opacity-0",
+                    )}
+                  />
                 </button>
               );
             })}
