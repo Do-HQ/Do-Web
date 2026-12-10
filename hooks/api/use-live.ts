@@ -80,9 +80,13 @@ export function useLiveUpdates(projectId?: string) {
         case "steps.updated":
         case "outputs.updated":
         case "comment.created":
+        case "comment.updated":
+        case "comment.deleted":
           if (taskId) qc.invalidateQueries({ queryKey: qk.task(taskId) });
           break;
         case "message.created":
+        case "message.updated":
+        case "message.deleted":
           if (projectId) qc.invalidateQueries({ queryKey: qk.chat(projectId) });
           break;
         case "decision.created":

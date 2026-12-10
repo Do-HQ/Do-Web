@@ -14,7 +14,7 @@ import { blockService, projectService } from "@/services";
 import type { ApiBlock } from "@/lib/api/types";
 
 /** authorId and avatarVersion are set for people with accounts, so their photo can show. */
-export type ChatMessage = { id: string; who: string; agent: boolean; time: string; text: string; authorId?: string; avatarVersion?: string; /** ISO time, for ordering. */ at?: string };
+export type ChatMessage = { id: string; who: string; agent: boolean; time: string; text: string; authorId?: string; avatarVersion?: string; /** ISO time, for ordering. */ at?: string; /** Changed after it was sent. */ edited?: boolean };
 export type Comment = ChatMessage;
 export type Property = { id: string; name: string; value: string };
 export type ProjectStatus = "on-track" | "at-risk" | "paused";

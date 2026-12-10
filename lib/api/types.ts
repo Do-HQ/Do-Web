@@ -183,7 +183,7 @@ export type ApiStep = {
   agentName?: string;
 };
 
-export type ApiMessage = { id: string; projectId: string; taskId: string | null; author: ApiOwner; body: string; createdAt: string };
+export type ApiMessage = { id: string; projectId: string; taskId: string | null; author: ApiOwner; body: string; createdAt: string; editedAt?: string | null };
 export type ApiVersion = { id: string; author: ApiOwner; note: string; content: OutputContent; createdAt: string };
 export type ApiOutput = { id: string; taskId: string; title: string; kind: OutputContent["kind"]; versions: ApiVersion[] };
 
@@ -313,6 +313,7 @@ export function toComment(m: ApiMessage): Comment {
     text: m.body,
     authorId: m.author.kind === "person" ? m.author.id : undefined,
     avatarVersion: m.author.avatarVersion,
+    edited: !!m.editedAt,
   };
 }
 

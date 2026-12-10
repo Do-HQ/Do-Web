@@ -26,10 +26,10 @@ import {
   Upload,
   X,
 } from "@/components/ui/icons";
-import { useAskForChanges, useSaveOutput } from "@/hooks/api/use-task-detail";
+import { useAskForChanges, useDeleteOutput, useSaveOutput } from "@/hooks/api/use-task-detail";
 import { linkInfo, outputSummary, type Output, type OutputContent } from "@/lib/outputs";
 import { Button } from "@/components/ui/button";
-import { Viewer } from "@/components/ui/dialog";
+import { Modal, Viewer } from "@/components/ui/dialog";
 import { Tip } from "@/components/ui/tooltip";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -43,9 +43,11 @@ const KIND_ICON = { doc: FileText, sheet: Table, image: ImageIcon, email: Envelo
  * One thing an agent made, editable in place, with its version history.
  * `agent` is who to ask for changes (the task's agent), when there is one.
  */
-export function OutputCard({ taskId, output, agent }: { taskId: string; output: Output; agent?: { id: string; name: string } }) {
+export function OutputCard({ taskId, output, agent, canDelete = false }: { taskId: string; output: Output; agent?: { id: string; name: string }; canDelete?: boolean }) {
   const saveOutput = useSaveOutput(taskId);
+  const deleteOutput = useDeleteOutput(taskId);
   const [full, setFull] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const cur = output.versions[0]!;
   const Icon = KIND_ICON[cur.content.kind];
   const onChange = (content: OutputContent) => saveOutput.mutate({ title: output.title, content });
@@ -78,6 +80,13 @@ export function OutputCard({ taskId, output, agent }: { taskId: string; output: 
             </Button>
           </Tip>
         )}
+        {canDelete && !inViewer && (
+          <Tip label="Delete">
+            <Button variant="ghost" size="icon-sm" aria-label={`Delete ${output.title}`} onClick={() => setConfirming(true)}>
+              <Trash size={14} />
+            </Button>
+          </Tip>
+        )}
       </span>
       {inViewer && (
         <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setFull(false)}>
@@ -94,6 +103,29 @@ export function OutputCard({ taskId, output, agent }: { taskId: string; output: 
         <Body key={cur.id} content={cur.content} onChange={onChange} />
       </div>
       {cur.content.source && <SourceLink url={cur.content.source} />}
+      <Modal
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Delete “${output.title}”?`}
+        description={output.versions.length > 1 ? `It's removed for everyone, with all ${output.versions.length} versions. This can't be undone.` : "It's removed for everyone on the task. This can't be undone."}
+      >
+        <div className="flex justify-end gap-1.5">
+          <Button variant="soft" size="md" onClick={() => setConfirming(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="accent"
+            size="md"
+            onClick={() => {
+              setConfirming(false);
+              deleteOutput.mutate(output.id);
+            }}
+            className="active:scale-[0.96]"
+          >
+            Delete
+          </Button>
+        </div>
+      </Modal>
       <Viewer open={full} onOpenChange={setFull} title={output.title}>
         {header(true)}
         <div className={cn("min-h-0 flex-1 overflow-auto px-4 sm:px-10", writing ? "pb-16 pt-4 sm:pt-8" : "bg-hover-soft py-6")}>

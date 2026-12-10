@@ -62,6 +62,63 @@ export function useAddComment(taskId: string) {
   });
 }
 
+/** Change your own comment. Shows the new words at once. */
+export function useEditComment(taskId: string) {
+  const p = useDetailPatch(taskId);
+  return useMutation({
+    mutationFn: (v: { id: string; text: string }) => taskService.editMessage(v.id, v.text),
+    onMutate: async (v) => {
+      const prev = await p.snapshot();
+      p.set((d) => ({ ...d, comments: d.comments.map((c) => (c.id === v.id ? { ...c, text: v.text, edited: true } : c)) }));
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      p.restore(ctx?.prev);
+      toast.error(`Couldn't save your edit: ${err.message}`);
+    },
+    onSettled: () => p.qc.invalidateQueries({ queryKey: qk.task(taskId) }),
+  });
+}
+
+/** Delete a comment: your own, or anyone's if you're an admin. Gone at once. */
+export function useDeleteComment(taskId: string) {
+  const p = useDetailPatch(taskId);
+  return useMutation({
+    mutationFn: (id: string) => taskService.deleteMessage(id),
+    onMutate: async (id) => {
+      const prev = await p.snapshot();
+      p.set((d) => ({ ...d, comments: d.comments.filter((c) => c.id !== id) }));
+      return { prev };
+    },
+    onError: (err, _id, ctx) => {
+      p.restore(ctx?.prev);
+      toast.error(`Couldn't delete it: ${err.message}`);
+    },
+    onSuccess: () => toast.success("Comment deleted"),
+  });
+}
+
+/** Delete a piece of work and all its versions: one you added, or any if you're an admin. */
+export function useDeleteOutput(taskId: string) {
+  const p = useDetailPatch(taskId);
+  return useMutation({
+    mutationFn: (outputId: string) => taskService.deleteOutput(taskId, outputId),
+    onMutate: async (outputId) => {
+      const prev = await p.snapshot();
+      p.set((d) => ({ ...d, outputs: d.outputs.filter((o) => o.id !== outputId) }));
+      return { prev };
+    },
+    onError: (err, _id, ctx) => {
+      p.restore(ctx?.prev);
+      toast.error(`Couldn't delete it: ${err.message}`);
+    },
+    onSuccess: (outputs) => {
+      p.set((d) => ({ ...d, outputs }));
+      toast.success("Deleted");
+    },
+  });
+}
+
 /** Save a person's edit to an output. Quick successive edits fold into one version on the server. */
 export function useSaveOutput(taskId: string) {
   const p = useDetailPatch(taskId);

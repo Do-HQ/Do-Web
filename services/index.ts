@@ -207,6 +207,13 @@ export const taskService = {
       body: { steps: steps.filter((s) => s.state !== "done").map((s) => ({ title: s.title, needsApproval: !!s.needsApproval, agentId: s.agentId })) },
     }).then((r) => (r.steps ?? []).map(toStep)),
   comment: (id: string, body: string) => request<ApiMessage>(`tasks/${e(id)}/comments`, { method: "POST", body: { body } }).then(toComment),
+  /** Change your own comment (or chat message). */
+  editMessage: (messageId: string, body: string) => request<ApiMessage>(`messages/${e(messageId)}`, { method: "PATCH", body: { body } }).then(toComment),
+  /** Take back your own comment; an admin can remove anyone's. */
+  deleteMessage: (messageId: string) => request<void>(`messages/${e(messageId)}`, { method: "DELETE" }),
+  /** Remove a piece of work you added (an admin can remove any). */
+  deleteOutput: (id: string, outputId: string) =>
+    request<{ outputs: ApiOutput[] }>(`tasks/${e(id)}/outputs/${e(outputId)}`, { method: "DELETE" }).then((r) => (r.outputs ?? []).map(toOutput)),
   /** `create` adds a new piece of work; a title that's taken gets a number after it ("Checklist 2"). */
   saveOutput: (id: string, o: { title: string; content: OutputContent; note?: string; newVersion?: boolean; create?: boolean }) =>
     request<{ outputs: ApiOutput[] }>(`tasks/${e(id)}/outputs`, {
