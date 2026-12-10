@@ -31,6 +31,7 @@ import { format, parseISO } from "date-fns";
 import { TaskImpact } from "./task-impact";
 import type { Output } from "@/lib/outputs";
 import { TaskThread } from "./task-thread";
+import { AddWork } from "./add-work";
 import { MentionInput } from "@/components/ui/mention-input";
 import { ArrowUp, Play } from "@/components/ui/icons";
 
@@ -285,6 +286,7 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
 
 /** Pinned to the bottom of the sheet so you can comment without scrolling. */
 function CommentComposer({ task }: { task: Task }) {
+  const outputs = useTaskDetail(task.id).data?.outputs ?? NO_OUTPUTS;
   const addComment = useAddComment(task.id);
   const [text, setText] = useState("");
   const send = () => {
@@ -294,7 +296,8 @@ function CommentComposer({ task }: { task: Task }) {
   };
   return (
     <div className="bg-bg px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-2 sm:px-8">
-      <div className="flex items-end gap-1.5 rounded-[12px] bg-hover-soft p-1 pl-3 transition-colors focus-within:bg-hover">
+      <div className="flex items-end gap-1 rounded-[12px] bg-hover-soft p-1 transition-colors focus-within:bg-hover">
+        <AddWork taskId={task.id} outputs={outputs} />
         <div className="min-w-0 flex-1 py-[7px]">
           <MentionInput value={text} onChange={setText} onSubmit={send} placeholder="Comment, or @ someone…" aria-label="Add a comment" />
         </div>

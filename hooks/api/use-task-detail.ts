@@ -72,6 +72,19 @@ export function useSaveOutput(taskId: string) {
   });
 }
 
+/** A person adds their own piece of work to the task (a doc, table, checklist or email). Resolves to the new output's id. */
+export function useAddOutput(taskId: string) {
+  const p = useDetailPatch(taskId);
+  return useMutation({
+    mutationFn: async (o: { title: string; content: OutputContent; before: string[] }) => {
+      const outputs = await taskService.saveOutput(taskId, { title: o.title, content: o.content, create: true });
+      return { outputs, id: outputs.find((x) => !o.before.includes(x.id))?.id };
+    },
+    onSuccess: ({ outputs }) => p.set((d) => ({ ...d, outputs })),
+    onError: (err) => toast.error(`Couldn't add it: ${err.message}`),
+  });
+}
+
 /** Tell the task's agent what to change in its work. The note shows as a comment; the task opens again. */
 export function useAskForChanges(taskId: string) {
   const qc = useQueryClient();

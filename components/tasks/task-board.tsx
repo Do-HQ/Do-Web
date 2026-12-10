@@ -2,7 +2,7 @@
 
 import { useTaskActions } from "@/hooks/api/use-tasks";
 import { useVisibleTasks } from "@/lib/task-filter";
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import {
   AnimatePresence,
   LayoutGroup,
@@ -25,18 +25,106 @@ import {
   type StatusDef,
 } from "@/components/ui/status";
 import { useProjectStatuses } from "@/hooks/api/use-statuses";
-import { DuePicker, OwnerMenu, PriorityMenu, SectionPicker } from "./task-fields";
+import {
+  DuePicker,
+  OwnerMenu,
+  PriorityMenu,
+  SectionPicker,
+} from "./task-fields";
 import { StatusEditor, StatusOptions } from "./status-editor";
 import { TaskMenu } from "./task-menu";
 import { cn } from "@/lib/utils";
 
-/** Which column (a status ID), if any, is under a viewport point. */
-function columnAt(x: number, y: number): string | null {
+/**
+ * Which column (a status ID), if any, a viewport point is in. A lane is only
+ * as tall as its cards, so a short lane can sit far above a long one: any
+ * point beside a lane, from the board's top to its bottom, counts as that lane.
+ */
+function columnAt(
+  x: number,
+  y: number,
+  board: HTMLElement | null,
+): string | null {
   for (const el of document.elementsFromPoint(x, y)) {
     const s = (el as HTMLElement).dataset?.column;
     if (s) return s;
   }
+  if (!board) return null;
+  const area = board.getBoundingClientRect();
+  if (y < area.top || y > area.bottom) return null;
+  for (const lane of board.querySelectorAll<HTMLElement>("[data-column]")) {
+    const r = lane.getBoundingClientRect();
+    if (x >= r.left && x <= r.right) return lane.dataset.column ?? null;
+  }
   return null;
+}
+
+/** The nearest ancestor that scrolls up and down, or the page itself. */
+function scrollerOf(el: HTMLElement | null): HTMLElement {
+  for (let cur = el?.parentElement; cur; cur = cur.parentElement) {
+    const { overflowY } = getComputedStyle(cur);
+    if (
+      (overflowY === "auto" || overflowY === "scroll") &&
+      cur.scrollHeight > cur.clientHeight
+    )
+      return cur;
+  }
+  return document.scrollingElement as HTMLElement;
+}
+
+/** How close to an edge (px) a dragged card starts the board scrolling, and the fastest it goes (px a frame). */
+const EDGE = 80;
+const FASTEST = 18;
+const speed = (gap: number) =>
+  gap >= EDGE ? 0 : Math.ceil(FASTEST * (1 - Math.max(gap, 0) / EDGE));
+
+/**
+ * While a card is dragged near the window's top or bottom, the page scrolls
+ * that way, and near the board's sides it scrolls sideways, so every lane can
+ * be reached however long the others are. Faster the closer you get.
+ */
+function useEdgeScroll(board: React.RefObject<HTMLDivElement | null>) {
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const frame = useRef(0);
+
+  // One loop for the whole drag: the board re-renders as lanes light up, and that mustn't stop it.
+  const [controls] = useState(() => {
+    const tick = () => {
+      const p = pointer.current;
+      if (!p) return;
+      const page = scrollerOf(board.current);
+      const view =
+        page === document.scrollingElement
+          ? { top: 0, bottom: window.innerHeight }
+          : page.getBoundingClientRect();
+      const dy = speed(p.y - view.top)
+        ? -speed(p.y - view.top)
+        : speed(view.bottom - p.y);
+      if (dy) page.scrollTop += dy;
+      const row = board.current;
+      if (row && row.scrollWidth > row.clientWidth) {
+        const r = row.getBoundingClientRect();
+        const dx = speed(p.x - r.left)
+          ? -speed(p.x - r.left)
+          : speed(r.right - p.x);
+        if (dx) row.scrollLeft += dx;
+      }
+      frame.current = requestAnimationFrame(tick);
+    };
+
+    return {
+      move(p: { x: number; y: number }) {
+        const first = !pointer.current;
+        pointer.current = p;
+        if (first) frame.current = requestAnimationFrame(tick);
+      },
+      stop() {
+        pointer.current = null;
+        cancelAnimationFrame(frame.current);
+      },
+    };
+  });
+  return controls;
 }
 
 /**
@@ -53,7 +141,9 @@ export function TaskBoard({ scope }: { scope: string }) {
   const [hover, setHover] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const canDrag = useMedia("(pointer: fine)");
-
+  const board = useRef<HTMLDivElement>(null);
+  const edge = useEdgeScroll(board);
+  useEffect(() => edge.stop, [edge.stop]);
 
   return (
     <LayoutGroup id={`board-${scope}`}>
@@ -62,6 +152,7 @@ export function TaskBoard({ scope }: { scope: string }) {
       <div className="@container">
         {/* Lanes share the width down to a readable 232px each; past that the board scrolls sideways. */}
         <div
+          ref={board}
           style={{ "--lanes": statuses.length } as React.CSSProperties}
           className={cn(
             "-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:px-0 @[780px]:grid @[780px]:snap-none @[780px]:grid-cols-[repeat(var(--lanes),minmax(232px,1fr))_auto]",
@@ -70,7 +161,9 @@ export function TaskBoard({ scope }: { scope: string }) {
           )}
         >
           {statuses.map((status, i) => {
-            const cards = tasks.filter((t) => statusOf(t, statuses).id === status.id);
+            const cards = tasks.filter(
+              (t) => statusOf(t, statuses).id === status.id,
+            );
             return (
               <section
                 key={status.id}
@@ -84,8 +177,15 @@ export function TaskBoard({ scope }: { scope: string }) {
                 )}
               >
                 <header className="flex h-8 items-center gap-2 pl-2 pr-1">
-                  <StatusIcon status={status.kind} icon={status.icon} size={13} />
-                  <span className="min-w-0 truncate font-medium text-ink" title={status.name}>
+                  <StatusIcon
+                    status={status.kind}
+                    icon={status.icon}
+                    size={13}
+                  />
+                  <span
+                    className="min-w-0 truncate font-medium text-ink"
+                    title={status.name}
+                  >
                     {status.name}
                   </span>
                   <span className="tabular-nums text-[12px] text-faint">
@@ -108,11 +208,14 @@ export function TaskBoard({ scope }: { scope: string }) {
                       scope={scope}
                       draggable={canDrag}
                       onHover={setHover}
+                      board={board}
+                      edge={edge}
                       status={status}
                       onDrop={(to) => {
                         setHover(null);
                         const next = statuses.find((s) => s.id === to);
-                        if (next && next.id !== status.id) setStatus(t.id, next);
+                        if (next && next.id !== status.id)
+                          setStatus(t.id, next);
                       }}
                     />
                   ))}
@@ -157,7 +260,11 @@ function Card({
   status,
   onHover,
   onDrop,
+  board,
+  edge,
 }: {
+  board: React.RefObject<HTMLDivElement | null>;
+  edge: ReturnType<typeof useEdgeScroll>;
   task: Task;
   scope: string;
   draggable: boolean;
@@ -211,18 +318,21 @@ function Card({
         }}
         onDrag={(_, info) => {
           const p = point(info);
-          onHover(columnAt(p.x, p.y));
+          edge.move(p);
+          onHover(columnAt(p.x, p.y, board.current));
         }}
         onDragEnd={(_, info) => {
           const p = point(info);
+          edge.stop();
           setDragging(false);
-          onDrop(columnAt(p.x, p.y));
+          onDrop(columnAt(p.x, p.y, board.current));
           setTimeout(() => (moved.current = false), 0);
         }}
         onClick={(e) => {
           // Menus and pickers on the card render in a portal, but React still bubbles their clicks
           // here; only a click that's really on the card opens the task.
-          if (moved.current || !e.currentTarget.contains(e.target as Node)) return;
+          if (moved.current || !e.currentTarget.contains(e.target as Node))
+            return;
           openTask(t.id);
         }}
         onKeyDown={(e) =>
@@ -260,7 +370,9 @@ function Card({
               <button
                 type="button"
                 {...own}
-                aria-label={t.label ? `Section: ${t.label}. Change` : "Add to a section"}
+                aria-label={
+                  t.label ? `Section: ${t.label}. Change` : "Add to a section"
+                }
                 className={cn(
                   chip,
                   "-mr-1 ml-auto h-5 min-w-0 max-w-[60%] text-[11px]",

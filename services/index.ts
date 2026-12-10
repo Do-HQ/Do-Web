@@ -207,10 +207,11 @@ export const taskService = {
       body: { steps: steps.filter((s) => s.state !== "done").map((s) => ({ title: s.title, needsApproval: !!s.needsApproval, agentId: s.agentId })) },
     }).then((r) => (r.steps ?? []).map(toStep)),
   comment: (id: string, body: string) => request<ApiMessage>(`tasks/${e(id)}/comments`, { method: "POST", body: { body } }).then(toComment),
-  saveOutput: (id: string, o: { title: string; content: OutputContent; note?: string; newVersion?: boolean }) =>
+  /** `create` adds a new piece of work; a title that's taken gets a number after it ("Checklist 2"). */
+  saveOutput: (id: string, o: { title: string; content: OutputContent; note?: string; newVersion?: boolean; create?: boolean }) =>
     request<{ outputs: ApiOutput[] }>(`tasks/${e(id)}/outputs`, {
       method: "POST",
-      body: { title: o.title, kind: o.content.kind, content: o.content, note: o.note, newVersion: o.newVersion },
+      body: { title: o.title, kind: o.content.kind, content: o.content, note: o.note, newVersion: o.newVersion, create: o.create },
     }).then((r) => (r.outputs ?? []).map(toOutput)),
   run: (id: string) => request<ApiRun>(`tasks/${e(id)}/run`, { method: "POST", body: {} }),
   /** For a tool someone runs by hand: start, add what it made, or finish. */

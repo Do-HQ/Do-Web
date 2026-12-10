@@ -68,7 +68,7 @@ export function TaskThread({
           it.kind === "comment" ? (
             <CommentRow key={`c-${it.comment.id}`} c={it.comment} lit={lit === it.comment.id} />
           ) : (
-            <motion.div key={`w-${it.version.id}`} variants={rise} initial="hidden" animate="show" className="flex flex-col gap-2.5">
+            <motion.div key={`w-${it.version.id}`} id={it.current ? `work-${it.output.id}` : undefined} variants={rise} initial="hidden" animate="show" className="flex scroll-mt-24 flex-col gap-2.5">
               <Handed version={it.version} title={it.output.title} number={it.number} current={it.current} />
               {it.current && (
                 <div className="flex min-w-0 flex-col gap-2.5 pl-[30px] max-sm:pl-0">
@@ -82,7 +82,7 @@ export function TaskThread({
       </AnimatePresence>
       {items.length === 0 && (
         <Empty icon={ChatCircle} title="No conversation yet" className="min-h-[150px]">
-          Comment below, or mention someone with @ to bring them in. Work the agent hands in shows up here too.
+          Comment below, mention someone with @, or use + to add a document, table, checklist or email. Work the agent hands in shows up here too.
         </Empty>
       )}
     </motion.section>
