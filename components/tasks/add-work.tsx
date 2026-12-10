@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Envelope, FileText, ListChecks, Plus, Table } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,7 +21,7 @@ const KINDS = [
     start: (): OutputContent => ({ kind: "sheet", columns: ["Column 1", "Column 2", "Column 3"], rows: [["", "", ""], ["", "", ""]] }),
   },
   { label: "Checklist", hint: "Steps to tick off", icon: ListChecks, start: (): OutputContent => ({ kind: "checklist", items: [{ id: newId(), text: "", done: false }] }) },
-  { label: "Email", hint: "A draft to send from Gmail or Outlook", icon: Envelope, start: (): OutputContent => ({ kind: "email", to: "", subject: "", body: "" }) },
+  { label: "Email", hint: "A draft to send later", icon: Envelope, start: (): OutputContent => ({ kind: "email", to: "", subject: "", body: "" }) },
 ] as const;
 
 type Kind = (typeof KINDS)[number];
@@ -36,7 +36,6 @@ export function AddWork({ taskId, outputs }: { taskId: string; outputs: Output[]
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind | null>(null);
   const [title, setTitle] = useState("");
-  const name = useRef<HTMLInputElement>(null);
 
   const reset = () => {
     setKind(null);
@@ -45,7 +44,6 @@ export function AddWork({ taskId, outputs }: { taskId: string; outputs: Output[]
   const pick = (k: Kind) => {
     setKind(k);
     setTitle(k.label);
-    requestAnimationFrame(() => name.current?.select());
   };
   const create = () => {
     if (!kind || add.isPending) return;
@@ -118,8 +116,9 @@ export function AddWork({ taskId, outputs }: { taskId: string; outputs: Output[]
               </label>
               <input
                 id="add-work-name"
-                ref={name}
                 autoFocus
+                // The suggested name starts selected, so typing replaces it.
+                onFocus={(e) => e.currentTarget.select()}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={120}
