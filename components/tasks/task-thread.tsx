@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { Empty } from "@/components/ui/empty";
 import { ChatCircle, PencilSimple, Trash } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/dialog";
+import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { Tip } from "@/components/ui/tooltip";
 import { useMe, useIsAdmin } from "@/hooks/api/use-workspace";
 import { useDeleteComment, useEditComment } from "@/hooks/api/use-task-detail";
@@ -118,7 +118,6 @@ function CommentRow({ c, lit, taskId, canEdit, canDelete }: { c: Comment; lit: b
   const deleteComment = useDeleteComment(taskId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(c.text);
-  const [confirming, setConfirming] = useState(false);
 
   const start = () => {
     setDraft(c.text);
@@ -157,11 +156,11 @@ function CommentRow({ c, lit, taskId, canEdit, canDelete }: { c: Comment; lit: b
                 </Tip>
               )}
               {canDelete && (
-                <Tip label="Delete">
-                  <Button variant="ghost" size="icon-sm" aria-label="Delete comment" onClick={() => setConfirming(true)}>
+                <ConfirmDelete question="Delete this comment? This can't be undone." action="Delete comment" onConfirm={() => deleteComment.mutate(c.id)}>
+                  <Button variant="ghost" size="icon-sm" aria-label="Delete comment">
                     <Trash size={13} />
                   </Button>
-                </Tip>
+                </ConfirmDelete>
               )}
             </span>
           )}
@@ -205,24 +204,6 @@ function CommentRow({ c, lit, taskId, canEdit, canDelete }: { c: Comment; lit: b
           </span>
         )}
       </span>
-      <Modal open={confirming} onOpenChange={setConfirming} title="Delete this comment?" description="It's removed for everyone on the task. This can't be undone.">
-        <div className="flex justify-end gap-1.5">
-          <Button variant="soft" size="md" onClick={() => setConfirming(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="accent"
-            size="md"
-            onClick={() => {
-              setConfirming(false);
-              deleteComment.mutate(c.id);
-            }}
-            className="active:scale-[0.96]"
-          >
-            Delete comment
-          </Button>
-        </div>
-      </Modal>
     </motion.div>
   );
 }

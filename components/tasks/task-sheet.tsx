@@ -16,7 +16,6 @@ import { rise, stagger } from "@/lib/motion";
 import { Sheet, CloseButton } from "@/components/ui/dialog";
 import { Close as DialogClose } from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { LiveDot } from "@/components/ui/identity";
 import { PRIORITY_LABEL, PriorityIcon, StatusIcon, statusOf } from "@/components/ui/status";
 import { DuePicker, OwnerMenu, PriorityMenu, SectionIcon, SectionPicker, StartPicker, StatusMenu } from "./task-fields";
@@ -32,6 +31,7 @@ import { TaskImpact } from "./task-impact";
 import type { Output } from "@/lib/outputs";
 import { TaskThread } from "./task-thread";
 import { AddWork } from "./add-work";
+import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { MentionInput } from "@/components/ui/mention-input";
 import { ArrowUp, Play } from "@/components/ui/icons";
 
@@ -121,22 +121,18 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
         <Button variant="ghost" size="icon" aria-label="Copy link" onClick={copyLink}>
           <LinkSimple size={16} />
         </Button>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Delete task">
-              <Trash size={16} />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-[220px] p-3">
-            <p className="mb-2.5">Delete {task.key}? This can&apos;t be undone.</p>
-            <Button variant="soft" size="sm" className="w-full text-[#B42318] dark:text-[#F97066]" onClick={() => {
-                actions.remove(task.id);
-                openTask(null);
-              }}>
-              Delete task
-            </Button>
-          </PopoverContent>
-        </Popover>
+        <ConfirmDelete
+          question={<>Delete {task.key}? This can&apos;t be undone.</>}
+          action="Delete task"
+          onConfirm={() => {
+            actions.remove(task.id);
+            openTask(null);
+          }}
+        >
+          <Button variant="ghost" size="icon" aria-label="Delete task">
+            <Trash size={16} />
+          </Button>
+        </ConfirmDelete>
         <CloseButton />
       </div>
 

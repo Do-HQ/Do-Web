@@ -29,7 +29,8 @@ import {
 import { useAskForChanges, useDeleteOutput, useSaveOutput } from "@/hooks/api/use-task-detail";
 import { linkInfo, outputSummary, type Output, type OutputContent } from "@/lib/outputs";
 import { Button } from "@/components/ui/button";
-import { Modal, Viewer } from "@/components/ui/dialog";
+import { Viewer } from "@/components/ui/dialog";
+import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { Tip } from "@/components/ui/tooltip";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -37,6 +38,7 @@ import { PlatformMark } from "@/components/agents/platforms";
 import { NoteToolbar } from "@/components/blocks/note-toolbar";
 import { cn } from "@/lib/utils";
 
+const KIND_WORD = { doc: "document", sheet: "table", image: "image", email: "email", checklist: "checklist", file: "file", link: "link" } as const;
 const KIND_ICON = { doc: FileText, sheet: Table, image: ImageIcon, email: Envelope, checklist: ListBullets, file: FileText, link: LinkSimple } as const;
 
 /**
@@ -47,7 +49,6 @@ export function OutputCard({ taskId, output, agent, canDelete = false }: { taskI
   const saveOutput = useSaveOutput(taskId);
   const deleteOutput = useDeleteOutput(taskId);
   const [full, setFull] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const cur = output.versions[0]!;
   const Icon = KIND_ICON[cur.content.kind];
   const onChange = (content: OutputContent) => saveOutput.mutate({ title: output.title, content });
@@ -81,11 +82,15 @@ export function OutputCard({ taskId, output, agent, canDelete = false }: { taskI
           </Tip>
         )}
         {canDelete && !inViewer && (
-          <Tip label="Delete">
-            <Button variant="ghost" size="icon-sm" aria-label={`Delete ${output.title}`} onClick={() => setConfirming(true)}>
+          <ConfirmDelete
+            question={`Delete “${output.title}”${output.versions.length > 1 ? ` and its ${output.versions.length} versions` : ""}? This can't be undone.`}
+            action={`Delete ${KIND_WORD[cur.content.kind]}`}
+            onConfirm={() => deleteOutput.mutate(output.id)}
+          >
+            <Button variant="ghost" size="icon-sm" aria-label={`Delete ${output.title}`}>
               <Trash size={14} />
             </Button>
-          </Tip>
+          </ConfirmDelete>
         )}
       </span>
       {inViewer && (
@@ -103,29 +108,6 @@ export function OutputCard({ taskId, output, agent, canDelete = false }: { taskI
         <Body key={cur.id} content={cur.content} onChange={onChange} />
       </div>
       {cur.content.source && <SourceLink url={cur.content.source} />}
-      <Modal
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Delete “${output.title}”?`}
-        description={output.versions.length > 1 ? `It's removed for everyone, with all ${output.versions.length} versions. This can't be undone.` : "It's removed for everyone on the task. This can't be undone."}
-      >
-        <div className="flex justify-end gap-1.5">
-          <Button variant="soft" size="md" onClick={() => setConfirming(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="accent"
-            size="md"
-            onClick={() => {
-              setConfirming(false);
-              deleteOutput.mutate(output.id);
-            }}
-            className="active:scale-[0.96]"
-          >
-            Delete
-          </Button>
-        </div>
-      </Modal>
       <Viewer open={full} onOpenChange={setFull} title={output.title}>
         {header(true)}
         <div className={cn("min-h-0 flex-1 overflow-auto px-4 sm:px-10", writing ? "pb-16 pt-4 sm:pt-8" : "bg-hover-soft py-6")}>
@@ -359,17 +341,23 @@ const DOC_WITHOUT = ["h1", "todo"];
 
 /* ---------- Sheet ---------- */
 
+/** The widest a table column gets before its text wraps. */
+const CELL_MAX_CH = 32;
+const CELL_MAX = `calc(${CELL_MAX_CH}ch + 20px)`;
+
 function SheetEditor({ content, onChange }: { content: Extract<OutputContent, { kind: "sheet" }>; onChange: (c: OutputContent) => void }) {
   const [draft, setDraft] = useState(content);
   const commit = (next: typeof content) => {
     setDraft(next);
     onChange(next);
   };
-  const cellClass = "h-8 w-full bg-transparent px-2.5 text-[13px] outline-none transition-colors focus:bg-hover";
-  // Each column as wide as its longest cell (within reason), so text isn't cut off.
+  // Text wraps inside its cell rather than scrolling, from the top left. Each
+  // column grows with its longest text up to a cap, then wraps onto more lines.
+  const cellClass =
+    "block w-full resize-none bg-transparent px-2.5 py-[7px] text-left text-[13px] leading-[18px] outline-none transition-colors [overflow-wrap:anywhere] focus:bg-hover";
   const widths = draft.columns.map((c, j) => {
     const longest = Math.max(c.length, ...draft.rows.map((r) => (r[j] ?? "").length));
-    return `calc(${Math.min(Math.max(longest, 6), 48)}ch + 20px)`;
+    return `calc(${Math.min(Math.max(longest, 8), CELL_MAX_CH)}ch + 20px)`;
   });
   return (
     <div className="flex flex-col gap-1">
@@ -378,17 +366,18 @@ function SheetEditor({ content, onChange }: { content: Extract<OutputContent, { 
           <thead>
             <tr>
               {draft.columns.map((c, j) => (
-                <th key={j} className="p-0 font-semibold" style={{ minWidth: widths[j] }}>
-                  <input
+                <th key={j} className="p-0 align-top font-semibold" style={{ width: widths[j], minWidth: widths[j], maxWidth: CELL_MAX }}>
+                  <TextareaAutosize
                     aria-label={`Column ${j + 1} name`}
                     value={c}
+                    minRows={1}
                     onChange={(e) => setDraft({ ...draft, columns: draft.columns.map((x, k) => (k === j ? e.target.value : x)) })}
                     onBlur={() => onChange(draft)}
                     className={cn(cellClass, "font-semibold")}
                   />
                 </th>
               ))}
-              <th className="w-8 p-0">
+              <th className="w-8 p-0 align-top">
                 <button type="button" aria-label="Add column" onClick={() => commit({ ...draft, columns: [...draft.columns, `Column ${draft.columns.length + 1}`], rows: draft.rows.map((r) => [...r, ""]) })} className="inline-flex size-8 items-center justify-center rounded-md text-ghost hover:bg-hover hover:text-ink">
                   <Plus size={12} />
                 </button>
@@ -399,17 +388,18 @@ function SheetEditor({ content, onChange }: { content: Extract<OutputContent, { 
             {draft.rows.map((r, i) => (
               <tr key={i} className="group border-t border-rule">
                 {draft.columns.map((_, j) => (
-                  <td key={j} className="p-0">
-                    <input
+                  <td key={j} className="p-0 align-top" style={{ maxWidth: CELL_MAX }}>
+                    <TextareaAutosize
                       aria-label={`Row ${i + 1}, ${draft.columns[j]}`}
                       value={r[j] ?? ""}
+                      minRows={1}
                       onChange={(e) => setDraft({ ...draft, rows: draft.rows.map((row, k) => (k === i ? row.map((c, m) => (m === j ? e.target.value : c)) : row)) })}
                       onBlur={() => onChange(draft)}
                       className={cn(cellClass, "tabular-nums text-ink-2")}
                     />
                   </td>
                 ))}
-                <td className="w-8 p-0">
+                <td className="w-8 p-0 align-top">
                   <button type="button" aria-label={`Delete row ${i + 1}`} onClick={() => commit({ ...draft, rows: draft.rows.filter((_, k) => k !== i) })} className="inline-flex size-8 items-center justify-center rounded-md text-ghost opacity-0 transition hover:bg-hover hover:text-ink group-hover:opacity-100 max-sm:opacity-100">
                     <Trash size={12} />
                   </button>

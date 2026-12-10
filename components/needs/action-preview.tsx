@@ -89,7 +89,7 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
           {t ? (
             <table className="w-full text-[13px]">
               <thead>
-                <tr>{t.columns.map((c, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-left font-medium text-muted">{c}</th>)}</tr>
+                <tr>{t.columns.map((c, i) => <th key={i} className="max-w-[280px] px-3 py-2 text-left align-top font-medium text-muted [overflow-wrap:anywhere]">{c}</th>)}</tr>
               </thead>
               <tbody>
                 {t.rows.length === 0 && (
@@ -100,7 +100,7 @@ export function ActionPreview({ action, onEdit, readOnly }: { action: DecisionAc
                   </tr>
                 )}
                 {t.rows.map((r, i) => (
-                  <tr key={i} className="border-t border-rule">{r.map((c, j) => <td key={j} className="whitespace-nowrap px-3 py-1.5">{c}</td>)}</tr>
+                  <tr key={i} className="border-t border-rule">{r.map((c, j) => <td key={j} className="max-w-[280px] px-3 py-1.5 text-left align-top [overflow-wrap:anywhere]">{c}</td>)}</tr>
                 ))}
               </tbody>
             </table>
