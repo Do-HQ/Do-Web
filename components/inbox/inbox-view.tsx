@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { differenceInMinutes, format, isToday, differenceInDays, parseISO } from "date-fns";
-import { Archive, CheckCircle, Clock, Envelope, EnvelopeOpen, Tray } from "@/components/ui/icons";
+import { Archive, CheckCircle, Clock, Envelope, EnvelopeOpen, Lightning, Tray } from "@/components/ui/icons";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
 import { ProjectDot } from "@/components/ui/project-dot";
 import { Button } from "@/components/ui/button";
@@ -29,10 +29,13 @@ export const VERB: Record<ApiNotification["kind"], string> = {
   replied: "replied to you in",
   due_soon: "is due soon",
   overdue: "is overdue",
+  due_today: "is due today",
+  urgent: "raised the priority of",
+  stalled: "is high priority and hasn't started",
 };
 
-/** Reminders come from Squircle itself: the task leads, then "is due soon" or "is overdue". */
-export const isReminder = (n: ApiNotification) => n.kind === "due_soon" || n.kind === "overdue";
+/** Reminders come from Squircle itself: the task leads, then "is due soon", "is due today", "is overdue" or "hasn't started". */
+export const isReminder = (n: ApiNotification) => n.kind === "due_soon" || n.kind === "overdue" || n.kind === "due_today" || n.kind === "stalled";
 
 /** Who or what a notification is from: their face, or a clock for a reminder. */
 export function NotificationFace({ n, size = 24 }: { n: ApiNotification; size?: number }) {
@@ -42,7 +45,7 @@ export function NotificationFace({ n, size = 24 }: { n: ApiNotification; size?: 
         className={cn("inline-flex items-center justify-center rounded-full", n.kind === "overdue" ? "bg-[color-mix(in_oklab,var(--warn-ink)_14%,transparent)] text-warn-ink" : "bg-accent-soft text-accent-ink")}
         style={{ width: size, height: size }}
       >
-        <Clock size={Math.round(size * 0.6)} />
+        {n.kind === "stalled" ? <Lightning size={Math.round(size * 0.6)} /> : <Clock size={Math.round(size * 0.6)} />}
       </span>
     );
   if (n.actor.kind === "agent") return <AgentMark size={size - 2} agent={{ id: n.actor.id, name: n.actor.name }} />;

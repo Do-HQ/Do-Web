@@ -22,7 +22,10 @@ export type ProjectStatus = "on-track" | "at-risk" | "paused";
 export type ProjectUi = {
   width: "wide" | "narrow";
   density: "comfy" | "compact";
+  /** The side panel is open. */
   chatOpen: boolean;
+  /** What the side panel shows: the project's chat or its activity. */
+  panel: "chat" | "activity";
 };
 
 type ProjectData = {
@@ -125,7 +128,7 @@ function seed(projectId: string, due: string): ProjectData {
     ranBlocks: {},
     openTaskId: null,
     anchor: null,
-    ui: { width: "wide", density: "comfy", chatOpen: false },
+    ui: { width: "wide", density: "comfy", chatOpen: false, panel: "chat" },
   };
   if (projectId !== "website-relaunch") return base;
   return {
@@ -432,7 +435,7 @@ export function ProjectStoreProvider({
     if (task) s.openTask(task);
     if (task && comment) s.setAnchor({ kind: "comment", id: comment });
     else if (message) {
-      s.setUi({ chatOpen: true });
+      s.setUi({ chatOpen: true, panel: "chat" });
       s.setAnchor({ kind: "message", id: message });
     }
   }, [task, comment, message, store]);

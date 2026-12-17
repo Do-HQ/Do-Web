@@ -64,6 +64,13 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["PATCH", new RegExp(`^blocks/${ID}$`)],
   ["DELETE", new RegExp(`^blocks/${ID}$`)],
   ["GET", new RegExp(`^projects/${ID}/messages$`)],
+  ["GET", new RegExp(`^projects/${ID}/activity$`)],
+  // The jotter.
+  ["GET", /^notes$/],
+  ["POST", /^notes$/],
+  ["GET", new RegExp(`^notes/${ID}$`)],
+  ["PATCH", new RegExp(`^notes/${ID}$`)],
+  ["DELETE", new RegExp(`^notes/${ID}$`)],
   ["POST", new RegExp(`^projects/${ID}/messages$`)],
   ["GET", new RegExp(`^tasks/${ID}$`)],
   ["GET", new RegExp(`^tasks/${ID}/impact$`)],
@@ -115,6 +122,8 @@ const ROUTES: [method: string, pattern: RegExp][] = [
 ];
 
 const MAX_BODY = 1 << 20;
+// A jotter note's canvas holds drawings, which run larger than other JSON.
+const MAX_NOTE_BODY = 3 << 20;
 
 const noStore = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
@@ -147,7 +156,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
     const json = req.headers.get("content-type")?.startsWith("application/json");
     if (req.method !== "DELETE" && !json) return error(415, "json_only", "Send JSON.");
     if (json) body = await req.text();
-    if (body && body.length > MAX_BODY) return error(413, "too_large", "That's too much data for one request.");
+    if (body && body.length > (path.startsWith("notes/") ? MAX_NOTE_BODY + (64 << 10) : MAX_BODY)) return error(413, "too_large", "That's too much data for one request.");
   }
 
   const session = await sessionToken();
@@ -161,9 +170,11 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
       ? `?from=${sp.get("from")}&to=${sp.get("to")}`
       : (path === "integrations/google/files" || path === "integrations/notion/pages") && sp.get("q")
         ? `?q=${encodeURIComponent((sp.get("q") ?? "").slice(0, 200))}`
-        : sp.get("all")
-          ? "?all=1"
-          : "";
+        : path.endsWith("/activity") && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(sp.get("before") ?? "")
+          ? `?before=${encodeURIComponent(sp.get("before")!)}`
+          : sp.get("all")
+            ? "?all=1"
+            : "";
   try {
     const res = await backendFetch(`/v1/${path}${query}`, {
       method: req.method as "GET",

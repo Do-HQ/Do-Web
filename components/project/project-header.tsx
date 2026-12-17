@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Archive, ChatCircle, Check, Plus, ShareFat, SlidersHorizontal } from "@/components/ui/icons";
+import { Archive, ChatCircle, Check, ClockCounterClockwise, Plus, ShareFat, SlidersHorizontal } from "@/components/ui/icons";
 import { ShareModal } from "./share-modal";
 import { ProjectConnectionsButton } from "./project-connections";
 import { useProject, type ProjectUi } from "@/lib/project-store";
@@ -173,7 +173,10 @@ function Customize({ project }: { project: Project }) {
 
 export function ProjectHeader({ project }: { project: Project }) {
   const members = useProjectPeople(project.id);
-  const chatOpen = useProject((s) => s.ui.chatOpen);
+  const open = useProject((s) => s.ui.chatOpen);
+  const panel = useProject((s) => s.ui.panel);
+  const chatOpen = open && panel === "chat";
+  const activityOpen = open && panel === "activity";
   const count = useChat(project.id).data?.length ?? 0;
   const setUi = useProject((s) => s.setUi);
   const [share, setShare] = useState(false);
@@ -201,11 +204,23 @@ export function ProjectHeader({ project }: { project: Project }) {
           <ShareFat size={16} />
         </Button>
       </Tip>
+      <Tip label="Activity">
+        <Button
+          variant={activityOpen ? "selected" : "ghost"}
+          size="icon"
+          aria-expanded={activityOpen}
+          aria-label="Activity"
+          onClick={() => setUi(activityOpen ? { chatOpen: false } : { chatOpen: true, panel: "activity" })}
+          className="text-muted hover:text-ink max-sm:size-9"
+        >
+          <ClockCounterClockwise size={16} />
+        </Button>
+      </Tip>
       <Button
         variant={chatOpen ? "selected" : "ghost"}
         aria-expanded={chatOpen}
         aria-label="Chat"
-        onClick={() => setUi({ chatOpen: !chatOpen })}
+        onClick={() => setUi(chatOpen ? { chatOpen: false } : { chatOpen: true, panel: "chat" })}
         className="max-sm:px-2"
       >
         <ChatCircle size={15} />

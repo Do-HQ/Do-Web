@@ -40,6 +40,8 @@ import {
   type ApiDelivery,
   type ApiNewTask,
   type ApiOutput,
+  type ApiActivity,
+  type ApiNote,
 } from "@/lib/api/types";
 import type { Task } from "@/lib/types";
 import type { OutputContent } from "@/lib/outputs";
@@ -224,6 +226,20 @@ export const taskService = {
   /** For a tool someone runs by hand: start, add what it made, or finish. */
   relay: (id: string, body: { action: "start" | "output" | "done"; content?: string; url?: string; title?: string; text?: string }) =>
     request<{ ok: boolean }>(`tasks/${e(id)}/relay`, { method: "POST", body }),
+};
+
+export const activityService = {
+  /** Newest first; pass the last entry's time for the page before it. */
+  list: (projectId: string, before?: string) =>
+    request<{ activity: ApiActivity[] }>(`projects/${e(projectId)}/activity${before ? `?before=${encodeURIComponent(before)}` : ""}`).then((r) => r.activity ?? []),
+};
+
+export const noteService = {
+  list: () => request<{ notes: ApiNote[] }>("notes").then((r) => r.notes ?? []),
+  get: (id: string) => request<ApiNote>(`notes/${e(id)}`),
+  create: (title = "") => request<ApiNote>("notes", { method: "POST", body: { title } }),
+  update: (id: string, patch: { title?: string; shared?: boolean; content?: unknown }) => request<ApiNote>(`notes/${e(id)}`, { method: "PATCH", body: patch }),
+  remove: (id: string) => request<void>(`notes/${e(id)}`, { method: "DELETE" }),
 };
 
 export const chatService = {

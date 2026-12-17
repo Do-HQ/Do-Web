@@ -13,6 +13,7 @@ export const qk = {
   project: (id: string) => ["project", id] as const,
   task: (id: string) => ["task", id] as const,
   chat: (projectId: string) => ["chat", projectId] as const,
+  activity: (projectId: string) => ["activity", projectId] as const,
   decisions: ["decisions"] as const,
   inbox: ["inbox"] as const,
   agentPermissions: (id: string) => ["agents", id, "permissions"] as const,

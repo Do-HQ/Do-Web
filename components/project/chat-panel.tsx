@@ -16,6 +16,7 @@ import { MentionInput } from "@/components/ui/mention-input";
 import { Mentions } from "@/lib/mentions";
 import { useDirectory } from "@/lib/directory";
 import { Empty } from "@/components/ui/empty";
+import { ActivityBody } from "@/components/project/activity-panel";
 
 /** Chat contents. Shown beside the page on wide screens, in a sheet on narrow ones. */
 export function ChatBody({ inSheet }: { inSheet?: boolean }) {
@@ -26,7 +27,6 @@ export function ChatBody({ inSheet }: { inSheet?: boolean }) {
   const lit = useJumpTo("message", messages.map((m) => m.id));
   const sendMessage = useSendMessage(projectId);
   const send = (text: string) => text.trim() && sendMessage.mutate(text.trim());
-  const setUi = useProject((s) => s.setUi);
   const [draft, setDraft] = useState("");
   const dir = useDirectory();
   // Who's in the chat: the workspace's people and agents (projects don't have their own members yet).
@@ -57,22 +57,9 @@ export function ChatBody({ inSheet }: { inSheet?: boolean }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 px-4">
-        <span className="flex-1 font-semibold">Chat</span>
+      <PanelHeader inSheet={inSheet}>
         <span className="truncate text-[12px] text-muted">{who}</span>
-        {inSheet ? (
-          <CloseButton className="-mr-2" />
-        ) : (
-          <button
-            type="button"
-            aria-label="Close chat"
-            onClick={() => setUi({ chatOpen: false })}
-            className="-mr-2 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover"
-          >
-            <X size={16} />
-          </button>
-        )}
-      </div>
+      </PanelHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-4 pb-4 pt-2">
         {chat.isSuccess && messages.length === 0 && (
           <Empty icon={ChatCircle} title="Start the conversation" className="my-auto">
@@ -147,6 +134,63 @@ export function ChatBody({ inSheet }: { inSheet?: boolean }) {
   );
 }
 
+/** The side panel's top: Chat and Activity tabs, and close. */
+function PanelHeader({ inSheet, children }: { inSheet?: boolean; children?: React.ReactNode }) {
+  const panel = useProject((s) => s.ui.panel);
+  const setUi = useProject((s) => s.setUi);
+  const tabs = [
+    { id: "chat", label: "Chat" },
+    { id: "activity", label: "Activity" },
+  ] as const;
+  return (
+    <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+      <div role="tablist" aria-label="Project panel" className="flex gap-0.5">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={panel === t.id}
+            onClick={() => setUi({ panel: t.id })}
+            className={cn(
+              "relative h-8 rounded-[8px] px-2.5 text-[13px] transition-colors",
+              panel === t.id ? "font-semibold text-ink" : "text-muted hover:bg-hover hover:text-ink",
+            )}
+          >
+            {panel === t.id && <motion.span layoutId="panel-tab" className="absolute inset-0 rounded-[8px] bg-hover-soft" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+            <span className="relative">{t.label}</span>
+          </button>
+        ))}
+      </div>
+      <span className="flex min-w-0 flex-1 justify-end">{children}</span>
+      {inSheet ? (
+        <CloseButton className="-mr-1" />
+      ) : (
+        <button
+          type="button"
+          aria-label="Close panel"
+          onClick={() => setUi({ chatOpen: false })}
+          className="-mr-1 inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-hover"
+        >
+          <X size={16} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** What the side panel shows: the chat, or the project's activity. */
+export function PanelBody({ inSheet }: { inSheet?: boolean }) {
+  const panel = useProject((s) => s.ui.panel);
+  if (panel === "chat") return <ChatBody inSheet={inSheet} />;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <PanelHeader inSheet={inSheet} />
+      <ActivityBody />
+    </div>
+  );
+}
+
 export function ChatPanel() {
   return (
     <motion.aside
@@ -154,10 +198,10 @@ export function ChatPanel() {
       initial="hidden"
       animate="show"
       exit="exit"
-      aria-label="Project chat"
+      aria-label="Project chat and activity"
       className="sticky top-0 h-svh w-[400px] shrink-0 pl-2"
     >
-      <ChatBody />
+      <PanelBody />
     </motion.aside>
   );
 }

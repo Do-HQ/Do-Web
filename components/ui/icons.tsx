@@ -99,6 +99,15 @@ import {
   Tick02Icon,
   Time04Icon,
   Undo02Icon,
+  Cursor01Icon,
+  Eraser01Icon,
+  PenTool01Icon,
+  Notebook01Icon,
+  UndoIcon,
+  RedoIcon,
+  CenterFocusIcon,
+  Hold01Icon,
+  MinusSignIcon,
   UnfoldMoreIcon,
   Upload04Icon,
   UserAdd01Icon,
@@ -287,6 +296,15 @@ export const TextHOne = make(Heading01Icon, "TextHOne");
 export const TextHTwo = make(Heading02Icon, "TextHTwo");
 export const TextHThree = make(Heading03Icon, "TextHThree");
 export const TextT = make(TextIcon, "TextT");
+export const Cursor = make(Cursor01Icon, "Cursor");
+export const Eraser = make(Eraser01Icon, "Eraser");
+export const Pen = make(PenTool01Icon, "Pen");
+export const Notebook = make(Notebook01Icon, "Notebook");
+export const Undo = make(UndoIcon, "Undo");
+export const Redo = make(RedoIcon, "Redo");
+export const FocusCenter = make(CenterFocusIcon, "FocusCenter");
+export const Hand = make(Hold01Icon, "Hand");
+export const Minus = make(MinusSignIcon, "Minus");
 export const Trash = make(Delete02Icon, "Trash");
 export const Tray = make(InboxIcon, "Tray");
 export const Upload = make(Upload04Icon, "Upload");

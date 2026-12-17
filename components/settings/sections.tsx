@@ -290,6 +290,12 @@ export function NotificationSettings() {
                 checked={on("reminders") && remindersOn}
                 onChange={(reminders) => setEmail({ reminders })}
               />
+              <ToggleRow
+                label="High-priority tasks that need me"
+                hint="When someone makes one of your tasks high priority or urgent, and a nudge (at most weekly) if one hasn't started after two days."
+                checked={on("priority")}
+                onChange={(priority) => setEmail({ priority })}
+              />
               {admin && (
                 <ToggleRow
                   label="An agent needs approval"
@@ -311,7 +317,7 @@ export function NotificationSettings() {
       <Section title="Reminders">
         <ToggleRow
           label="Remind me before my tasks are due"
-          hint="A reminder in your Inbox (and by email, if it's on) saying when it's due and what waits on it. Once more if it goes overdue."
+          hint="A reminder in your Inbox (and by email, if it's on) saying when it's due and what waits on it, again the morning it's due, and once more if it goes overdue. High-priority tasks are reminded at least two days ahead, urgent ones three."
           checked={remindersOn}
           onChange={(v) => setReminders({ off: !v })}
         />
@@ -340,7 +346,7 @@ export function NotificationSettings() {
   );
 }
 
-type EmailKind = "assigned" | "mentioned" | "commented" | "completed" | "reminders" | "approvals" | "digest";
+type EmailKind = "assigned" | "mentioned" | "commented" | "completed" | "reminders" | "priority" | "approvals" | "digest";
 
 const LEADS = [
   { value: "0", label: "The morning it's due" },

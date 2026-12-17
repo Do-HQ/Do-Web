@@ -56,6 +56,8 @@ export function useLiveUpdates(projectId?: string) {
       }
       const d = ev.data;
       const taskId = (d.taskId ?? d.id) as string | undefined;
+      // Anything on the project can be a line in its Activity.
+      if (projectId) soon(qk.activity(projectId));
       switch (ev.type) {
         case "task.created":
         case "task.updated": {

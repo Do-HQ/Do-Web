@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/popover";
 import { TaskSheet } from "@/components/tasks/task-sheet";
 import { ProjectHeader } from "./project-header";
-import { ChatBody, ChatPanel } from "./chat-panel";
+import { PanelBody, ChatPanel } from "./chat-panel";
 
 export function ProjectView({
   project,
@@ -79,10 +79,10 @@ function ProjectShell({ project }: { project: Project }) {
         <Sheet
           open={ui.chatOpen}
           onOpenChange={(v) => setUi({ chatOpen: v })}
-          title="Project chat"
+          title={ui.panel === "chat" ? "Project chat" : "Project activity"}
           className="sm:w-[min(420px,100vw)]"
         >
-          <ChatBody inSheet />
+          <PanelBody inSheet />
         </Sheet>
       )}
       <TaskSheet />

@@ -18,7 +18,7 @@ export type ApiBlock = { id: string; type: "brief" | "tasks" | "note" | "canvas"
 export type ApiKnowledgeItem = { id: string; kind: "link" | "doc"; title: string; url: string; chars: number; status: "reading" | "ready" | "failed"; error: string; addedBy: string; createdAt: string };
 export type ApiKnowledge = { about: string; voice: string; items: ApiKnowledgeItem[] };
 /** approvals: an agent waits for a person (sent to admins); digest: the Monday email about your week. */
-export type ApiEmailPrefs = { off?: boolean; assigned?: boolean; mentioned?: boolean; commented?: boolean; completed?: boolean; reminders?: boolean; approvals?: boolean; digest?: boolean };
+export type ApiEmailPrefs = { off?: boolean; assigned?: boolean; mentioned?: boolean; commented?: boolean; completed?: boolean; reminders?: boolean; priority?: boolean; approvals?: boolean; digest?: boolean };
 /** Reminders before your tasks are due: off, or how many days ahead (0 is the morning it's due; 1 if unset). */
 export type ApiReminderPrefs = { off?: boolean; daysBefore?: number };
 /** nonAi is Simple mode: projects start from a name, dates and your own breakdown, without AI. */
@@ -181,6 +181,30 @@ export type ApiStep = {
   /** The helper agent this step was handed to; null means the task's lead. */
   agentId?: string | null;
   agentName?: string;
+};
+
+/** One line of a project's Activity: who did what, to which task, and when. */
+export type ApiActivity = {
+  id: string;
+  kind: string;
+  at: string;
+  actor: ApiOwner;
+  taskId: string | null;
+  taskKey?: string;
+  taskTitle?: string;
+  detail?: string;
+};
+
+/** A page of a person's jotter. `content` comes only with one opened note. */
+export type ApiNote = {
+  id: string;
+  owner: ApiOwner;
+  title: string;
+  shared: boolean;
+  content?: unknown;
+  updatedAt: string;
+  createdAt: string;
+  mine: boolean;
 };
 
 export type ApiMessage = { id: string; projectId: string; taskId: string | null; author: ApiOwner; body: string; createdAt: string; editedAt?: string | null };
@@ -406,7 +430,7 @@ export function decisionResult(d: ApiDecision): string | undefined {
 /** One item in your inbox: something someone (or an agent) did that involves you. */
 export type ApiNotification = {
   id: string;
-  kind: "assigned" | "mentioned" | "commented" | "completed" | "replied" | "due_soon" | "overdue";
+  kind: "assigned" | "mentioned" | "commented" | "completed" | "replied" | "due_soon" | "overdue" | "due_today" | "urgent" | "stalled";
   actor: ApiOwner;
   projectId: string;
   project: string;
