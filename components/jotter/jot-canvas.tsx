@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { getStroke } from "perfect-freehand";
 import { toast } from "sonner";
@@ -8,8 +9,14 @@ import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
 import { PersonAvatar } from "@/components/ui/identity";
 import { PeopleCommand } from "@/components/ui/people-picker";
-import { At, Cursor, Eraser, FocusCenter, Hand, Image as ImageIcon, Minus, Notebook, Pen, Plus, Redo, TextT, Trash, Undo } from "@/components/ui/icons";
+import { At, Cursor, Microphone, Sparkle, TaskCard, Eraser, FocusCenter, Hand, Image as ImageIcon, Minus, Pen, Plus, Redo, TextT, Trash, Undo } from "@/components/ui/icons";
 import { uploadNoteImage } from "@/hooks/api/use-notes";
+import { noteService, taskService } from "@/services";
+import type { ApiTaskChip } from "@/lib/api/types";
+import { useDirectory } from "@/lib/directory";
+import { RichText, SuggestionCard, TaskCardView, TaskPicker, useTaskChips, type SuggestionDraft } from "./tasks";
+import { RichEditor, type EditorHandle } from "./editor";
+import { dictationSupported, useDictation } from "./dictation";
 import {
   bounds,
   COLOR_NAMES,
@@ -25,12 +32,15 @@ import {
   type InkColor,
   type InkItem,
   type Item,
+  type Suggestion,
   type TextItem,
   type TextSize,
   type View,
+  taskKeys,
+  textHash,
 } from "./model";
 
-type Tool = "select" | "hand" | "text" | "pen" | "highlight" | "eraser" | "person";
+type Tool = "select" | "hand" | "text" | "pen" | "highlight" | "eraser" | "person" | "task";
 
 const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: "select", label: "Select and move", key: "V", icon: <Cursor size={17} /> },
@@ -41,6 +51,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: ReactNode }[] = [
   { id: "eraser", label: "Eraser", key: "E", icon: <Eraser size={17} /> },
 ];
 const PEN_COLORS: InkColor[] = ["ink", "accent", "blue", "green", "purple", "red"];
+const MARKER_COLORS: InkColor[] = ["yellow", "green", "blue", "purple", "red", "accent"];
 const PEN_SIZES = [2, 4, 8];
 const MAX_HISTORY = 100;
 
@@ -86,8 +97,8 @@ function moved(i: Item, dx: number, dy: number): Item {
 }
 
 type Gesture =
-  | { kind: "pan"; sx: number; sy: number; view: View }
-  | { kind: "move"; id: string; sx: number; sy: number; before: Item[]; moved: boolean }
+  | { kind: "pan"; sx: number; sy: number; view: View; empty?: boolean }
+  | { kind: "move"; id: string; sx: number; sy: number; before: Item[]; moved: boolean; caret?: number }
   | { kind: "resize"; id: string; sx: number; before: Item[]; w: number; ratio: number }
   | { kind: "draw"; points: number[] }
   | { kind: "erase"; before: Item[]; removed: boolean }
@@ -117,12 +128,17 @@ export function JotCanvas({
   const [view, setView] = useState<View>(initial.view ?? { x: 0, y: 0, zoom: 1 });
   const [tool, setTool] = useState<Tool>(readOnly ? "hand" : "select");
   const [penColor, setPenColor] = useState<InkColor>("ink");
+  const [markerColor, setMarkerColor] = useState<InkColor>("yellow");
   const [penSize, setPenSize] = useState(4);
   const [textSize, setTextSize] = useState<TextSize>("m");
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<InkItem | null>(null);
-  const [tagAt, setTagAt] = useState<{ sx: number; sy: number; x: number; y: number } | null>(null);
+  // Where a picker opened on the page: tag a person, or place a task card.
+  const [tagAt, setTagAt] = useState<{ sx: number; sy: number; x: number; y: number; kind: "person" | "task" } | null>(null);
+  // The suggestion whose card is open, and where on screen.
+  const [openSg, setOpenSg] = useState<{ item: string; s: Suggestion; sx: number; sy: number } | null>(null);
+  const [creating, setCreating] = useState(false);
   const [space, setSpace] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({}); // pictures still uploading: item id → preview URL
 
@@ -142,11 +158,89 @@ export function JotCanvas({
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const textEls = useRef(new Map<string, HTMLElement>());
   const editBefore = useRef<Item[] | null>(null);
+  // Where to put the caret when a text opens for editing (a character offset).
+  const [caretAt, setCaretAt] = useState<number | null>(null);
+  // The last click on empty canvas, to tell a double-click (which writes) from a pan.
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  const editingRef = useRef<string | null>(null);
   const onChangeRef = useRef(onChange);
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
   });
   const syncHist = () => setHist({ undo: past.current.length, redo: future.current.length });
+
+  /* ---------- Tasks: references, cards and suggestions ---------- */
+
+  const router = useRouter();
+  const dir = useDirectory();
+  const keys = useMemo(() => taskKeys(items), [items]);
+  const chips = useTaskChips(keys);
+  const openTask = useCallback((c: ApiTaskChip) => router.push(`/p/${c.projectId}?task=${c.id}`), [router]);
+  // Suggestions only count while the text is what they were made for.
+  const suggestionsOf = (i: TextItem): Suggestion[] => (i.ai && i.ai.h === textHash(i.text) ? i.ai.s : []);
+  // The AI reading your writing for tasks; on unless you turn it off.
+  const [aiOn, setAiOn] = useState(() => {
+    try {
+      return localStorage.getItem("squircle.jotterSuggest") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const [reading, setReading] = useState<Set<string>>(() => new Set());
+
+  /* ---------- Dictation ---------- */
+
+  // Spoken words go into the text being edited, at the cursor.
+  const editorRef = useRef<EditorHandle>(null);
+  const spokenQueue = useRef<string[]>([]);
+  const dict = useDictation((phrase) => {
+    if (editorRef.current) editorRef.current.insertSpoken(phrase);
+    else spokenQueue.current.push(phrase); // the new text box is still opening
+  });
+  const [canDictate] = useState(dictationSupported);
+  // Words that arrived before the text box was ready.
+  useEffect(() => {
+    if (!editing || !spokenQueue.current.length) return;
+    const id = requestAnimationFrame(() => {
+      for (const p of spokenQueue.current.splice(0)) editorRef.current?.insertSpoken(p);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [editing]);
+  useEffect(() => {
+    if (!dict.error) return;
+    if (dict.error === "unsupported") {
+      toast.error("Dictation works in Chrome, Edge and Safari.");
+      return;
+    }
+    if (dict.error === "no-service" || dict.error === "language-not-supported") {
+      toast.error("This browser can't turn speech into text (Arc and Brave leave that out). Dictation works in Chrome, Edge and Safari.", { duration: 8000 });
+      return;
+    }
+    if (dict.error === "quiet") {
+      toast("Dictation stopped after two quiet minutes.");
+      return;
+    }
+    if (dict.error === "audio-capture") {
+      toast.error("No microphone found. Plug one in or pick one in your computer's sound settings, then try again.");
+      return;
+    }
+    // Say exactly what's blocking it: your choice for this site, or no permission yet.
+    void (async () => {
+      let state = "";
+      try {
+        state = (await navigator.permissions.query({ name: "microphone" as PermissionName })).state;
+      } catch {}
+      toast.error(
+        state === "denied"
+          ? "The microphone is blocked for this site. Click the icon at the left of the address bar, set Microphone to Allow, then reload."
+          : "Squircle can't hear you. Allow the microphone when your browser asks, then try again.",
+      );
+    })();
+  }, [dict.error]);
+  const stopDictationRef = useRef(dict.stop);
+  useEffect(() => {
+    stopDictationRef.current = dict.stop;
+  });
 
   // Pictures still uploading aren't saved.
   const emit = useCallback((next: Item[], v: View) => onChangeRef.current({ items: next.filter((i) => i.type !== "image" || i.image), view: v }), []);
@@ -196,6 +290,98 @@ export function JotCanvas({
     emit(next, viewRef.current);
   }, [emit]);
 
+  /** A change made for you (the AI's suggestions): saved, but not an undo step. */
+  const patchQuiet = useCallback(
+    (fn: (list: Item[]) => Item[]) => {
+      const next = fn(itemsRef.current);
+      itemsRef.current = next;
+      setItems(next);
+      emit(next, viewRef.current);
+    },
+    [emit],
+  );
+
+  // Read changed text for tasks a moment after you stop writing: only blocks
+  // whose words changed since the last read, and never the one you're typing in.
+  const busyReading = useRef(false);
+  const failedReads = useRef(new Set<string>());
+  useEffect(() => {
+    if (readOnly || !aiOn) return;
+    const due = items.filter(
+      (i): i is TextItem => i.type === "text" && i.id !== editing && i.text.trim().length >= 12 && (!i.ai || i.ai.h !== textHash(i.text)) && !failedReads.current.has(textHash(i.text)),
+    );
+    if (!due.length) return;
+    const t = setTimeout(async () => {
+      if (busyReading.current) return;
+      busyReading.current = true;
+      let total = 0;
+      // Long notes go in one request; the server reads them in parts.
+      const batch = due
+        .slice(0, 40)
+        .filter((i) => (total += i.text.length) <= 40000)
+        .map((i) => ({ id: i.id, text: i.text, h: textHash(i.text) }));
+      setReading(new Set(batch.map((b) => b.id)));
+      try {
+        const found = await noteService.suggest(noteId, batch.map(({ id, text }) => ({ id, text })));
+        patchQuiet((cur) =>
+          cur.map((it) => {
+            const b = batch.find((x) => x.id === it.id);
+            // Changed while it was being read: it'll be read again.
+            if (!b || it.type !== "text" || textHash(it.text) !== b.h) return it;
+            const dismissed = it.ai?.x ?? [];
+            const s = found.filter((sg) => sg.block === it.id && !dismissed.includes(sg.quote)).map((sg): Suggestion => ({ quote: sg.quote, start: sg.start, end: sg.end, title: sg.title, projectId: sg.projectId, startDate: sg.startDate, due: sg.due, priority: sg.priority, owner: sg.owner, why: sg.why }));
+            return { ...it, ai: dismissed.length ? { h: b.h, s, x: dismissed } : { h: b.h, s } };
+          }),
+        );
+      } catch {
+        // Agents off, or the model failed: don't keep asking about the same words.
+        batch.forEach((b) => failedReads.current.add(b.h));
+      } finally {
+        busyReading.current = false;
+        setReading(new Set());
+      }
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [items, editing, readOnly, aiOn, noteId, patchQuiet]);
+
+  const dismissSuggestion = (itemId: string, sg: Suggestion) => {
+    patchQuiet((cur) =>
+      cur.map((it) => (it.id === itemId && it.type === "text" && it.ai ? { ...it, ai: { ...it.ai, s: it.ai.s.filter((x) => x.quote !== sg.quote), x: [...(it.ai.x ?? []), sg.quote] } } : it)),
+    );
+    setOpenSg(null);
+  };
+
+  /** Makes the task, then puts its reference right after the words it came from. */
+  const createFromSuggestion = async (itemId: string, sg: Suggestion, d: SuggestionDraft) => {
+    setCreating(true);
+    try {
+      let t = await taskService.create(d.projectId, d.title, d.owner.kind === "agent" ? d.owner.id : undefined);
+      const change: Parameters<typeof taskService.update>[1] = {};
+      if (d.priority) change.priority = d.priority;
+      if (d.due) change.due = d.due;
+      if (d.startDate) change.start = d.startDate;
+      if (d.owner.kind === "person" && d.owner.id) change.owner = { kind: "person", id: d.owner.id };
+      if (Object.keys(change).length) t = await taskService.update(t.id, change);
+      const ref = ` #${t.key}`;
+      commit(
+        itemsRef.current.map((it) => {
+          if (it.id !== itemId || it.type !== "text") return it;
+          const end = it.text.slice(sg.start, sg.end) === sg.quote ? sg.end : it.text.indexOf(sg.quote) + sg.quote.length;
+          if (end < sg.quote.length) return it;
+          const text = it.text.slice(0, end) + ref + it.text.slice(end);
+          const rest = (it.ai?.s ?? []).filter((x) => x.quote !== sg.quote).map((x) => (x.start >= end ? { ...x, start: x.start + ref.length, end: x.end + ref.length } : x));
+          return { ...it, text, ai: { h: textHash(text), s: rest, ...(it.ai?.x ? { x: it.ai.x } : {}) } };
+        }),
+      );
+      setOpenSg(null);
+      toast.success(`Created ${t.key}`, { action: { label: "Open", onClick: () => router.push(`/p/${d.projectId}?task=${t.id}`) } });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   /* ---------- Coordinates and zoom ---------- */
 
   const toCanvas = useCallback((clientX: number, clientY: number) => {
@@ -241,7 +427,20 @@ export function JotCanvas({
 
   // A new page starts with its origin near the top left, like a sheet of paper.
   useLayoutEffect(() => {
-    if (initial.view) return;
+    if (initial.view) {
+      // A view saved on a bigger screen can leave everything off this one (nothing has its middle on screen): then show it all.
+      const r = wrapRef.current!.getBoundingClientRect();
+      const v = initial.view;
+      const seen = initial.items.some((i) => {
+        const b = bounds(i);
+        // Its middle is on screen.
+        const x = (b.x + b.w / 2) * v.zoom + v.x;
+        const y = (b.y + b.h / 2) * v.zoom + v.y;
+        return x > 0 && y > 0 && x < r.width && y < r.height;
+      });
+      if (!seen && initial.items.length) fit();
+      return;
+    }
     if (initial.items.length) fit();
     else {
       const r = wrapRef.current!.getBoundingClientRect();
@@ -280,7 +479,11 @@ export function JotCanvas({
       setItems(next);
       setSelected(t.id);
       if (text) commit(next, editBefore.current);
-      else setEditing(t.id);
+      else {
+        editingRef.current = t.id;
+        setCaretAt(null);
+        setEditing(t.id);
+      }
     },
     [textSize, penColor, commit],
   );
@@ -339,8 +542,10 @@ export function JotCanvas({
   /* ---------- Pointer input ---------- */
 
   const finishEditing = useCallback(() => {
-    const id = editing;
+    const id = editingRef.current;
     if (!id) return;
+    stopDictationRef.current();
+    editingRef.current = null;
     setEditing(null);
     const t = itemsRef.current.find((i) => i.id === id) as TextItem | undefined;
     const before = editBefore.current ?? itemsRef.current;
@@ -356,14 +561,23 @@ export function JotCanvas({
     }
     const was = before.find((i) => i.id === id) as TextItem | undefined;
     if (!was || was.text !== t.text) commit(itemsRef.current, before);
-  }, [editing, commit, emit]);
+  }, [commit, emit]);
+
+  /** Opens a text for typing, with the caret where it was clicked (or at the end). */
+  const startEditing = useCallback((id: string, caret?: number | null) => {
+    editBefore.current = itemsRef.current;
+    editingRef.current = id;
+    setCaretAt(caret ?? null);
+    setSelected(id);
+    setEditing(id);
+  }, []);
 
   const effective: Tool = readOnly ? "hand" : space ? "hand" : tool;
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button === 2) return;
     const target = e.target as HTMLElement;
-    if (target.closest("[data-ui]") || target.closest("textarea")) return;
+    if (target.closest("[data-ui]") || target.closest("textarea, [contenteditable='true']")) return;
     wrapRef.current!.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = toCanvas(e.clientX, e.clientY);
@@ -376,8 +590,9 @@ export function JotCanvas({
       gesture.current = { kind: "pinch", dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2 - r.left, cy: (a.y + b.y) / 2 - r.top, view: viewRef.current };
       return;
     }
-    if (editing) finishEditing();
+    if (editingRef.current) finishEditing();
     setTagAt(null);
+    setOpenSg(null);
 
     const itemId = target.closest<HTMLElement>("[data-item]")?.dataset.item;
     const handle = target.closest<HTMLElement>("[data-handle]")?.dataset.handle;
@@ -401,22 +616,22 @@ export function JotCanvas({
           [...itemsRef.current].reverse().find((i) => i.type === "ink" && nearInk(i, p.x, p.y, 6 / viewRef.current.zoom))?.id;
         if (hit) {
           setSelected(hit);
-          gesture.current = { kind: "move", id: hit, sx: e.clientX, sy: e.clientY, before: itemsRef.current, moved: false };
+          gesture.current = { kind: "move", id: hit, sx: e.clientX, sy: e.clientY, before: itemsRef.current, moved: false, caret: caretOffset(e.clientX, e.clientY) };
           return;
         }
         setSelected(null);
-        gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, view: viewRef.current };
+        gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, view: viewRef.current, empty: true };
       setPanning(true);
         return;
       }
       case "text": {
         const it = itemId ? itemsRef.current.find((i) => i.id === itemId) : undefined;
         if (it?.type === "text") {
-          editBefore.current = itemsRef.current;
-          setSelected(it.id);
-          setEditing(it.id);
+          e.preventDefault();
+          startEditing(it.id, caretOffset(e.clientX, e.clientY));
           return;
         }
+        e.preventDefault();
         addText(p.x, p.y);
         return;
       }
@@ -425,7 +640,7 @@ export function JotCanvas({
         setSelected(null);
         const hl = effective === "highlight";
         gesture.current = { kind: "draw", points: [p.x, p.y] };
-        setDraft({ id: "draft", type: "ink", points: [p.x, p.y], color: penColor, size: (hl ? penSize * 4 + 8 : penSize) / viewRef.current.zoom, highlight: hl || undefined });
+        setDraft({ id: "draft", type: "ink", points: [p.x, p.y], color: hl ? markerColor : penColor, size: (hl ? penSize * 4 + 8 : penSize) / viewRef.current.zoom, highlight: hl || undefined });
         return;
       }
       case "eraser":
@@ -433,12 +648,12 @@ export function JotCanvas({
         erase(p.x, p.y);
         return;
       case "person":
-        if (!canTag) return;
-        {
-          const r = wrapRef.current!.getBoundingClientRect();
-          setTagAt({ sx: Math.max(8, Math.min(p.sx, r.width - 270)), sy: Math.max(8, Math.min(p.sy, r.height - 300)), x: p.x, y: p.y });
-        }
+      case "task": {
+        if (effective === "person" && !canTag) return;
+        const r = wrapRef.current!.getBoundingClientRect();
+        setTagAt({ sx: Math.max(8, Math.min(p.sx, r.width - 310)), sy: Math.max(8, Math.min(p.sy, r.height - 320)), x: p.x, y: p.y, kind: effective });
         return;
+      }
     }
   };
 
@@ -525,9 +740,34 @@ export function JotCanvas({
     gesture.current = null;
     if (!g) return;
     switch (g.kind) {
-      case "move":
-        if (g.moved) commit(itemsRef.current, g.before);
+      case "move": {
+        if (g.moved) {
+          commit(itemsRef.current, g.before);
+          return;
+        }
+        // A click (not a drag) on a text opens it for typing, where you clicked; on a task card, opens the task.
+        const it = itemsRef.current.find((i) => i.id === g.id);
+        if (it?.type === "text" && !readOnly) startEditing(it.id, g.caret);
+        if (it?.type === "task") {
+          const chip = chips.get(it.taskKey.toUpperCase());
+          if (chip) openTask(chip);
+        }
         return;
+      }
+      case "pan": {
+        if (!g.empty || readOnly || Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 4) {
+          lastTap.current = null;
+          return;
+        }
+        const now = performance.now();
+        const last = lastTap.current;
+        if (last && now - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 10) {
+          lastTap.current = null;
+          const p = toCanvas(e.clientX, e.clientY);
+          addText(p.x, p.y);
+        } else lastTap.current = { t: now, x: e.clientX, y: e.clientY };
+        return;
+      }
       case "resize":
         commit(itemsRef.current, g.before);
         return;
@@ -541,23 +781,35 @@ export function JotCanvas({
     }
   };
 
-  const onDoubleClick = (e: React.MouseEvent) => {
-    if (readOnly || effective !== "select") return;
-    const target = e.target as HTMLElement;
-    if (target.closest("[data-ui]")) return;
-    const itemId = target.closest<HTMLElement>("[data-item]")?.dataset.item;
-    const it = itemId ? itemsRef.current.find((i) => i.id === itemId) : undefined;
-    if (it?.type === "text") {
-      editBefore.current = itemsRef.current;
-      setSelected(it.id);
-      setEditing(it.id);
-      return;
+  /** The character under the pointer in a text, so editing starts there. */
+  const caretOffset = (x: number, y: number): number | undefined => {
+    const doc = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+    let node: Node | null = null;
+    let offset = 0;
+    const c = doc.caretPositionFromPoint?.(x, y);
+    if (c) [node, offset] = [c.offsetNode, c.offset];
+    else {
+      const r = document.caretRangeFromPoint?.(x, y);
+      if (r) [node, offset] = [r.startContainer, r.startOffset];
     }
-    if (!itemId) {
-      const p = toCanvas(e.clientX, e.clientY);
-      addText(p.x, p.y);
-    }
+    if (!node || node.nodeType !== Node.TEXT_NODE) return undefined;
+    // Each run of text knows where it starts in the raw text; a chip counts as its whole "#SQ-12".
+    const run = node.parentElement?.closest<HTMLElement>("[data-at]");
+    if (!run?.closest("[data-text]")) return undefined;
+    const at = Number(run.dataset.at);
+    return run.dataset.len ? at + Number(run.dataset.len) : at + offset;
   };
+
+  /** Start dictating into the text being edited, or into a new one in the middle of the view; or stop. */
+  const toggleDictation = useCallback(() => {
+    if (readOnly) return;
+    if (dict.listening) return dict.stop();
+    if (!editingRef.current) {
+      const c = center();
+      addText(c.x - 150, c.y);
+    }
+    dict.start();
+  }, [readOnly, dict, center, addText]);
 
   /* ---------- Keyboard, paste and drop ---------- */
 
@@ -570,7 +822,8 @@ export function JotCanvas({
   useEffect(() => {
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     const down = (e: KeyboardEvent) => {
-      if (typing(e.target) || document.querySelector("[role=dialog]")) return;
+      // A real dialog over the page takes the keys; the canvas's own cards (data-ui) don't.
+      if (typing(e.target) || document.querySelector("[role=dialog]:not([data-ui])")) return;
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === " " && !e.repeat) {
         setSpace(true);
@@ -598,6 +851,7 @@ export function JotCanvas({
       if (e.key === "Escape") {
         setSelected(null);
         setTagAt(null);
+        setOpenSg(null);
         if (!readOnly) setTool("select");
         return;
       }
@@ -618,6 +872,8 @@ export function JotCanvas({
       const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
       if (t) setTool(t.id);
       else if (e.key === "@" && canTag) setTool("person");
+      else if (e.key.toLowerCase() === "k") setTool("task");
+      else if (e.key.toLowerCase() === "d") toggleDictation();
     };
     const up = (e: KeyboardEvent) => {
       if (e.key === " ") setSpace(false);
@@ -645,7 +901,7 @@ export function JotCanvas({
       window.removeEventListener("keyup", up);
       window.removeEventListener("paste", paste);
     };
-  }, [readOnly, canTag, undo, redo, zoomAt, fit, removeSelected, addImages, addText, center]);
+  }, [readOnly, canTag, undo, redo, zoomAt, fit, removeSelected, addImages, addText, center, toggleDictation]);
 
   const fileInput = useRef<HTMLInputElement>(null);
   const selectedItem = items.find((i) => i.id === selected);
@@ -661,25 +917,18 @@ export function JotCanvas({
     } else commit(next);
   };
 
-  const dots = 22 * view.zoom;
   const cursor =
-    effective === "hand" ? (panning ? "grabbing" : "grab") : effective === "text" ? "text" : effective === "pen" || effective === "highlight" || effective === "person" ? "crosshair" : effective === "eraser" ? "cell" : "default";
+    effective === "hand" ? (panning ? "grabbing" : "grab") : effective === "text" ? "text" : effective === "pen" || effective === "highlight" || effective === "person" || effective === "task" ? "crosshair" : effective === "eraser" ? "cell" : "default";
 
   return (
     <div
       ref={wrapRef}
       className="relative h-full w-full touch-none select-none overflow-hidden bg-bg outline-none"
-      style={{
-        cursor,
-        backgroundImage: view.zoom > 0.3 ? "radial-gradient(circle, var(--rule) 1px, transparent 1.3px)" : undefined,
-        backgroundSize: `${dots}px ${dots}px`,
-        backgroundPosition: `${view.x}px ${view.y}px`,
-      }}
+      style={{ cursor }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onDoubleClick={onDoubleClick}
       onDragOver={(e) => {
         if (!readOnly && e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}
@@ -719,11 +968,19 @@ export function JotCanvas({
                   if (el) textEls.current.set(i.id, el);
                   else textEls.current.delete(i.id);
                 }}
-                className={cn("absolute rounded-[6px] px-1.5 py-0.5", isSel && !isEditing && "ring-[1.5px] ring-accent/70", effective === "select" && !readOnly && "cursor-move")}
+                className={cn(
+                  "absolute rounded-[6px] px-1.5 py-0.5",
+                  isSel && !isEditing && "ring-[1.5px] ring-accent/70",
+                  effective === "select" && !readOnly && "cursor-move",
+                  reading.has(i.id) && !isEditing && "ai-reading",
+                )}
                 style={style}
               >
                 {isEditing ? (
-                  <AutoTextarea
+                  <RichEditor
+                    handle={editorRef}
+                    caret={caretAt}
+                    chips={chips}
                     value={i.text}
                     onChange={(text) => {
                       const next = itemsRef.current.map((x) => (x.id === i.id ? { ...(x as TextItem), text } : x));
@@ -733,7 +990,25 @@ export function JotCanvas({
                     onDone={finishEditing}
                   />
                 ) : (
-                  <p className="min-h-[1em] whitespace-pre-wrap [overflow-wrap:anywhere]">{i.text}</p>
+                  <p data-text className="min-h-[1em] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <RichText
+                      text={i.text}
+                      chips={chips}
+                      suggestions={readOnly ? [] : suggestionsOf(i)}
+                      activeQuote={openSg?.item === i.id ? openSg.s.quote : null}
+                      onChip={openTask}
+                      onSuggestion={(sg, el) => {
+                        const r = wrapRef.current!.getBoundingClientRect();
+                        const b = el.getBoundingClientRect();
+                        // Just under the words, or just above them when there's no room below, so
+                        // the card never covers what it came from. (It's 360 wide, about 360 tall.)
+                        const below = b.bottom - r.top + 10;
+                        const above = b.top - r.top - 10 - 360;
+                        const sy = below + 360 <= r.height - 12 ? below : above >= 12 ? above : Math.max(12, r.height - 372);
+                        setOpenSg({ item: i.id, s: sg, sx: Math.max(12, Math.min(b.left - r.left - 8, r.width - 372)), sy });
+                      }}
+                    />
+                  </p>
                 )}
                 {isSel && !isEditing && <span data-handle="width" className="absolute -right-1 top-1/2 h-5 w-1.5 -translate-y-1/2 cursor-ew-resize rounded-full bg-accent" style={{ transform: `translateY(-50%) scale(${1 / view.zoom})` }} />}
               </div>
@@ -760,6 +1035,21 @@ export function JotCanvas({
               </div>
             );
           }
+          if (i.type === "task")
+            return (
+              <div
+                key={i.id}
+                data-item={i.id}
+                ref={(el) => {
+                  if (el) textEls.current.set(i.id, el);
+                  else textEls.current.delete(i.id);
+                }}
+                className={cn("absolute", effective === "select" && "cursor-pointer")}
+                style={{ left: i.x, top: i.y, width: i.w }}
+              >
+                <TaskCardView chip={chips.get(i.taskKey.toUpperCase())} missingKey={i.taskKey} selected={isSel} />
+              </div>
+            );
           return (
             <div
               key={i.id}
@@ -782,13 +1072,8 @@ export function JotCanvas({
             exit={{ opacity: 0 }}
             className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 pb-16 text-center"
           >
-            <span className="flex size-12 rotate-[-4deg] items-center justify-center rounded-[14px] bg-bg text-muted ring-1 ring-rule">
-              <Notebook size={22} />
-            </span>
-            <p className="text-[15px] font-medium text-ink">A blank page</p>
-            <p className="max-w-[300px] text-pretty text-[13px] text-muted">
-              Double-click anywhere to write. Press P to draw, drop in a picture, and scroll or pinch to move around.
-            </p>
+            <p className="text-[15px] text-ghost">Double-click anywhere to start</p>
+            <p className="text-[12px] text-ghost/80">or press P to draw · drop in a picture</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -802,20 +1087,87 @@ export function JotCanvas({
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="absolute z-20 w-[260px] overflow-hidden rounded-[12px] bg-bg ring-1 ring-rule"
+            className={cn("absolute z-20 overflow-hidden rounded-[14px] bg-float", tagAt.kind === "task" ? "w-[290px]" : "w-[260px]")}
             style={{ left: tagAt.sx, top: tagAt.sy }}
           >
-            <PeopleCommand
-              agents={false}
-              placeholder="Tag someone…"
-              onPick={(c) => {
-                if (c.kind !== "person" || !c.person) return;
-                commit([...itemsRef.current, { id: newId(), type: "person", x: Math.round(tagAt.x), y: Math.round(tagAt.y - 15), userId: c.person.id, name: c.person.name }]);
-                setTagAt(null);
-                setTool("select");
-              }}
-            />
+            {tagAt.kind === "task" ? (
+              <TaskPicker
+                onClose={() => setTagAt(null)}
+                onPick={(c) => {
+                  commit([...itemsRef.current, { id: newId(), type: "task", x: Math.round(tagAt.x), y: Math.round(tagAt.y - 20), w: 280, taskKey: c.key }]);
+                  setTagAt(null);
+                  setTool("select");
+                }}
+                className="w-[290px]"
+              />
+            ) : (
+              <PeopleCommand
+                agents={false}
+                placeholder="Tag someone…"
+                onPick={(c) => {
+                  if (c.kind !== "person" || !c.person) return;
+                  commit([...itemsRef.current, { id: newId(), type: "person", x: Math.round(tagAt.x), y: Math.round(tagAt.y - 15), userId: c.person.id, name: c.person.name }]);
+                  setTagAt(null);
+                  setTool("select");
+                }}
+              />
+            )}
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dictating: what it hears, live, and a way to stop. */}
+      <AnimatePresence>
+        {dict.listening && (
+          <motion.div
+            data-ui
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 520, damping: 40 }}
+            className="absolute bottom-[max(76px,calc(env(safe-area-inset-bottom)+60px))] left-1/2 z-30 flex h-11 max-w-[min(560px,calc(100%-24px))] -translate-x-1/2 items-center gap-3 rounded-full bg-bg pl-4 pr-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_14px_36px_-10px_rgb(0_0_0/0.16)] dark:bg-float"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault(); // keep the cursor in the text
+            }}
+          >
+            <Waveform active={dict.speaking} />
+            <span aria-live="polite" className={cn("min-w-[120px] truncate text-[13px]", dict.interim ? "text-muted" : "text-faint")}>
+              {dict.interim ? dict.interim.slice(-80) : "Listening… say “new line” or “full stop” for punctuation"}
+            </span>
+            <button type="button" onClick={dict.stop} className="h-8 shrink-0 rounded-full bg-hover px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-selected">
+              Done
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* A suggested task, ready to create. */}
+      <AnimatePresence>
+        {openSg && (
+          <div className="absolute z-30" style={{ left: openSg.sx, top: openSg.sy }} key={`${openSg.item}:${openSg.s.quote}`}>
+            <SuggestionCard
+              suggestion={openSg.s}
+              busy={creating}
+              onDismiss={() => dismissSuggestion(openSg.item, openSg.s)}
+              onClose={() => setOpenSg(null)}
+              onCreate={(d) => void createFromSuggestion(openSg.item, openSg.s, d)}
+              pickOwner={(done) => (
+                <div className="max-h-[260px] overflow-y-auto" data-scrolls>
+                  <PeopleCommand
+                    onPick={(c) => {
+                      if (c.kind === "person" && c.person) done({ kind: "person", id: c.person.id, name: c.person.name, avatarVersion: c.person.avatarVersion });
+                      else if (c.kind === "agent") {
+                        const a = dir.agents.find((x) => x.name === c.name);
+                        if (a) done({ kind: "agent", id: a.id, name: a.name });
+                      } else done({ kind: "none" });
+                    }}
+                    unassign
+                  />
+                </div>
+              )}
+            />
+          </div>
         )}
       </AnimatePresence>
 
@@ -825,8 +1177,8 @@ export function JotCanvas({
           <AnimatePresence mode="popLayout">
             {(effective === "pen" || effective === "highlight") && (
               <Tray key="pen">
-                {PEN_COLORS.map((c) => (
-                  <Swatch key={c} color={c} on={penColor === c} onClick={() => setPenColor(c)} />
+                {(effective === "highlight" ? MARKER_COLORS : PEN_COLORS).map((c) => (
+                  <Swatch key={c} color={c} on={(effective === "highlight" ? markerColor : penColor) === c} onClick={() => (effective === "highlight" ? setMarkerColor(c) : setPenColor(c))} />
                 ))}
                 <span className="mx-1 h-4 w-px bg-rule" />
                 {PEN_SIZES.map((s) => (
@@ -874,14 +1226,47 @@ export function JotCanvas({
               </Tray>
             )}
           </AnimatePresence>
-          <div className="pointer-events-auto flex items-center gap-0.5 rounded-[14px] bg-bg/95 p-1 ring-1 ring-rule backdrop-blur">
+          <div className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-float/90 p-1 backdrop-blur-md">
             {TOOLS.map((t) => (
               <ToolButton key={t.id} label={`${t.label} (${t.key})`} on={tool === t.id} onClick={() => setTool(t.id)}>
                 {t.icon}
               </ToolButton>
             ))}
+            <span className="mx-0.5 h-4 w-px bg-rule" />
+            <ToolButton
+              label={aiOn ? (reading.size ? "Reading your notes for tasks…" : "Suggesting tasks as you write (click to stop)") : "Suggest tasks as I write"}
+              on={false}
+              onClick={() => {
+                const next = !aiOn;
+                setAiOn(next);
+                try {
+                  localStorage.setItem("squircle.jotterSuggest", next ? "on" : "off");
+                } catch {}
+              }}
+            >
+              <motion.span
+                className={cn("flex", aiOn ? "text-accent" : "text-faint")}
+                animate={reading.size ? { opacity: [1, 0.35, 1] } : { opacity: 1 }}
+                transition={reading.size ? { repeat: Infinity, duration: 1.4 } : undefined}
+              >
+                <Sparkle size={17} />
+              </motion.span>
+            </ToolButton>
+            <ToolButton
+              label={!canDictate ? "Dictation works in Chrome, Edge and Safari" : dict.listening ? "Stop dictating (D)" : "Dictate (D)"}
+              on={false}
+              live={dict.listening}
+              keepFocus
+              disabled={!canDictate}
+              onClick={toggleDictation}
+            >
+              <Microphone size={17} />
+            </ToolButton>
             <ToolButton label="Add a picture" on={false} onClick={() => fileInput.current?.click()}>
               <ImageIcon size={17} />
+            </ToolButton>
+            <ToolButton label="Place a task card (K)" on={tool === "task"} onClick={() => setTool("task")}>
+              <TaskCard size={17} />
             </ToolButton>
             <ToolButton label={canTag ? "Tag someone (@)" : "Share the note to tag people"} on={tool === "person"} disabled={!canTag} onClick={() => setTool("person")}>
               <At size={17} />
@@ -902,7 +1287,7 @@ export function JotCanvas({
       )}
 
       {/* Undo and zoom, in the corners. */}
-      <div data-ui className="absolute bottom-[max(16px,env(safe-area-inset-bottom))] left-3 flex items-center gap-0.5 rounded-[12px] bg-bg/95 p-1 ring-1 ring-rule backdrop-blur max-sm:bottom-[84px]">
+      <div data-ui className="absolute bottom-[max(16px,env(safe-area-inset-bottom))] left-3 flex items-center gap-0.5 rounded-full bg-transparent p-1 text-faint opacity-60 transition-opacity hover:opacity-100 max-sm:bottom-[84px]">
         {!readOnly && (
           <>
             <ToolButton label="Undo (⌘Z)" on={false} small disabled={!hist.undo} onClick={undo}>
@@ -937,54 +1322,50 @@ export function JotCanvas({
   );
 }
 
-/** A text box that grows with what's typed. Enter makes a new line; Escape or clicking away finishes. */
-function AutoTextarea({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: () => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    el.style.height = "0px";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  useEffect(() => {
-    const el = ref.current!;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
-  return (
-    <textarea
-      ref={ref}
-      value={value}
-      rows={1}
-      placeholder="Write something…"
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={onDone}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
-          e.preventDefault();
-          ref.current?.blur();
-        }
-      }}
-      className="block w-full resize-none overflow-hidden bg-transparent p-0 text-inherit outline-none placeholder:text-ghost [font:inherit] [letter-spacing:inherit] [line-height:inherit]"
-    />
-  );
-}
-
-function ToolButton({ label, on, onClick, children, disabled, small }: { label: string; on: boolean; onClick: () => void; children: ReactNode; disabled?: boolean; small?: boolean }) {
+function ToolButton({
+  label,
+  on,
+  onClick,
+  children,
+  disabled,
+  small,
+  live,
+  keepFocus,
+}: {
+  label: string;
+  on: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  disabled?: boolean;
+  small?: boolean;
+  /** Something running (dictation): a soft accent glow instead of the selected-tool fill. */
+  live?: boolean;
+  /** Don't take the focus (so the text being edited keeps its cursor). */
+  keepFocus?: boolean;
+}) {
   return (
     <Tip label={label}>
       <button
         type="button"
         aria-label={label}
-        aria-pressed={on}
+        aria-pressed={on || live}
         disabled={disabled}
+        onPointerDown={keepFocus ? (e) => e.preventDefault() : undefined}
         onClick={onClick}
         className={cn(
           "relative inline-flex items-center justify-center rounded-[10px] transition-colors disabled:opacity-35",
-          small ? "size-7 rounded-[8px]" : "size-9",
-          on ? "text-ink" : "text-muted hover:bg-hover hover:text-ink",
+          small ? "size-7 rounded-full" : "size-9 rounded-full",
+          live ? "text-accent-ink" : on ? "text-ink" : "text-muted hover:text-ink",
         )}
       >
-        {on && <motion.span layoutId="jot-tool" className="absolute inset-0 rounded-[10px] bg-selected" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+        {live && (
+          <motion.span
+            className="absolute inset-0 rounded-full bg-accent-soft"
+            animate={{ scale: [1, 1.08, 1] }}
+            transition={{ repeat: Infinity, duration: 1.6, ease: "easeInOut" }}
+          />
+        )}
+        {on && <motion.span layoutId="jot-tool" className="absolute inset-0 rounded-full bg-bg dark:bg-selected" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
         <span className="relative">{children}</span>
       </button>
     </Tip>
@@ -999,7 +1380,7 @@ function Tray({ children }: { children: ReactNode }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 4, scale: 0.98 }}
       transition={{ type: "spring", stiffness: 520, damping: 40 }}
-      className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-bg/95 p-1 ring-1 ring-rule backdrop-blur"
+      className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-float/90 p-1 backdrop-blur-md"
     >
       {children}
     </motion.div>
@@ -1031,3 +1412,18 @@ function HighlighterGlyph() {
   );
 }
 
+/** Five soft bars that move while you're speaking and rest while you pause. */
+function Waveform({ active }: { active: boolean }) {
+  return (
+    <span aria-hidden className="flex h-4 shrink-0 items-center gap-[3px]">
+      {[0.55, 0.9, 0.7, 1, 0.6].map((h, i) => (
+        <motion.span
+          key={i}
+          className="w-[3px] rounded-full bg-accent"
+          animate={active ? { height: [`${h * 40}%`, `${h * 100}%`, `${h * 50}%`] } : { height: "22%" }}
+          transition={active ? { repeat: Infinity, repeatType: "mirror", duration: 0.5 + i * 0.07, ease: "easeInOut" } : { duration: 0.3 }}
+        />
+      ))}
+    </span>
+  );
+}

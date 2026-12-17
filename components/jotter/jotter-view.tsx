@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { formatDistanceToNowStrict, parseISO } from "date-fns";
-import { toast } from "sonner";
 import { noteService } from "@/services";
 import type { ApiNote } from "@/lib/api/types";
 import { noteKeys, useNote, useNoteActions, useNotes } from "@/hooks/api/use-notes";
@@ -143,7 +142,8 @@ const ago = (iso: string) => {
 export function NotePage({ id }: { id: string }) {
   const router = useRouter();
   return (
-    <div className="relative flex h-svh min-w-0 flex-col overflow-hidden">
+    // Under the 48px top bar on phones; the whole height beside the sidebar on wider screens.
+    <div className="relative flex h-[calc(100dvh-48px)] min-w-0 flex-col overflow-hidden md:h-dvh">
       <OpenNote id={id} onDeleted={() => router.replace("/jotter")} />
     </div>
   );
@@ -152,45 +152,144 @@ export function NotePage({ id }: { id: string }) {
 /** One note: its title, who can see it, and the canvas, saved as you go. */
 function OpenNote({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const q = useNote(id);
-  const qc = useQueryClient();
-  const actions = useNoteActions();
-  const [save, setSave] = useState<SaveState>("saved");
-  const pending = useRef<Content | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const note = q.data;
+  const actions = useNoteActions();
+  const save = useNoteSaver(id);
+  const initial = useMemo(() => (note ? parseContent(note.content) : null), [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const flush = useCallback(async () => {
+  if (q.isError) return <p className="m-auto text-muted">{q.error.message}</p>;
+  if (!note || !initial)
+    return (
+      <Loading label="Opening the note" className="m-auto">
+        <Skeleton className="size-10 rounded-full" />
+      </Loading>
+    );
+
+  return (
+    <>
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-1 px-3 sm:px-5 [&>*]:pointer-events-auto" data-ui>
+        <Tip label="All notes">
+          <Link href="/jotter" aria-label="All notes" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-ink">
+            <ArrowLeft size={16} />
+          </Link>
+        </Tip>
+        <div className="flex min-w-0 items-baseline gap-2">
+          {note.mine ? (
+            <TitleInput key={note.id} value={note.title} onSave={(title) => actions.update.mutate({ id, title })} />
+          ) : (
+            <h2 className="truncate px-1.5 text-[15px] font-medium">{note.title || "Untitled note"}</h2>
+          )}
+          {!note.mine && <span className="shrink-0 whitespace-nowrap text-[12px] text-faint">{note.owner.name} · view only</span>}
+        </div>
+        <span className="pointer-events-none flex-1" />
+        {note.mine && (
+          <>
+            <SaveMark state={save.state} onRetry={save.retry} />
+            <SharedSwitch shared={note.shared} onChange={(shared) => actions.update.mutate({ id, shared })} />
+            <ConfirmDelete
+              question={<>Delete “{note.title || "Untitled note"}”? Its text, drawings and pictures go too.</>}
+              action="Delete note"
+              onConfirm={() => {
+                save.discard();
+                actions.remove.mutate(id, { onSuccess: onDeleted });
+              }}
+            >
+              <button type="button" aria-label="Delete note" className="inline-flex size-8 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-ink">
+                <Trash size={15} />
+              </button>
+            </ConfirmDelete>
+          </>
+        )}
+      </header>
+      <JotCanvas noteId={id} initial={initial} readOnly={!note.mine} canTag={note.mine && note.shared} onChange={note.mine ? save.change : () => {}} />
+    </>
+  );
+}
+
+/**
+ * Saves a note as it changes, without getting in the way:
+ * - edits save once you pause (0.7 s), and at least every 4 s while you keep going;
+ * - moving around the page (pan, zoom) saves quietly, later, and shows nothing;
+ * - nothing is sent when nothing changed;
+ * - a failed save retries on its own (2, 5, then 15 s) and when you come back online;
+ * - leaving the page or switching tabs sends what's waiting.
+ */
+function useNoteSaver(id: string) {
+  const qc = useQueryClient();
+  const { patchRow } = useNoteActions();
+  const [state, setState] = useState<SaveState>("saved");
+  const pending = useRef<Content | null>(null);
+  const lastSaved = useRef<string | null>(null); // the items as last saved, to skip saves that change nothing
+  const lastView = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstEdit = useRef<number | null>(null);
+  const failures = useRef(0);
+  const inFlight = useRef(false);
+  // Retries call the latest flush.
+  const again = useRef<() => void>(() => {});
+
+  const flush = useCallback(async (): Promise<void> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const c = pending.current;
-    if (!c) return;
+    if (!c || inFlight.current) return;
+    const items = JSON.stringify(c.items);
+    const view = JSON.stringify(c.view);
+    if (items === lastSaved.current && view === lastView.current) {
+      pending.current = null;
+      setState("saved");
+      return;
+    }
+    const quiet = items === lastSaved.current; // only the view moved
     pending.current = null;
-    setSave("saving");
+    firstEdit.current = null;
+    inFlight.current = true;
+    if (!quiet) setState("saving");
     try {
       const n = await noteService.update(id, { content: c });
+      lastSaved.current = items;
+      lastView.current = view;
+      failures.current = 0;
       qc.setQueryData<ApiNote>(noteKeys.one(id), (old) => old && { ...old, content: c, updatedAt: n.updatedAt });
-      actions.patchRow({ id, updatedAt: n.updatedAt });
-      setSave(pending.current ? "unsaved" : "saved");
-    } catch (e) {
+      if (!quiet) patchRow({ id, updatedAt: n.updatedAt });
+      setState(pending.current ? "unsaved" : "saved");
+    } catch {
       pending.current ??= c;
-      setSave("error");
-      toast.error((e as Error).message);
+      failures.current += 1;
+      setState("error");
+      timer.current = setTimeout(() => again.current(), [2000, 5000, 15000][Math.min(failures.current - 1, 2)]);
+    } finally {
+      inFlight.current = false;
+      if (pending.current && !timer.current) timer.current = setTimeout(() => again.current(), 700);
     }
-  }, [id, qc, actions]);
+  }, [id, qc, patchRow]);
+  useEffect(() => {
+    again.current = () => void flush();
+  }, [flush]);
 
-  const onChange = useCallback(
+  const change = useCallback(
     (c: Content) => {
+      // The first content is what was loaded: count it as saved.
+      if (lastSaved.current === null) {
+        lastSaved.current = JSON.stringify(c.items);
+        lastView.current = JSON.stringify(c.view);
+      }
       pending.current = c;
-      setSave("unsaved");
+      const edited = JSON.stringify(c.items) !== lastSaved.current;
+      if (edited) {
+        setState((s) => (s === "error" ? s : "unsaved"));
+        firstEdit.current ??= Date.now();
+      }
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), 900);
+      // While someone keeps typing or drawing, still save every few seconds.
+      const waited = firstEdit.current ? Date.now() - firstEdit.current : 0;
+      timer.current = setTimeout(() => void flush(), !edited ? 3000 : waited > 4000 ? 0 : 700);
     },
     [flush],
   );
 
-  // Leaving the note (or the page) saves what's waiting.
   useEffect(() => {
-    const leave = () => {
+    const send = () => {
       if (!pending.current) return;
       void fetch(`/api/v1/notes/${id}`, {
         method: "PATCH",
@@ -198,65 +297,62 @@ function OpenNote({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: pending.current }),
       });
+      pending.current = null;
     };
-    window.addEventListener("pagehide", leave);
+    const hidden = () => document.visibilityState === "hidden" && void flush();
+    const online = () => void flush();
+    window.addEventListener("pagehide", send);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("online", online);
     return () => {
-      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pagehide", send);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("online", online);
       void flush();
     };
   }, [id, flush]);
 
-  const initial = useMemo(() => (note ? parseContent(note.content) : null), [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    state,
+    change,
+    retry: () => void flush(),
+    discard: () => {
+      pending.current = null;
+      if (timer.current) clearTimeout(timer.current);
+    },
+  };
+}
 
-  if (q.isError) return <p className="m-auto text-muted">{q.error.message}</p>;
-  if (!note || !initial)
-    return (
-      <Loading label="Opening the note" className="m-auto">
-        <Skeleton className="size-12 rounded-[14px]" />
-      </Loading>
-    );
-
+/** A small mark, top right: a spinning ring while saving, a dot for unsaved edits, a check once saved. */
+function SaveMark({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+  const label = { saved: "All changes saved", unsaved: "Saving soon", saving: "Saving…", error: "Couldn't save. Retrying; click to try now." }[state];
   return (
-    <>
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-2 px-3 sm:px-4 [&>*]:pointer-events-auto" data-ui>
-        <Tip label="All notes">
-          <Link href="/jotter" aria-label="All notes" className="inline-flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-bg/90 text-muted backdrop-blur transition-colors hover:bg-hover hover:text-ink">
-            <ArrowLeft size={16} />
-          </Link>
-        </Tip>
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[11px] bg-bg/90 py-1 pl-1 pr-2 backdrop-blur md:max-w-[520px]">
-          {note.mine ? (
-            <TitleInput key={note.id} value={note.title} onSave={(title) => actions.update.mutate({ id, title })} />
+    <Tip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={state === "error" ? onRetry : undefined}
+        className={cn("relative inline-flex size-8 items-center justify-center rounded-full", state === "error" ? "cursor-pointer hover:bg-hover" : "cursor-default")}
+      >
+        <span aria-live="polite" className="sr-only">
+          {state === "saving" ? "Saving" : state === "error" ? "Not saved" : ""}
+        </span>
+        <AnimatePresence mode="wait" initial={false}>
+          {state === "saving" ? (
+            <motion.svg key="saving" initial={{ opacity: 0 }} animate={{ opacity: 1, rotate: 360 }} exit={{ opacity: 0 }} transition={{ rotate: { repeat: Infinity, duration: 0.9, ease: "linear" } }} width="14" height="14" viewBox="0 0 16 16" aria-hidden>
+              <circle cx="8" cy="8" r="6" fill="none" stroke="var(--rule)" strokeWidth="1.6" />
+              <path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="var(--muted)" strokeWidth="1.6" strokeLinecap="round" />
+            </motion.svg>
+          ) : state === "saved" ? (
+            <motion.svg key="saved" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: [0, 1, 1, 0.45], scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.6, times: [0, 0.15, 0.7, 1] }} width="14" height="14" viewBox="0 0 16 16" aria-hidden>
+              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="var(--faint)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </motion.svg>
           ) : (
-            <h2 className="truncate px-2 text-[17px] font-semibold">{note.title || "Untitled note"}</h2>
+            <motion.span key={state} initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={cn("size-[7px] rounded-full", state === "error" ? "bg-warn-ink" : "bg-ghost")} />
           )}
-          {!note.mine && (
-            <span className="shrink-0 whitespace-nowrap text-[12px] text-faint">
-              by {note.owner.name} · view only
-            </span>
-          )}
-        </div>
-        {note.mine && (
-          <>
-            <SaveLabel state={save} />
-            <SharedSwitch shared={note.shared} onChange={(shared) => actions.update.mutate({ id, shared })} />
-            <ConfirmDelete
-              question={<>Delete “{note.title || "Untitled note"}”? Its text, drawings and pictures go too.</>}
-              action="Delete note"
-              onConfirm={() => {
-                pending.current = null;
-                actions.remove.mutate(id, { onSuccess: onDeleted });
-              }}
-            >
-              <button type="button" aria-label="Delete note" className="inline-flex size-9 items-center justify-center rounded-[9px] text-muted transition-colors hover:bg-hover hover:text-ink">
-                <Trash size={16} />
-              </button>
-            </ConfirmDelete>
-          </>
-        )}
-      </header>
-      <JotCanvas noteId={id} initial={initial} readOnly={!note.mine} canTag={note.mine && note.shared} onChange={note.mine ? onChange : () => {}} />
-    </>
+        </AnimatePresence>
+      </button>
+    </Tip>
   );
 }
 
@@ -281,17 +377,8 @@ function TitleInput({ value, onSave }: { value: string; onSave: (v: string) => v
           requestAnimationFrame(() => (e.target as HTMLInputElement).blur());
         }
       }}
-      className="h-9 min-w-0 flex-1 rounded-[8px] bg-transparent px-2 text-[17px] font-semibold tracking-[-0.01em] text-ink outline-none placeholder:text-ghost focus:bg-hover-soft"
+      className="field-sizing-content h-8 min-w-[9ch] max-w-[46vw] rounded-[8px] bg-transparent px-1.5 text-[15px] font-medium text-ink outline-none placeholder:text-ghost hover:bg-hover-soft focus:bg-hover-soft"
     />
-  );
-}
-
-function SaveLabel({ state }: { state: SaveState }) {
-  const text = { saved: "Saved", unsaved: "Editing…", saving: "Saving…", error: "Not saved" }[state];
-  return (
-    <span aria-live="polite" className={cn("hidden whitespace-nowrap text-[12px] tabular-nums sm:inline", state === "error" ? "text-warn-ink" : "text-faint")}>
-      {text}
-    </span>
   );
 }
 
@@ -302,7 +389,7 @@ function SharedSwitch({ shared, onChange }: { shared: boolean; onChange: (v: boo
     { v: true, label: "Shared", icon: <Globe size={13} />, hint: "Everyone in the workspace can read it, and you can tag people" },
   ];
   return (
-    <div role="radiogroup" aria-label="Who can see this note" className="flex rounded-[10px] bg-hover-soft p-0.5">
+    <div role="radiogroup" aria-label="Who can see this note" className="flex rounded-full bg-hover-soft p-0.5">
       {opts.map((o) => (
         <Tip key={o.label} label={o.hint}>
           <button
@@ -310,9 +397,9 @@ function SharedSwitch({ shared, onChange }: { shared: boolean; onChange: (v: boo
             role="radio"
             aria-checked={shared === o.v}
             onClick={() => shared !== o.v && onChange(o.v)}
-            className={cn("relative inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] transition-colors", shared === o.v ? "font-medium text-ink" : "text-muted hover:text-ink")}
+            className={cn("relative inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] transition-colors", shared === o.v ? "font-medium text-ink" : "text-faint hover:text-ink")}
           >
-            {shared === o.v && <motion.span layoutId="note-shared" className="absolute inset-0 rounded-[8px] bg-bg dark:bg-selected" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
+            {shared === o.v && <motion.span layoutId="note-shared" className="absolute inset-0 rounded-full bg-bg dark:bg-selected" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
             <span className="relative">{o.icon}</span>
             <span className="relative max-sm:sr-only">{o.label}</span>
           </button>

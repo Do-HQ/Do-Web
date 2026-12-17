@@ -11,7 +11,6 @@ import { useProject } from "@/lib/project-store";
 import { rise } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { AgentMark, PersonAvatar } from "@/components/ui/identity";
-import { Empty } from "@/components/ui/empty";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Mentions } from "@/lib/mentions";
 import { ClockCounterClockwise } from "@/components/ui/icons";
@@ -95,11 +94,16 @@ export function ActivityBody() {
             ))}
           </Loading>
         )}
-        {q.isError && <p className="pt-6 text-center text-[13px] text-muted">{q.error.message}</p>}
+        {q.isError && <p className="pt-4 text-[13px] text-muted">{q.error.message}</p>}
         {q.isSuccess && list.length === 0 && (
-          <Empty icon={ClockCounterClockwise} title={filter === "all" ? "Nothing yet" : filter === "agents" ? "No agent activity yet" : "No one's done anything yet"} className="mt-10">
-            Every change to the project shows up here: tasks added, moved and finished, comments, work handed in, and who did it.
-          </Empty>
+          <div className="flex items-start gap-2.5 pt-4">
+            <span className="flex h-[19px] w-[22px] shrink-0 items-center justify-center text-faint">
+              <ClockCounterClockwise size={15} />
+            </span>
+            <p className="text-pretty text-[13px] leading-[1.45] text-muted">
+              <span className="font-medium text-ink">{filter === "all" ? "Nothing yet." : filter === "agents" ? "No agent activity yet." : "No one's done anything yet."}</span> Every change to the project shows up here: tasks added, moved and finished, comments, work handed in, and who did it.
+            </p>
+          </div>
         )}
         {days.map((d) => (
           <section key={d.day.toISOString()} aria-label={dayLabel(d.day)}>
@@ -118,7 +122,7 @@ export function ActivityBody() {
             type="button"
             onClick={() => q.fetchNextPage()}
             disabled={q.isFetchingNextPage}
-            className="mx-auto mt-3 flex h-8 items-center rounded-full px-3 text-[12px] text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-60"
+            className="-ml-2 mt-2 flex h-8 items-center rounded-full px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-60"
           >
             {q.isFetchingNextPage ? "Loading…" : "Show earlier"}
           </button>
@@ -159,15 +163,14 @@ function Line({ a }: { a: ApiActivity }) {
   const quote = a.kind === "chat" || a.kind === "comment" || a.kind === "agent_asked" || a.kind === "agent_failed" ? a.detail : "";
   return (
     <motion.li variants={rise} initial="hidden" animate="show" className="flex items-start gap-2.5 py-[7px]">
-      <span className="mt-px shrink-0">
+      {/* One fixed column for faces, so every sentence starts at the same place. */}
+      <span className="flex h-[19px] w-[22px] shrink-0 items-center justify-center">
         {a.actor.kind === "agent" ? (
           <AgentMark size={20} agent={{ name: a.actor.name ?? "" }} />
         ) : a.actor.kind === "person" ? (
           <PersonAvatar user={{ id: a.actor.id, name: a.actor.name ?? "", avatarVersion: a.actor.avatarVersion }} size={22} />
         ) : (
-          <span className="flex size-[22px] items-center justify-center">
-            <span className="size-1.5 rounded-full bg-disabled" />
-          </span>
+          <span className="size-1.5 rounded-full bg-disabled" />
         )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -189,9 +192,11 @@ function Line({ a }: { a: ApiActivity }) {
                 if (a.kind === "comment") setAnchor({ kind: "comment", id: a.id });
               }
             }}
-            className="line-clamp-2 rounded-[8px] bg-hover-soft px-2.5 py-1.5 text-left text-[12.5px] text-muted transition-colors hover:bg-hover"
+            className="block w-full rounded-[8px] bg-hover-soft px-2.5 py-1.5 text-left text-[12.5px] leading-[1.45] text-muted transition-colors hover:bg-hover"
           >
-            <Mentions text={quote} />
+            <span className="line-clamp-2 [overflow-wrap:anywhere]">
+              <Mentions text={quote} />
+            </span>
           </button>
         )}
       </div>

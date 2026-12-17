@@ -37,6 +37,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { useProjects } from "@/hooks/api/use-projects";
 import { useWorkingCount } from "@/hooks/api/use-agents";
 import { useOpenDecisionCount } from "@/hooks/api/use-decisions";
+import { useQuickJot } from "@/lib/quick-jot";
 import { useUi } from "@/lib/ui-store";
 import { springLayout, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -393,7 +394,21 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
         />
         <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/team" active={is("/team")} icon={<UsersThree size={16} />} label="Team" />
         <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/calendar" active={is("/calendar")} icon={<CalendarBlank size={16} />} label="Calendar" />
-        <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/jotter" active={is("/jotter")} icon={<Notebook size={16} />} label="Jotter" />
+        <div className="group/jot relative">
+          <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/jotter" active={is("/jotter")} icon={<Notebook size={16} />} label="Jotter" />
+          {!collapsed && (
+            <Tip label="Quick jot (⌘J)" side="right">
+              <button
+                type="button"
+                aria-label="Quick jot"
+                onClick={() => useQuickJot.getState().start()}
+                className="absolute right-1 top-1 z-20 inline-flex size-6 items-center justify-center rounded-[6px] text-faint opacity-0 transition-[opacity,background-color] hover:bg-selected hover:text-ink focus-visible:opacity-100 group-hover/jot:opacity-100 [@media(hover:none)]:opacity-100"
+              >
+                <Plus size={13} />
+              </button>
+            </Tip>
+          )}
+        </div>
           </>
         )}
       </div>

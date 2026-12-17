@@ -195,6 +195,36 @@ export type ApiActivity = {
   detail?: string;
 };
 
+/** A task as a reference shows it outside its project: in a note's #SQ-12 chip or card. */
+export type ApiTaskChip = {
+  id: string;
+  key: string;
+  title: string;
+  status: "todo" | "doing" | "done";
+  statusId: string | null;
+  priority: number;
+  due: string | null;
+  owner: ApiOwner;
+  projectId: string;
+  projectName: string;
+  projectColor: string;
+};
+
+/** A line in a note that reads like a task, with the task filled in. start/end mark the words (UTF-16 offsets). */
+export type ApiTaskSuggestion = {
+  block: string;
+  quote: string;
+  start: number;
+  end: number;
+  title: string;
+  projectId?: string;
+  startDate?: string;
+  due?: string;
+  priority: number;
+  owner: ApiOwner;
+  why?: string;
+};
+
 /** A page of a person's jotter. `content` comes only with one opened note. */
 export type ApiNote = {
   id: string;

@@ -71,6 +71,8 @@ const ROUTES: [method: string, pattern: RegExp][] = [
   ["GET", new RegExp(`^notes/${ID}$`)],
   ["PATCH", new RegExp(`^notes/${ID}$`)],
   ["DELETE", new RegExp(`^notes/${ID}$`)],
+  ["POST", new RegExp(`^notes/${ID}/suggest$`)],
+  ["GET", /^tasks$/],
   ["POST", new RegExp(`^projects/${ID}/messages$`)],
   ["GET", new RegExp(`^tasks/${ID}$`)],
   ["GET", new RegExp(`^tasks/${ID}/impact$`)],
@@ -170,6 +172,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
       ? `?from=${sp.get("from")}&to=${sp.get("to")}`
       : (path === "integrations/google/files" || path === "integrations/notion/pages") && sp.get("q")
         ? `?q=${encodeURIComponent((sp.get("q") ?? "").slice(0, 200))}`
+        : path === "tasks" && (sp.get("q") || sp.get("keys"))
+          ? sp.get("keys")
+            ? `?keys=${encodeURIComponent((sp.get("keys") ?? "").split(",").filter((k) => /^SQ-\d{1,9}$/i.test(k)).slice(0, 100).join(","))}`
+            : `?q=${encodeURIComponent((sp.get("q") ?? "").slice(0, 100))}`
         : path.endsWith("/activity") && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(sp.get("before") ?? "")
           ? `?before=${encodeURIComponent(sp.get("before")!)}`
           : sp.get("all")
@@ -183,7 +189,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
       workspace: await activeWorkspace(),
       signal: req.signal,
       // Drafting a plan waits on the model, which can be slow on a local machine.
-      timeoutMs: path === "projects/draft" ? 180_000 : path.endsWith("/files/drive") ? 150_000 : path.includes("/share/") ? 60_000 : undefined,
+      timeoutMs: path === "projects/draft" || path.endsWith("/suggest") ? 180_000 : path.endsWith("/files/drive") ? 150_000 : path.includes("/share/") ? 60_000 : undefined,
     });
     const out = new NextResponse(res.body, {
       status: res.status,

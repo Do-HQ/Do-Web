@@ -42,6 +42,8 @@ import {
   type ApiOutput,
   type ApiActivity,
   type ApiNote,
+  type ApiTaskChip,
+  type ApiTaskSuggestion,
 } from "@/lib/api/types";
 import type { Task } from "@/lib/types";
 import type { OutputContent } from "@/lib/outputs";
@@ -240,6 +242,14 @@ export const noteService = {
   create: (title = "") => request<ApiNote>("notes", { method: "POST", body: { title } }),
   update: (id: string, patch: { title?: string; shared?: boolean; content?: unknown }) => request<ApiNote>(`notes/${e(id)}`, { method: "PATCH", body: patch }),
   remove: (id: string) => request<void>(`notes/${e(id)}`, { method: "DELETE" }),
+  /** Which lines of these blocks read like tasks, each with a task filled in. */
+  suggest: (id: string, blocks: { id: string; text: string }[]) =>
+    request<{ suggestions: ApiTaskSuggestion[] }>(`notes/${e(id)}/suggest`, { method: "POST", body: { blocks } }).then((r) => r.suggestions ?? []),
+};
+
+export const taskLookupService = {
+  search: (q: string) => request<{ tasks: ApiTaskChip[] }>(`tasks?q=${encodeURIComponent(q || " ")}`).then((r) => r.tasks ?? []),
+  byKeys: (keys: string[]) => request<{ tasks: ApiTaskChip[] }>(`tasks?keys=${encodeURIComponent(keys.join(","))}`).then((r) => r.tasks ?? []),
 };
 
 export const chatService = {

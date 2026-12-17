@@ -108,6 +108,10 @@ import {
   CenterFocusIcon,
   Hold01Icon,
   MinusSignIcon,
+  AddCircleIcon,
+  SparklesIcon,
+  Task01Icon,
+  StickyNote02Icon,
   UnfoldMoreIcon,
   Upload04Icon,
   UserAdd01Icon,
@@ -305,6 +309,10 @@ export const Redo = make(RedoIcon, "Redo");
 export const FocusCenter = make(CenterFocusIcon, "FocusCenter");
 export const Hand = make(Hold01Icon, "Hand");
 export const Minus = make(MinusSignIcon, "Minus");
+export const PlusCircle = make(AddCircleIcon, "PlusCircle");
+export const Sparkle = make(SparklesIcon, "Sparkle");
+export const TaskCard = make(Task01Icon, "TaskCard");
+export const StickyNote = make(StickyNote02Icon, "StickyNote");
 export const Trash = make(Delete02Icon, "Trash");
 export const Tray = make(InboxIcon, "Tray");
 export const Upload = make(Upload04Icon, "Upload");
