@@ -103,6 +103,7 @@ import {
   Eraser01Icon,
   PenTool01Icon,
   Notebook01Icon,
+  LineSquiggleIcon,
   UndoIcon,
   RedoIcon,
   CenterFocusIcon,
@@ -304,6 +305,7 @@ export const Cursor = make(Cursor01Icon, "Cursor");
 export const Eraser = make(Eraser01Icon, "Eraser");
 export const Pen = make(PenTool01Icon, "Pen");
 export const Notebook = make(Notebook01Icon, "Notebook");
+export const Squiggle = make(LineSquiggleIcon, "Squiggle");
 export const Undo = make(UndoIcon, "Undo");
 export const Redo = make(RedoIcon, "Redo");
 export const FocusCenter = make(CenterFocusIcon, "FocusCenter");

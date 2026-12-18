@@ -47,6 +47,13 @@ const nextConfig: NextConfig = {
     // Tree-shake icon and motion imports so only what we use ships.
     optimizePackageImports: ["@hugeicons/core-free-icons", "@hugeicons/react", "motion"],
   },
+  // Squiggle was called Jotter: old links still land.
+  async redirects() {
+    return [
+      { source: "/jotter", destination: "/squiggle", permanent: true },
+      { source: "/jotter/:id", destination: "/squiggle/:id", permanent: true },
+    ];
+  },
   async headers() {
     return [
       // Every page, except file contents, which set their own stricter policy

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { NotePage } from "@/components/jotter/jotter-view";
 
-export const metadata = { title: "Jotter" };
+export const metadata = { title: "Squiggle" };
 
 export default async function JotterNotePage({ params }: { params: Promise<{ noteId: string }> }) {
   const { noteId } = await params;

@@ -72,6 +72,34 @@ function scrollerOf(el: HTMLElement | null): HTMLElement {
   return document.scrollingElement as HTMLElement;
 }
 
+/**
+ * How far the board can reach past its column to the page's edges, left and
+ * right. The page keeps a readable width, but a board that scrolls sideways
+ * shouldn't be cut off mid-lane at that width: it runs out to the edges of
+ * the page, while its first lane still lines up with everything above it.
+ */
+function useBleed(board: React.RefObject<HTMLDivElement | null>) {
+  const [bleed, setBleed] = useState({ left: 0, right: 0 });
+  useEffect(() => {
+    const el = board.current?.parentElement;
+    const page = el?.closest("main");
+    if (!el || !page) return;
+    const measure = () => {
+      const a = el.getBoundingClientRect();
+      const b = page.getBoundingClientRect();
+      const left = Math.max(0, Math.round(a.left - b.left));
+      const right = Math.max(0, Math.round(b.right - a.right));
+      setBleed((cur) => (cur.left === left && cur.right === right ? cur : { left, right }));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    watch.observe(page);
+    return () => watch.disconnect();
+  }, [board]);
+  return bleed;
+}
+
 /** How close to an edge (px) a dragged card starts the board scrolling, and the fastest it goes (px a frame). */
 const EDGE = 80;
 const FASTEST = 18;
@@ -143,6 +171,7 @@ export function TaskBoard({ scope }: { scope: string }) {
   const canDrag = useMedia("(pointer: fine)");
   const board = useRef<HTMLDivElement>(null);
   const edge = useEdgeScroll(board);
+  const bleed = useBleed(board);
   useEffect(() => edge.stop, [edge.stop]);
 
   return (
@@ -153,9 +182,19 @@ export function TaskBoard({ scope }: { scope: string }) {
         {/* Lanes share the width down to a readable 232px each; past that the board scrolls sideways. */}
         <div
           ref={board}
-          style={{ "--lanes": statuses.length } as React.CSSProperties}
+          style={
+            {
+              "--lanes": statuses.length,
+              marginLeft: -bleed.left,
+              marginRight: -bleed.right,
+              paddingLeft: bleed.left,
+              paddingRight: bleed.right,
+              scrollPaddingLeft: bleed.left,
+              scrollPaddingRight: bleed.right,
+            } as React.CSSProperties
+          }
           className={cn(
-            "-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:px-0 @[780px]:grid @[780px]:snap-none @[780px]:grid-cols-[repeat(var(--lanes),minmax(232px,1fr))_auto]",
+            "flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-2 pt-1 @[780px]:grid @[780px]:snap-none @[780px]:grid-cols-[repeat(var(--lanes),minmax(232px,1fr))_auto]",
             // Three lanes always fit: let a dragged card float free of the board's edges.
             statuses.length <= 3 && "@[780px]:overflow-visible",
           )}

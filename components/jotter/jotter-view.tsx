@@ -26,7 +26,7 @@ type SaveState = "saved" | "unsaved" | "saving" | "error";
  * The jotter: your own notes in this workspace, each an endless page for
  * text, drawings, pictures and people. Private until you share one with the
  * workspace; then teammates can read it (only you change it). This is the
- * list; each note opens on its own page, /jotter/<id>.
+ * list; each note opens on its own page, /squiggle/<id>.
  */
 export function JotterList() {
   const notes = useNotes();
@@ -36,11 +36,11 @@ export function JotterList() {
   const mine = list.filter((n) => n.mine);
   const shared = list.filter((n) => !n.mine);
 
-  const newNote = () => actions.create.mutate(undefined, { onSuccess: (n) => router.push(`/jotter/${n.id}`) });
+  const newNote = () => actions.create.mutate(undefined, { onSuccess: (n) => router.push(`/squiggle/${n.id}`) });
 
   return (
     <>
-      <PageBar crumbs={[{ label: "Jotter" }]}>
+      <PageBar crumbs={[{ label: "Squiggle" }]}>
         <Button variant="accent" size="sm" onClick={newNote} disabled={actions.create.isPending}>
           <Plus size={14} />
           New note
@@ -48,7 +48,7 @@ export function JotterList() {
       </PageBar>
       <PageBody>
         <div className="flex items-end justify-between gap-4">
-          <PageHeader title="Jotter" lead="Your own pages to think on: write, draw, drop in pictures. Private until you share one with the team." />
+          <PageHeader title="Squiggle" lead="Your own pages to think on: write, draw, drop in pictures. Private until you share one with the team." />
           <Button variant="accent" size="sm" onClick={newNote} disabled={actions.create.isPending} className="md:hidden">
             <Plus size={14} />
             New note
@@ -82,7 +82,7 @@ function Grid({ label, notes, onNew, creating }: { label: string; notes: ApiNote
           {notes.map((n) => (
             <motion.li key={n.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}>
               <Link
-                href={`/jotter/${n.id}`}
+                href={`/squiggle/${n.id}`}
                 className="group flex h-[168px] flex-col overflow-hidden rounded-[14px] bg-hover-soft transition-colors hover:bg-hover"
               >
                 {/* A sheet of the dotted page, like the canvas it opens. */}
@@ -144,7 +144,7 @@ export function NotePage({ id }: { id: string }) {
   return (
     // Under the 48px top bar on phones; the whole height beside the sidebar on wider screens.
     <div className="relative flex h-[calc(100dvh-48px)] min-w-0 flex-col overflow-hidden md:h-dvh">
-      <OpenNote id={id} onDeleted={() => router.replace("/jotter")} />
+      <OpenNote id={id} onDeleted={() => router.replace("/squiggle")} />
     </div>
   );
 }
@@ -169,7 +169,7 @@ function OpenNote({ id, onDeleted }: { id: string; onDeleted: () => void }) {
     <>
       <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-1 px-3 sm:px-5 [&>*]:pointer-events-auto" data-ui>
         <Tip label="All notes">
-          <Link href="/jotter" aria-label="All notes" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-ink">
+          <Link href="/squiggle" aria-label="All notes" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:bg-hover hover:text-ink">
             <ArrowLeft size={16} />
           </Link>
         </Tip>

@@ -206,7 +206,7 @@ function Sticky() {
     }
     q.close();
     if (noteId && latest.current.trim())
-      toast.success("Saved to your jotter", { action: { label: "Open", onClick: () => router.push(`/jotter/${noteId}`) } });
+      toast.success("Saved to Squiggle", { action: { label: "Open", onClick: () => router.push(`/squiggle/${noteId}`) } });
   };
 
   /* ---------- Where it sits ---------- */
@@ -305,7 +305,7 @@ function Sticky() {
           <Microphone size={15} />
         </IconBtn>
         {s.noteId && (
-          <IconBtn label="Open the note" onClick={() => void flush().then(() => router.push(`/jotter/${s.noteId}`))}>
+          <IconBtn label="Open the note" onClick={() => void flush().then(() => router.push(`/squiggle/${s.noteId}`))}>
             <ArrowUpRight size={15} />
           </IconBtn>
         )}
@@ -369,7 +369,7 @@ function Sticky() {
 }
 
 function SaveDot({ state }: { state: Save }) {
-  const label = { idle: "", saving: "Saving…", saved: "Saved to your jotter", error: "Not saved yet" }[state];
+  const label = { idle: "", saving: "Saving…", saved: "Saved to Squiggle", error: "Not saved yet" }[state];
   if (state === "idle") return null;
   return (
     <Tip label={label}>
