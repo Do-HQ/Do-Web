@@ -20,8 +20,16 @@ import { parseContent, placeNext, TASK_REF, type TextItem } from "./model";
 
 type Save = "idle" | "saving" | "saved" | "error";
 
-/** The first line of a jot, as a note title. */
-const titleFrom = (text: string) => text.split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 60) ?? "";
+/**
+ * The first line of a jot, as a note title: "#SQ-12" reads "SQ-12" and
+ * "@Ada Obi" reads "Ada Obi". While still typing, a half-typed "#pri" or
+ * "@ad" at the end is left out (the title is set again on Done).
+ */
+const titleFrom = (text: string, typing = false) => {
+  let line = text.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+  if (typing) line = line.replace(/(^|\s)[#@][^\s#@]*$/, "");
+  return line.replace(/#(SQ-\d+)/gi, "$1").replace(/(^|\s)@(?=\S)/g, "$1").trim().slice(0, 60);
+};
 
 /**
  * The quick jot: a sticky note over any page. ⌘J (or J when you're not
@@ -135,7 +143,7 @@ function Sticky() {
     try {
       let noteId = q.noteId;
       if (!noteId) {
-        const n = await noteService.create(titleFrom(value));
+        const n = await noteService.create(titleFrom(value, true));
         noteId = n.id;
         useQuickJot.getState().bound(noteId);
         qc.setQueryData<ApiNote[]>(noteKeys.list, (old = []) => [n, ...old.filter((x) => x.id !== n.id)]);
@@ -352,7 +360,7 @@ function Sticky() {
         )}
       </AnimatePresence>
       <p className="flex shrink-0 items-center gap-2 px-4 pb-2.5 text-[11px] opacity-45">
-        <span># links a task</span>·<span>⌘↵ done</span>·<span>⌘J fold</span>
+        <span># task · @ person</span>·<span>⌘↵ done</span>·<span>⌘J fold</span>
       </p>
 
       {/* Resize from the corner. */}

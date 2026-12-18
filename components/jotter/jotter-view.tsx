@@ -201,7 +201,7 @@ function OpenNote({ id, onDeleted }: { id: string; onDeleted: () => void }) {
           </>
         )}
       </header>
-      <JotCanvas noteId={id} initial={initial} readOnly={!note.mine} canTag={note.mine && note.shared} onChange={note.mine ? save.change : () => {}} />
+      <JotCanvas noteId={id} initial={initial} readOnly={!note.mine} onChange={note.mine ? save.change : () => {}} />
     </>
   );
 }

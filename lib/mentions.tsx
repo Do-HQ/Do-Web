@@ -21,6 +21,13 @@ function matcher() {
   return cache;
 }
 
+/** Where the mentions are in a text: "@Ada Obi" from `at` to `end`, and whether it's an agent. */
+export function mentionRanges(text: string): { at: number; end: number; name: string; agent: boolean }[] {
+  const { re, agents } = matcher();
+  if (!re) return [];
+  return [...text.matchAll(re)].map((m) => ({ at: m.index!, end: m.index! + m[0].length, name: m[1]!, agent: agents.has(m[1]!) }));
+}
+
 /** Who a message mentions. */
 export function findMentions(text: string): { agents: string[]; people: string[] } {
   const { re, agents } = matcher();

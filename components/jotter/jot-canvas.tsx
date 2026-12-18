@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tooltip";
 import { PersonAvatar } from "@/components/ui/identity";
 import { PeopleCommand } from "@/components/ui/people-picker";
-import { At, Cursor, Microphone, Sparkle, TaskCard, Eraser, FocusCenter, Hand, Image as ImageIcon, Minus, Pen, Plus, Redo, TextT, Trash, Undo } from "@/components/ui/icons";
+import { Cursor, Microphone, Sparkle, TaskCard, Eraser, FocusCenter, Hand, Image as ImageIcon, Minus, Pen, Plus, Redo, TextT, Trash, Undo } from "@/components/ui/icons";
 import { uploadNoteImage } from "@/hooks/api/use-notes";
 import { noteService, taskService } from "@/services";
 import type { ApiTaskChip } from "@/lib/api/types";
@@ -113,14 +113,11 @@ export function JotCanvas({
   noteId,
   initial,
   readOnly,
-  canTag,
   onChange,
 }: {
   noteId: string;
   initial: Content;
   readOnly: boolean;
-  /** People can be tagged on notes shared with the workspace. */
-  canTag: boolean;
   onChange: (c: Content) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -649,7 +646,6 @@ export function JotCanvas({
         return;
       case "person":
       case "task": {
-        if (effective === "person" && !canTag) return;
         const r = wrapRef.current!.getBoundingClientRect();
         setTagAt({ sx: Math.max(8, Math.min(p.sx, r.width - 310)), sy: Math.max(8, Math.min(p.sy, r.height - 320)), x: p.x, y: p.y, kind: effective });
         return;
@@ -871,7 +867,6 @@ export function JotCanvas({
       if (readOnly) return;
       const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
       if (t) setTool(t.id);
-      else if (e.key === "@" && canTag) setTool("person");
       else if (e.key.toLowerCase() === "k") setTool("task");
       else if (e.key.toLowerCase() === "d") toggleDictation();
     };
@@ -901,7 +896,7 @@ export function JotCanvas({
       window.removeEventListener("keyup", up);
       window.removeEventListener("paste", paste);
     };
-  }, [readOnly, canTag, undo, redo, zoomAt, fit, removeSelected, addImages, addText, center, toggleDictation]);
+  }, [readOnly, undo, redo, zoomAt, fit, removeSelected, addImages, addText, center, toggleDictation]);
 
   const fileInput = useRef<HTMLInputElement>(null);
   const selectedItem = items.find((i) => i.id === selected);
@@ -1267,9 +1262,6 @@ export function JotCanvas({
             </ToolButton>
             <ToolButton label="Place a task card (K)" on={tool === "task"} onClick={() => setTool("task")}>
               <TaskCard size={17} />
-            </ToolButton>
-            <ToolButton label={canTag ? "Tag someone (@)" : "Share the note to tag people"} on={tool === "person"} disabled={!canTag} onClick={() => setTool("person")}>
-              <At size={17} />
             </ToolButton>
             <input
               ref={fileInput}

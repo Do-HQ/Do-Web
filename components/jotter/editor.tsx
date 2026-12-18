@@ -6,12 +6,15 @@ import { createPortal } from "react-dom";
 import type { ApiTaskChip } from "@/lib/api/types";
 import { CHIP_CLASS, ChipFace, TaskPicker, chipStyle } from "./tasks";
 import { TASK_REF } from "./model";
+import { mentionRanges } from "@/lib/mentions";
+import { MENTION_CLASS, PeoplePicker, type Mentionable } from "./people-picker";
 
 /*
-  The text editor for a jotter block. Task references stay chips while you
-  type (the same chip as on the page): each is a small uneditable island in
-  the text, worth "#SQ-12" in the saved text. Everything else is plain text,
-  with line breaks kept as they are.
+  The text editor for a jotter block. Task references and mentions stay
+  chips while you type (the same as on the page): each is a small uneditable
+  island in the text, worth "#SQ-12" or "@Ada Obi" in the saved text. Type
+  "#" for a task or "@" for a person or agent. Everything else is plain
+  text, with line breaks kept as they are.
 
   The editor owns its DOM while it's open (React doesn't re-render its
   contents), and reports the text on every change.
@@ -28,14 +31,28 @@ function chipNode(key: string): HTMLElement {
   return el;
 }
 
-/** The DOM for a text: plain runs as text, references as chips. */
+function mentionNode(name: string): HTMLElement {
+  const el = document.createElement("span");
+  el.contentEditable = "false";
+  el.dataset.mention = name;
+  el.className = `${MENTION_CLASS} select-none`;
+  el.textContent = `@${name}`;
+  return el;
+}
+
+/** The DOM for a text: plain runs as text, task references and mentions as chips. */
 function build(text: string): Node[] {
+  const islands = [
+    ...[...text.matchAll(TASK_REF)].map((m) => ({ at: m.index!, end: m.index! + m[0].length, node: () => chipNode(`SQ-${m[1]}`) })),
+    ...mentionRanges(text).map((m) => ({ at: m.at, end: m.end, node: () => mentionNode(m.name) })),
+  ].sort((a, b) => a.at - b.at);
   const out: Node[] = [];
   let at = 0;
-  for (const m of text.matchAll(TASK_REF)) {
-    if (m.index! > at) out.push(document.createTextNode(text.slice(at, m.index)));
-    out.push(chipNode(`SQ-${m[1]}`));
-    at = m.index! + m[0].length;
+  for (const i of islands) {
+    if (i.at < at) continue;
+    if (i.at > at) out.push(document.createTextNode(text.slice(at, i.at)));
+    out.push(i.node());
+    at = i.end;
   }
   if (at < text.length) out.push(document.createTextNode(text.slice(at)));
   return out;
@@ -52,6 +69,10 @@ function serialize(root: Node): string {
     if (!(n instanceof HTMLElement)) return;
     if (n.dataset.ref) {
       s += `#${n.dataset.ref}`;
+      return;
+    }
+    if (n.dataset.mention) {
+      s += `@${n.dataset.mention}`;
       return;
     }
     if (n.tagName === "BR") {
@@ -92,7 +113,7 @@ function placeCaret(root: HTMLElement, offset: number) {
       }
       left -= len;
     } else if (n instanceof HTMLElement) {
-      const len = n.dataset.ref ? n.dataset.ref.length + 1 : serialize(n).length;
+      const len = n.dataset.ref ? n.dataset.ref.length + 1 : n.dataset.mention ? n.dataset.mention.length + 1 : serialize(n).length;
       if (left < len || left === 0) {
         r.setStartBefore(n);
         if (left > 0) r.setStartAfter(n);
@@ -131,7 +152,8 @@ export function RichEditor({
   const ref = useRef<HTMLDivElement>(null);
   // The chip islands in the editor; React fills each with the chip's face.
   const [faces, setFaces] = useState<HTMLElement[]>([]);
-  const [hash, setHash] = useState<{ q: string; from: number; at: number; left: number; top: number } | null>(null);
+  // An open picker: "#" for a task, "@" for a person or agent.
+  const [hash, setHash] = useState<{ kind: "task" | "person"; q: string; from: number; at: number; left: number; top: number } | null>(null);
   const [empty, setEmpty] = useState(!value);
 
   const syncFaces = useCallback(() => {
@@ -183,17 +205,20 @@ export function RichEditor({
     return offsetOf(ref.current!, sel.anchorNode!, sel.anchorOffset);
   };
 
-  /** Just after "#something"? Show the task picker under the caret. */
+  /** Just after "#something" or "@someone"? Show the matching picker under the caret. */
   const look = () => {
     const at = caretOffset();
     if (at === null) return setHash(null);
     const before = serialize(ref.current!).slice(0, at);
-    const m = /(?:^|\s)#([A-Za-z0-9-]{0,30})$/.exec(before);
+    const task = /(?:^|\s)#([A-Za-z0-9-]{0,30})$/.exec(before);
+    const person = task ? null : /(?:^|[\s(])@([\p{L}\p{N}._'-]{0,30})$/u.exec(before);
+    const m = task ?? person;
     if (!m) return setHash(null);
     const sel = window.getSelection()!;
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     const box = ref.current!.getBoundingClientRect();
-    setHash({ q: m[1]!.replace(/^sq-?/i, ""), from: at - m[1]!.length - 1, at, left: rect.left || box.left, top: (rect.bottom || box.bottom) + 8 });
+    const where = { from: at - m[1]!.length - 1, at, left: rect.left || box.left, top: (rect.bottom || box.bottom) + 8 };
+    setHash(task ? { kind: "task", q: m[1]!.replace(/^sq-?/i, ""), ...where } : { kind: "person", q: m[1]!, ...where });
   };
 
   const changed = () => {
@@ -205,10 +230,13 @@ export function RichEditor({
     look();
   };
 
-  const pick = (c: ApiTaskChip) => {
+  const pick = (c: ApiTaskChip) => place(`#${c.key} `);
+  const mention = (m: Mentionable) => place(`@${m.name} `);
+
+  /** Swaps the typed "#…" or "@…" for the picked reference. */
+  const place = (ins: string) => {
     if (!hash) return;
     const text = serialize(ref.current!);
-    const ins = `#${c.key} `;
     const next = text.slice(0, hash.from) + ins + text.slice(hash.at);
     setHash(null);
     rebuild(next, hash.from + ins.length);
@@ -252,7 +280,7 @@ export function RichEditor({
 
   return (
     <div className="relative">
-      {empty && <span className="pointer-events-none absolute left-0 top-0 text-ghost">Write something… # links a task</span>}
+      {empty && <span className="pointer-events-none absolute left-0 top-0 text-ghost">Write something… # links a task, @ mentions someone</span>}
       <div
         ref={ref}
         role="textbox"
@@ -300,8 +328,13 @@ export function RichEditor({
       {faces.map((f) => createPortal(<ChipFace chip={chips.get(f.dataset.ref!.toUpperCase())} raw={`#${f.dataset.ref}`} />, f, f.dataset.k))}
       {hash &&
         createPortal(
-          <div className="fixed z-[60]" style={{ left: Math.min(hash.left, window.innerWidth - 312), top: Math.min(hash.top, window.innerHeight - 320) }}>
-            <TaskPicker query={hash.q} onPick={pick} onClose={() => setHash(null)} />
+          // Above everything the editor can sit in, the quick note included.
+          <div className="fixed z-[90]" style={{ left: Math.min(hash.left, window.innerWidth - 312), top: Math.min(hash.top, window.innerHeight - 320) }}>
+            {hash.kind === "task" ? (
+              <TaskPicker query={hash.q} onPick={pick} onClose={() => setHash(null)} />
+            ) : (
+              <PeoplePicker query={hash.q} onPick={mention} onClose={() => setHash(null)} />
+            )}
           </div>,
           document.body,
         )}

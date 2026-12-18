@@ -1,5 +1,9 @@
 "use client";
 
+import { mentionRanges } from "@/lib/mentions";
+import { useDirectoryNames } from "@/lib/directory";
+import { MENTION_CLASS } from "./people-picker";
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -68,15 +72,20 @@ export function RichText({
   onSuggestion?: (s: Suggestion, el: HTMLElement) => void;
   activeQuote?: string | null;
 }) {
-  type Piece = { at: number; end: number; kind: "text" | "chip" | "suggest"; key?: string; s?: Suggestion };
+  useDirectoryNames();
+  type Piece = { at: number; end: number; kind: "text" | "chip" | "suggest" | "mention"; key?: string; s?: Suggestion };
   const pieces: Piece[] = [];
-  const refs = [...text.matchAll(TASK_REF)].map((m) => ({ at: m.index!, end: m.index! + m[0].length, key: `SQ-${m[1]}` }));
+  const tasks = [...text.matchAll(TASK_REF)].map((m) => ({ at: m.index!, end: m.index! + m[0].length, key: `SQ-${m[1]}`, kind: "chip" as const }));
+  const mentions = mentionRanges(text)
+    .filter((m) => !tasks.some((r) => r.at < m.end && m.at < r.end))
+    .map((m) => ({ at: m.at, end: m.end, key: m.name, kind: "mention" as const }));
+  const refs = [...tasks, ...mentions];
   const marks = suggestions
     .filter((s) => s.start >= 0 && s.end <= text.length && s.start < s.end && text.slice(s.start, s.end) === s.quote)
     .filter((s) => !refs.some((r) => r.at < s.end && s.start < r.end))
     .sort((a, b) => a.start - b.start)
     .filter((s, i, all) => i === 0 || s.start >= all[i - 1]!.end);
-  const spans = [...refs.map((r) => ({ ...r, kind: "chip" as const })), ...marks.map((s) => ({ at: s.start, end: s.end, kind: "suggest" as const, s }))].sort((a, b) => a.at - b.at);
+  const spans = [...refs, ...marks.map((s) => ({ at: s.start, end: s.end, kind: "suggest" as const, s }))].sort((a, b) => a.at - b.at);
   let at = 0;
   for (const sp of spans) {
     if (sp.at > at) pieces.push({ at, end: sp.at, kind: "text" });
@@ -92,6 +101,12 @@ export function RichText({
           return (
             <span key={p.at} data-at={p.at}>
               {text.slice(p.at, p.end)}
+            </span>
+          );
+        if (p.kind === "mention")
+          return (
+            <span key={p.at} data-at={p.at} data-len={p.end - p.at} className={MENTION_CLASS}>
+              @{p.key}
             </span>
           );
         if (p.kind === "chip") {
