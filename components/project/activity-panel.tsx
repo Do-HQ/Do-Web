@@ -147,13 +147,21 @@ function Line({ a }: { a: ApiActivity }) {
   const task =
     a.taskKey || a.taskTitle ? (
       a.taskId && a.kind !== "task_deleted" ? (
-        <button
-          type="button"
+        // Inline, not a <button>: a button wraps as its own centred box, so a long title broke the line's alignment.
+        <span
+          role="button"
+          tabIndex={0}
           onClick={() => openTask(a.taskId)}
-          className="rounded-[5px] font-medium text-ink decoration-rule underline-offset-[3px] hover:underline"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openTask(a.taskId);
+            }
+          }}
+          className="cursor-pointer rounded-[5px] font-medium text-ink decoration-rule underline-offset-[3px] outline-offset-2 hover:underline"
         >
           <span className="tabular-nums text-faint">{a.taskKey}</span> {a.taskTitle}
-        </button>
+        </span>
       ) : (
         <span className="font-medium text-muted line-through decoration-faint">
           <span className="tabular-nums">{a.taskKey}</span> {a.taskTitle}
