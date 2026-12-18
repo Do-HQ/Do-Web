@@ -1,7 +1,7 @@
 "use client";
 
 import { useProjectTasks } from "@/hooks/api/use-tasks";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, Globe, Plus } from "@/components/ui/icons";
 import { useArchiveProject } from "@/hooks/api/use-projects";
@@ -50,6 +50,14 @@ export function ProjectView({
 function ProjectShell({ project }: { project: Project }) {
   const ui = useProject((s) => s.ui);
   const setUi = useProject((s) => s.setUi);
+  // ⌘K "Ask in this project" opens the chat.
+  useEffect(() => {
+    const open = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === project.id) setUi({ chatOpen: true, panel: "chat" });
+    };
+    window.addEventListener("squircle:open-chat", open);
+    return () => window.removeEventListener("squircle:open-chat", open);
+  }, [project.id, setUi]);
   const wide = useIsWide();
   const accent = useProjectAccent(project.id);
   useDocumentAccent(project.id);

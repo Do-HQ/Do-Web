@@ -163,6 +163,10 @@ export type ApiTask = {
   due: string | null;
   /** YYYY-MM-DD; on or before due. */
   start?: string | null;
+  /** HH:MM on the due date; without it the task takes the whole day. */
+  dueTime?: string | null;
+  /** Minutes it takes, when it has a time. */
+  duration?: number | null;
   label: string | null;
   live: string | null;
   position: number;
@@ -312,7 +316,7 @@ function toOwner(o: ApiOwner): Owner {
   return { kind: "person", id: "", name: "Unassigned" };
 }
 
-export function toTask(t: ApiTask): Task & { dueDate?: string; startDate?: string } {
+export function toTask(t: ApiTask): Task & { dueDate?: string; startDate?: string; dueTime?: string; duration?: number } {
   return {
     id: t.id,
     key: t.key,
@@ -326,6 +330,8 @@ export function toTask(t: ApiTask): Task & { dueDate?: string; startDate?: strin
     due: dueLabel(t.due),
     dueDate: t.due ?? undefined,
     startDate: t.start ?? undefined,
+    dueTime: t.dueTime ?? undefined,
+    duration: t.duration ?? undefined,
     label: t.label ?? undefined,
     live: t.live ?? undefined,
   };

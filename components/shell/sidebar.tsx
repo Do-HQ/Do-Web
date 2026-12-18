@@ -37,7 +37,6 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { useProjects } from "@/hooks/api/use-projects";
 import { useWorkingCount } from "@/hooks/api/use-agents";
 import { useOpenDecisionCount } from "@/hooks/api/use-decisions";
-import { useQuickJot } from "@/lib/quick-jot";
 import { useUi } from "@/lib/ui-store";
 import { springLayout, springSoft } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -299,6 +298,28 @@ function SidebarProjects({
 }
 
 /** Sidebar contents, shared by the desktop rail and the mobile drawer. */
+/**
+ * Squiggle, your own notes, sits beside search rather than in the list: find
+ * something or write something, from anywhere. ⌘J opens a quick note.
+ */
+function SquiggleButton({ active, side = "bottom" }: { active: boolean; side?: "bottom" | "right" }) {
+  return (
+    <Tip label="Squiggle  ·  ⌘J for a quick note" side={side}>
+      <Link
+        href="/squiggle"
+        aria-label="Squiggle, your notes"
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] transition-colors hover:bg-selected hover:text-ink",
+          active ? "bg-selected text-ink" : "bg-hover text-muted",
+        )}
+      >
+        <Squiggle size={17} />
+      </Link>
+    </Tip>
+  );
+}
+
 export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onToggle }: { layoutGroup?: string; collapsed?: boolean; onToggle?: () => void }) {
   const pathname = usePathname();
   const is = (p: string) => (p === "/" ? pathname === "/" : pathname.startsWith(p));
@@ -330,8 +351,9 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
       </div>
 
       {collapsed && (
-        <div className="mt-1 flex justify-center">
+        <div className="mt-1 flex flex-col items-center">
           <InboxBell />
+          <SquiggleButton active={is("/squiggle")} side="right" />
         </div>
       )}
       {collapsed ? (
@@ -341,15 +363,18 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
           </button>
         </Tip>
       ) : (
-        <button
-          type="button"
-          onClick={() => openPalette(true)}
-          className="mb-2 mt-1 flex h-8 items-center gap-2 rounded-[8px] bg-hover px-2.5 text-left text-muted transition-colors hover:bg-selected"
-        >
-          <MagnifyingGlass size={14} />
-          <span className="flex-1">Search or ask</span>
-          <Kbd>⌘K</Kbd>
-        </button>
+        <div className="mb-2 mt-1 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => openPalette(true)}
+            className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[8px] bg-hover px-2.5 text-left text-muted transition-colors hover:bg-selected"
+          >
+            <MagnifyingGlass size={14} />
+            <span className="flex-1 truncate">Search or ask</span>
+            <Kbd>⌘K</Kbd>
+          </button>
+          <SquiggleButton active={is("/squiggle")} />
+        </div>
       )}
 
       <div className="flex flex-col gap-px">
@@ -376,42 +401,40 @@ export function SidebarContent({ layoutGroup = "sidebar", collapsed = false, onT
             ) : null
           }
         />
-        <NavItem
-          collapsed={collapsed}
-          layoutGroup={layoutGroup}
-          href="/agents"
-          active={is("/agents")}
-          icon={<AgentGlyph size={16} />}
-          label="Agents"
-          trailing={
-            working > 0 ? (
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
-                <LiveDot className="size-1.5" />
-                {working} working
-              </span>
-            ) : undefined
-          }
-        />
-        <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/team" active={is("/team")} icon={<UsersThree size={16} />} label="Team" />
         <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/calendar" active={is("/calendar")} icon={<CalendarBlank size={16} />} label="Calendar" />
-        <div className="group/jot relative">
-          <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/squiggle" active={is("/squiggle")} icon={<Squiggle size={16} />} label="Squiggle" />
-          {!collapsed && (
-            <Tip label="Quick note (⌘J)" side="right">
-              <button
-                type="button"
-                aria-label="Quick note"
-                onClick={() => useQuickJot.getState().start()}
-                className="absolute right-1 top-1 z-20 inline-flex size-6 items-center justify-center rounded-[6px] text-faint opacity-0 transition-[opacity,background-color] hover:bg-selected hover:text-ink focus-visible:opacity-100 group-hover/jot:opacity-100 [@media(hover:none)]:opacity-100"
-              >
-                <Plus size={13} />
-              </button>
-            </Tip>
-          )}
-        </div>
           </>
         )}
       </div>
+
+      {/* Who does the work: your agents and your people. */}
+      {!guest && (
+        <>
+          {collapsed ? (
+            <span className="mx-auto my-3 h-px w-5 bg-rule" aria-hidden />
+          ) : (
+            <span className="mt-4 flex h-7 items-center px-2.5 text-[12px] text-muted">Workspace</span>
+          )}
+          <div className="flex flex-col gap-px">
+            <NavItem
+              collapsed={collapsed}
+              layoutGroup={layoutGroup}
+              href="/agents"
+              active={is("/agents")}
+              icon={<AgentGlyph size={16} />}
+              label="Agents"
+              trailing={
+                working > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                    <LiveDot className="size-1.5" />
+                    {working} working
+                  </span>
+                ) : undefined
+              }
+            />
+            <NavItem collapsed={collapsed} layoutGroup={layoutGroup} href="/team" active={is("/team")} icon={<UsersThree size={16} />} label="Team" />
+          </div>
+        </>
+      )}
 
       {collapsed ? (
         <span className="mx-auto my-3 h-px w-5 bg-rule" aria-hidden />

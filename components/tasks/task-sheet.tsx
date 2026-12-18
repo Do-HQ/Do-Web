@@ -192,7 +192,9 @@ function TaskBody({ task, wide, onToggleWide }: { task: Task; wide: boolean; onT
           </StartPicker>
           <DuePicker task={task}>
             <button type="button" className={field}>
-              {task.due && task.due !== "—" ? `Due ${task.due}` : "Set due date"}
+              {task.due && task.due !== "—"
+                ? `Due ${task.due}${(task as { dueTime?: string }).dueTime ? ` · ${(task as { dueTime?: string }).dueTime}` : ""}`
+                : "Set due date"}
             </button>
           </DuePicker>
           {isAgent && !relayed && task.status !== "done" && !waiting && !working && (

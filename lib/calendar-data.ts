@@ -50,7 +50,7 @@ type Base = { id: string; date: Date; title: string; color: string; mine?: boole
 export type TaskItem = Base & {
   kind: "task";
   projectId: string;
-  task: Task & { dueDate?: string; startDate?: string };
+  task: Task & { dueDate?: string; startDate?: string; dueTime?: string; duration?: number };
   /** A day of a task that runs over several days: drawn as one bar across them. */
   seg?: "start" | "mid" | "end";
   /** Where the bar's title shows: its first day, and the first day of each week it crosses. */
@@ -59,7 +59,14 @@ export type TaskItem = Base & {
   rich?: boolean;
   /** Its project status's icon, when the calendar knows the project's statuses. */
   statusIcon?: string;
+  /** With a time on its due date, it sits in the day's hours like a meeting. */
+  time?: string;
+  end?: string;
+  startMin?: number;
+  endMin?: number;
 };
+/** A task with a time on its due date. */
+export type TimedTask = TaskItem & { time: string; end: string; startMin: number; endMin: number };
 export type EventItem = Base & {
   kind: "event";
   projectId?: string;
@@ -84,7 +91,7 @@ export type RunItem = Base & {
   run: AgentRun;
 };
 export type CalItem = TaskItem | EventItem | RunItem;
-export type TimedItem = EventItem | RunItem;
+export type TimedItem = EventItem | RunItem | TimedTask;
 
 /* ------------------------------------------------------------------ */
 /* Time helpers                                                        */
@@ -102,7 +109,19 @@ export const toHHMM = (min: number) => {
 export const timeLabel = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 export const dayKey = (d: Date) => format(d, "yyyy-MM-dd");
 export const fromDayKey = (k: string) => parseISO(k);
-export const isTimed = (i: CalItem): i is TimedItem => i.kind !== "task" && !(i.kind === "event" && i.event.external?.allDay);
+export const isTimed = (i: CalItem): i is TimedItem =>
+  i.kind === "task" ? i.startMin !== undefined : !(i.kind === "event" && i.event.external?.allDay);
+
+/** How long a task with a time takes when no length was set. */
+export const TASK_MINUTES = 60;
+
+/** A task's place in the day's hours, when it has a time. */
+export function taskTimes(t: { dueTime?: string; duration?: number }) {
+  if (!t.dueTime) return {};
+  const startMin = toMinutes(t.dueTime);
+  const endMin = Math.min(24 * 60, startMin + (t.duration ?? TASK_MINUTES));
+  return { time: timeLabel(startMin), end: timeLabel(endMin), startMin, endMin };
+}
 /** An event from your own Google or Outlook calendar. */
 export const isExternal = (i: CalItem) => i.kind === "event" && !!i.event.external;
 
@@ -157,11 +176,11 @@ function build(d: CalendarData, colors: Record<string, string>, me: { id: string
   const items: CalItem[] = [];
 
   for (const raw of d.tasks) {
-    const t: Task & { dueDate?: string } = toTask(raw);
+    const t = toTask(raw);
     if (!t.dueDate) continue;
     const mine = !!me && t.owner.kind === "person" && t.owner.id === me.id;
     const own = statuses[t.projectId];
-    items.push({ kind: "task", id: `${t.projectId}:${t.id}`, date: parseISO(t.dueDate), title: t.title, projectId: t.projectId, color: color(t.projectId), mine, task: t, statusIcon: own && statusOf(t, own).icon });
+    items.push({ kind: "task", id: `${t.projectId}:${t.id}`, date: parseISO(t.dueDate), title: t.title, projectId: t.projectId, color: color(t.projectId), mine, task: t, statusIcon: own && statusOf(t, own).icon, ...taskTimes(t) });
   }
 
   const end = parseISO(to);

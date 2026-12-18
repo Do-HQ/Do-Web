@@ -169,6 +169,7 @@ export function DuePicker({ task, children }: { task: Task; children: React.Reac
             setOpen(false);
           }}
         />
+        {(task as { dueDate?: string }).dueDate && <TimeFields task={task} />}
         {task.due && task.due !== "—" && (
           <button
             type="button"
@@ -184,6 +185,79 @@ export function DuePicker({ task, children }: { task: Task; children: React.Reac
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+const LENGTHS = [
+  { m: 30, label: "30m" },
+  { m: 60, label: "1h" },
+  { m: 120, label: "2h" },
+  { m: 240, label: "4h" },
+];
+
+/**
+ * A time on the due date, and how long it takes. Without a time the task
+ * takes the whole day; with one it sits at that hour on the calendar.
+ */
+function TimeFields({ task }: { task: Task }) {
+  const { setTime } = useTaskActions();
+  const t = task as { dueTime?: string; duration?: number };
+  const [draft, setDraft] = useState(t.dueTime ?? "");
+  const [seen, setSeen] = useState(t.dueTime);
+  if (seen !== t.dueTime) {
+    setSeen(t.dueTime);
+    setDraft(t.dueTime ?? "");
+  }
+  const length = t.duration ?? 60;
+  const save = () => {
+    if (draft && /^\d{2}:\d{2}$/.test(draft) && draft !== t.dueTime) setTime(task.id, draft);
+  };
+  return (
+    <div className="mt-1 flex flex-col gap-1.5 px-2 pb-1 pt-2">
+      <div className="flex items-center gap-2">
+        <span className="w-12 text-[12px] text-faint">Time</span>
+        <input
+          type="time"
+          step={900}
+          value={draft}
+          aria-label="Time on the due date"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === "Enter" && save()}
+          className="h-7 min-w-0 flex-1 rounded-md bg-float-item px-2 text-[13px] tabular-nums text-ink outline-none focus-visible:ring-1 focus-visible:ring-accent/50 [&::-webkit-calendar-picker-indicator]:opacity-50"
+        />
+        {t.dueTime && (
+          <button
+            type="button"
+            onClick={() => setTime(task.id, null)}
+            className="h-7 rounded-md px-2 text-[12px] text-muted transition-colors hover:bg-float-item hover:text-ink"
+          >
+            Whole day
+          </button>
+        )}
+      </div>
+      {t.dueTime && (
+        <div className="flex items-center gap-2">
+          <span className="w-12 text-[12px] text-faint">Length</span>
+          <div className="flex gap-0.5">
+            {LENGTHS.map((l) => (
+              <button
+                key={l.m}
+                type="button"
+                aria-pressed={length === l.m}
+                onClick={() => setTime(task.id, t.dueTime!, l.m)}
+                className={cn(
+                  "h-7 rounded-md px-2 text-[12px] tabular-nums transition-colors",
+                  length === l.m ? "bg-selected font-medium text-ink" : "text-muted hover:bg-float-item hover:text-ink",
+                )}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -101,7 +101,7 @@ function AgendaRow({ item, onOpen }: { item: CalItem; onOpen: OpenFn }) {
       className={cn("group flex min-h-11 w-full min-w-0 items-center gap-3 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-hover", past && "opacity-60")}
     >
       <span className="w-[74px] shrink-0 text-[12px] tabular-nums text-muted sm:w-[92px]">
-        {item.kind === "task" ? (
+        {item.kind === "task" && !item.time ? (
           <span className="text-faint">Due</span>
         ) : (
           <>

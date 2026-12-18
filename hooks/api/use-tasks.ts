@@ -70,6 +70,7 @@ export function useTaskActions() {
     onSuccess: (task) => {
       patchCache(task.id, () => task);
       qc.invalidateQueries({ queryKey: qk.task(task.id) });
+      qc.invalidateQueries({ queryKey: qk.calendar });
     },
   });
 
@@ -200,6 +201,13 @@ export function useTaskActions() {
     setPriority: (id: string, priority: Priority) => update.mutate({ id, change: { priority }, optimistic: { priority } }),
     setDue: (id: string, date: Date | null) =>
       update.mutate({ id, change: { due: date }, optimistic: { due: date ? formatDue(date) : undefined, dueDate: date ? iso(date) : undefined } }),
+    /** A time on the due date ("HH:MM"), or null for the whole day; and optionally how long it takes, in minutes. */
+    setTime: (id: string, time: string | null, duration?: number | null) =>
+      update.mutate({
+        id,
+        change: { dueTime: time, ...(duration !== undefined && { duration }) },
+        optimistic: { dueTime: time ?? undefined, ...(duration !== undefined && { duration: duration ?? undefined }) },
+      }),
     /** When work on it begins; the server keeps it on or before the due date. */
     setStart: (id: string, date: Date | null) => update.mutate({ id, change: { start: date }, optimistic: { startDate: date ? iso(date) : undefined } }),
     /** Both ends at once, e.g. after dragging a task's span on the calendar. */

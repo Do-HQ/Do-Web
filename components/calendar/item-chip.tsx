@@ -39,7 +39,7 @@ export function ChipBody({ item, dense = true }: { item: CalItem; dense?: boolea
       {item.kind === "task" && <StatusIcon status={item.task.status} icon={item.statusIcon} size={dense ? 11 : 12} />}
       {item.kind === "event" && <span aria-hidden className="w-[3px] shrink-0 self-stretch rounded-full" style={{ background: item.color, margin: dense ? "4px 0" : "6px 0" }} />}
       {item.kind === "run" && <AgentMark size={dense ? 11 : 12} />}
-      {item.kind !== "task" && <span className={cn("shrink-0 tabular-nums", dense ? "text-[11px]" : "text-[12px]", item.kind === "run" ? "text-faint" : "text-muted")}>{item.time}</span>}
+      {(item.kind !== "task" || item.time) && <span className={cn("shrink-0 tabular-nums", dense ? "text-[11px]" : "text-[12px]", item.kind === "run" ? "text-faint" : "text-muted")}>{item.time}</span>}
       <span
         className={cn(
           "min-w-0 flex-1 truncate",
@@ -85,7 +85,7 @@ export function chipStyle(item: CalItem): CSSProperties | undefined {
 }
 
 export function itemLabel(item: CalItem) {
-  if (item.kind === "task") return `${item.title}, task due ${format(item.date, "MMM d")}`;
+  if (item.kind === "task") return `${item.title}, task due ${format(item.date, "MMM d")}${item.time ? ` at ${item.time}` : ""}`;
   if (item.kind === "run") return `${item.title}, ${item.agent} at ${item.time}`;
   return `${item.title}, ${item.time} to ${item.end}`;
 }

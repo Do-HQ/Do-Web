@@ -13,7 +13,7 @@ const WORK_END = 18 * 60;
 export function DayRail({ day, items, onOpen, className }: { day: Date; items: CalItem[]; onOpen: OpenFn; className?: string }) {
   const now = useNow();
   const list = items.filter((i) => dayKey(i.date) === dayKey(day));
-  const due = list.filter((i) => i.kind === "task");
+  const due = list.filter((i) => i.kind === "task" && !isTimed(i));
   const timed = list.filter(isTimed).sort((a, b) => a.startMin - b.startMin);
   const meetings = timed.filter((i) => i.kind === "event");
 

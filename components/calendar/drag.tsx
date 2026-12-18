@@ -4,7 +4,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { animate, motion, motionValue } from "motion/react";
-import { dayKey, type CalItem } from "@/lib/calendar-data";
+import { dayKey, isTimed, TASK_MINUTES, type CalItem } from "@/lib/calendar-data";
 import { spring } from "@/lib/motion";
 import { ChipBody, chipStyle } from "./item-chip";
 
@@ -60,13 +60,13 @@ function hitTest(x: number, y: number): DropTarget | null {
   if (!el) return null;
   const day = el.dataset.dropDay!;
   const it = session.item;
-  if (el.dataset.dropStart && it.kind !== "task") {
+  if (el.dataset.dropStart) {
     const start = Number(el.dataset.dropStart);
     const end = Number(el.dataset.dropEnd);
     const hourH = Number(el.dataset.dropHour);
     const r = el.getBoundingClientRect();
     const top = y - session.grabY;
-    const dur = it.endMin - it.startMin;
+    const dur = isTimed(it) ? it.endMin - it.startMin : TASK_MINUTES;
     const m = snap(start + ((top - r.top) / hourH) * 60);
     return { day, minutes: Math.max(start, Math.min(end - Math.min(dur, 60), m)) };
   }
@@ -123,8 +123,12 @@ function onUp() {
 
   const { over } = useDrag.getState();
   const it = s.item;
+  // A task can also move between the hours and the whole-day row on the same day.
+  const was = isTimed(it) ? it.startMin : undefined;
   const moved =
-    over && (over.day !== dayKey(it.date) || (over.minutes !== undefined && it.kind !== "task" && over.minutes !== it.startMin));
+    over &&
+    (over.day !== dayKey(it.date) ||
+      (it.kind === "task" ? over.minutes !== was : over.minutes !== undefined && over.minutes !== was));
   if (!over || !moved) return cancelBack(s);
 
   s.onDrop(it, over);

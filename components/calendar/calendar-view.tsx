@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { taskService } from "@/services";
 import { qk } from "@/lib/query-client";
-import type { CalendarData } from "@/lib/calendar-data";
+import type { CalendarData, TimedItem } from "@/lib/calendar-data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -154,6 +154,25 @@ export function CalendarView() {
     else setSel({ item: i, anchor: anchor ?? null });
   };
 
+  // Arriving from ⌘K's "New event": open the editor for the next hour today.
+  const createRef = useRef<(d: Date, m?: number, force?: boolean) => void>(() => {});
+  useEffect(() => {
+    // Already here when it's picked: ⌘K asks directly.
+    const now = () => createRef.current(new Date(), undefined, true);
+    window.addEventListener("squircle:new-event", now);
+    const t =
+      window.location.hash === "#new"
+        ? setTimeout(() => {
+            history.replaceState(null, "", window.location.pathname + window.location.search);
+            now();
+          }, 0)
+        : undefined;
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("squircle:new-event", now);
+    };
+  }, []);
+
   const create = (day: Date, startMin?: number, force = false) => {
     if (!force && Date.now() - dismissedAt.current < 400) return;
     let start = startMin;
@@ -177,12 +196,28 @@ export function CalendarView() {
     });
   };
 
+  useEffect(() => {
+    createRef.current = create;
+  });
+
   const drop: DropFn = (item, t) => {
     const day = fromDayKey(t.day);
     if (item.kind === "task") {
-      const prev = (item.task as { dueDate?: string }).dueDate ?? null;
-      const save = (due: Date | string | null) =>
-        taskService.update(item.task.id, { due }).then(
+      const prev = { due: item.task.dueDate ?? null, dueTime: item.task.dueTime ?? null };
+      // Into the hours gives it a time; into the whole-day row takes the time off.
+      const next = { due: t.day, dueTime: t.minutes === undefined ? null : toHHMM(t.minutes) };
+      const show = (c: { due: string | null; dueTime: string | null }) =>
+        qc.setQueryData<CalendarData>(
+          qk.calendar,
+          (old) =>
+            old && {
+              ...old,
+              tasks: old.tasks.map((x) => (x.id === item.task.id ? { ...x, due: c.due, dueTime: c.dueTime } : x)),
+            },
+        );
+      const save = (c: { due: string | null; dueTime: string | null }) => {
+        show(c);
+        return taskService.update(item.task.id, c).then(
           () => {
             qc.invalidateQueries({ queryKey: qk.calendar });
             qc.invalidateQueries({ queryKey: qk.project(item.projectId) });
@@ -192,20 +227,10 @@ export function CalendarView() {
             qc.invalidateQueries({ queryKey: qk.calendar });
           },
         );
-      // Move it on the calendar at once; the save follows.
-      qc.setQueryData<CalendarData>(
-        qk.calendar,
-        (old) =>
-          old && {
-            ...old,
-            tasks: old.tasks.map((t) =>
-              t.id === item.task.id ? { ...t, due: t.due && dayKey(day) } : t,
-            ),
-          },
-      );
-      void save(day);
+      };
+      void save(next);
       toast.success(
-        `${item.task.key} is now due ${format(day, "EEE, MMM d")}`,
+        `${item.task.key} is now due ${format(day, "EEE, MMM d")}${t.minutes !== undefined ? ` at ${timeLabel(t.minutes)}` : ""}`,
         { action: { label: "Undo", onClick: () => void save(prev) } },
       );
       return;
@@ -235,6 +260,37 @@ export function CalendarView() {
         },
       },
     );
+  };
+
+  // A new length from dragging the bottom edge.
+  const resize = (item: TimedItem, minutes: number) => {
+    if (item.kind === "task") {
+      const prev = item.task.duration ?? null;
+      const set = (d: number | null) => {
+        qc.setQueryData<CalendarData>(
+          qk.calendar,
+          (old) => old && { ...old, tasks: old.tasks.map((x) => (x.id === item.task.id ? { ...x, duration: d } : x)) },
+        );
+        return taskService.update(item.task.id, { duration: d }).then(
+          () => qc.invalidateQueries({ queryKey: qk.calendar }),
+          (err: Error) => {
+            toast.error(err.message);
+            qc.invalidateQueries({ queryKey: qk.calendar });
+          },
+        );
+      };
+      void set(minutes);
+      toast.success(`${item.task.key} now takes ${minutes >= 60 ? `${+(minutes / 60).toFixed(2)} h` : `${minutes} min`}`, {
+        action: { label: "Undo", onClick: () => void set(prev) },
+      });
+      return;
+    }
+    if (item.kind !== "event") return;
+    const prev = { end: item.event.end };
+    useEvents.getState().updateEvent(item.event.id, { end: toHHMM(Math.min(24 * 60 - 1, item.startMin + minutes)) });
+    toast.success(`“${item.event.title}” now ends at ${timeLabel(item.startMin + minutes)}`, {
+      action: { label: "Undo", onClick: () => useEvents.getState().updateEvent(item.event.id, prev) },
+    });
   };
 
   const edit = (i: EventItem) => {
@@ -470,6 +526,7 @@ export function CalendarView() {
                   onCreate={create}
                   onPickDay={view === "week" ? openDay : undefined}
                   onDrop={drop}
+                  onResize={resize}
                   rangeKey={rangeKey}
                   dir={ui.dir}
                 />

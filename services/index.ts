@@ -176,6 +176,10 @@ export type TaskChange = {
   priority?: Priority;
   due?: Date | string | null;
   start?: Date | string | null;
+  /** "HH:MM" on the due date, or null for the whole day. */
+  dueTime?: string | null;
+  /** Minutes; null clears it. */
+  duration?: number | null;
   label?: string;
   owner?: ApiOwner;
   helpers?: ApiOwner[];
@@ -191,6 +195,8 @@ export const taskService = {
         ...c,
         due: c.due === undefined ? undefined : c.due === null ? "" : toISODate(c.due),
         start: c.start === undefined ? undefined : c.start === null ? "" : toISODate(c.start),
+        dueTime: c.dueTime === undefined ? undefined : (c.dueTime ?? ""),
+        duration: c.duration === undefined ? undefined : (c.duration ?? 0),
       },
     }).then(toTask),
   remove: (id: string) => request<void>(`tasks/${e(id)}`, { method: "DELETE" }),

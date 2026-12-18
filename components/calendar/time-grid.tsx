@@ -34,6 +34,8 @@ type Props = {
   onCreate: (day: Date, startMin?: number) => void;
   onPickDay?: (day: Date) => void;
   onDrop?: DropFn;
+  /** Dragging the bottom edge of a meeting or a task with a time: its new length in minutes. */
+  onResize?: (item: TimedItem, minutes: number) => void;
   /** Changes when the range changes; drives the slide. */
   rangeKey: string;
   dir: number;
@@ -85,6 +87,7 @@ export function TimeGrid({
   onCreate,
   onPickDay,
   onDrop,
+  onResize,
   rangeKey,
   dir,
 }: Props) {
@@ -117,7 +120,7 @@ export function TimeGrid({
 
   const maxAllDay = Math.max(0, ...[...allDay.values()].map((l) => l.length));
   const [expanded, setExpanded] = useState(false);
-  const cap = expanded ? Infinity : single ? 6 : 2;
+  const cap = expanded ? Infinity : single ? 6 : 3;
 
   const now = useNow();
   const nowDate = now ? new Date(now) : null;
@@ -290,6 +293,7 @@ export function TimeGrid({
             onOpen={onOpen}
             onCreate={onCreate}
             onDrop={onDrop}
+            onResize={onResize}
             single={single}
           />
         ))}
@@ -370,6 +374,7 @@ function DayColumn({
   onOpen,
   onCreate,
   onDrop,
+  onResize,
   single,
 }: {
   day: Date;
@@ -381,6 +386,7 @@ function DayColumn({
   onOpen: OpenFn;
   onCreate: (d: Date, m?: number) => void;
   onDrop?: DropFn;
+  onResize?: (item: TimedItem, minutes: number) => void;
   single: boolean;
 }) {
   const key = dayKey(day);
@@ -473,6 +479,7 @@ function DayColumn({
           toY={toY}
           onOpen={onOpen}
           onDrop={onDrop}
+          onResize={onResize}
           past={today ? p.item.endMin <= nowMin : false}
           wide={single}
         />
@@ -497,6 +504,7 @@ function TimedBlock({
   toY,
   onOpen,
   onDrop,
+  onResize,
   past,
   wide,
 }: {
@@ -504,10 +512,43 @@ function TimedBlock({
   toY: (m: number) => number;
   onOpen: OpenFn;
   onDrop?: DropFn;
+  onResize?: (item: TimedItem, minutes: number) => void;
   past: boolean;
   wide: boolean;
 }) {
-  const { item, col, cols, top, bottom } = p;
+  const { item, col, cols, top } = p;
+  // While its bottom edge is dragged, where it would end.
+  const [stretch, setStretch] = useState<number | null>(null);
+  const [resized, setResized] = useState(false);
+  const bottom = stretch ?? p.bottom;
+  const canResize =
+    !!onResize && (item.kind === "task" || (item.kind === "event" && !item.event.external));
+  const resize = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const hourH = toY(60) - toY(0);
+    const y0 = e.clientY;
+    let end = item.endMin;
+    const move = (ev: PointerEvent) => {
+      const m = Math.round((item.endMin + ((ev.clientY - y0) / hourH) * 60) / 15) * 15;
+      end = Math.max(item.startMin + 15, Math.min(24 * 60, m));
+      setStretch(end);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.removeProperty("cursor");
+      setResized(true);
+      setTimeout(() => setResized(false), 0);
+      if (end !== item.endMin) onResize?.(item, end - item.startMin);
+      // Hold the new length until the saved one comes back.
+      setTimeout(() => setStretch(null), 600);
+    };
+    document.body.style.cursor = "ns-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   const key = landKey(item);
   const lifted = useDrag((s) => s.phase === "drag" && s.item?.id === item.id);
   const landing = useDrag((s) => s.phase === "drop" && s.landed === key);
@@ -516,13 +557,14 @@ function TimedBlock({
   const roomy = height >= 38;
   const loc = item.kind === "event" ? item.event.location : undefined;
   const link = loc && /^https?:\/\//.test(loc);
-  const canDrag = !!onDrop && item.kind === "event" && !item.event.external;
+  const canDrag = !!onDrop && (item.kind === "task" || (item.kind === "event" && !item.event.external));
+  const task = item.kind === "task";
 
   return (
     <motion.button
       type="button"
       data-chip={key}
-      aria-label={`${item.title}, ${item.time} to ${item.end}`}
+      aria-label={`${task ? `${item.task.key} ` : ""}${item.title}, ${stretch === null ? `${item.time} to ${item.end}` : `until ${timeLabel(bottom)}`}`}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{
         opacity: landing ? 0 : lifted ? 0.35 : past ? 0.6 : 1,
@@ -532,7 +574,7 @@ function TimedBlock({
       {...(canDrag ? dragSource(item, onDrop) : {})}
       onClick={(e) => {
         e.stopPropagation();
-        if (dragJustEnded()) return;
+        if (dragJustEnded() || resized) return;
         onOpen(item, e.currentTarget);
       }}
       className={cn(
@@ -570,8 +612,9 @@ function TimedBlock({
       </span>
       {roomy && (
         <span className="truncate pl-1 text-[11px] leading-[15px] tabular-nums text-muted">
-          {item.time} – {item.end}
+          {item.time} – {stretch === null ? item.end : timeLabel(bottom)}
           {run && wide ? ` · ${item.agent}` : ""}
+          {task && wide ? ` · ${item.task.key}` : ""}
         </span>
       )}
       {height >= 60 && loc && (
@@ -588,6 +631,16 @@ function TimedBlock({
             {item.event.guests.join(", ")}
           </span>
         )}
+      {canResize && (
+        <span
+          aria-hidden
+          onPointerDown={resize}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute inset-x-1 bottom-0 h-[6px] cursor-ns-resize rounded-full opacity-0 transition-opacity group-hover/block:opacity-100"
+        >
+          <span className="mx-auto mt-[2px] block h-[2px] w-5 rounded-full" style={{ background: item.color }} />
+        </span>
+      )}
     </motion.button>
   );
 }
